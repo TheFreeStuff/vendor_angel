@@ -1,3 +1,14 @@
+diff --git a/res/drawable/search_bar_selected_background.xml b/res/drawable/search_bar_selected_background.xml
+index a1299c5969b..2c319d62ac6 100644
+--- a/res/drawable/search_bar_selected_background.xml
++++ b/res/drawable/search_bar_selected_background.xml
+@@ -16,5 +16,5 @@
+ 
+ <ripple xmlns:android="http://schemas.android.com/apk/res/android"
+         android:color="?android:attr/colorControlHighlight">
+-    <item android:drawable="@color/settingslib_materialColorSurfaceContainerLowest"/>
++    <item android:drawable="@color/settingslib_materialColorSurfaceBright"/>
+ </ripple>
 diff --git a/res/xml/my_device_info.xml b/res/xml/my_device_info.xml
 index 9148a9d23f1..ec976c64b56 100644
 --- a/res/xml/my_device_info.xml

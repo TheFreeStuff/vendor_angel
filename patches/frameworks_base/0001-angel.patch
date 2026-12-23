@@ -101,11 +101,82 @@ index 937b1a03c4d0..669a847c294a 100644
      <dimen name="qs_media_info_margin">12dp</dimen>
      <dimen name="qs_media_info_spacing">8dp</dimen>
      <dimen name="qs_media_icon_offset">4dp</dimen>
+diff --git a/packages/SystemUI/src/com/android/systemui/charging/WiredChargingRippleController.kt b/packages/SystemUI/src/com/android/systemui/charging/WiredChargingRippleController.kt
+index f45f3e08372f..84396ef4a9bc 100644
+--- a/packages/SystemUI/src/com/android/systemui/charging/WiredChargingRippleController.kt
++++ b/packages/SystemUI/src/com/android/systemui/charging/WiredChargingRippleController.kt
+@@ -27,6 +27,7 @@ import com.android.internal.annotations.VisibleForTesting
+ import com.android.internal.logging.UiEvent
+ import com.android.internal.logging.UiEventLogger
+ import com.android.settingslib.Utils
++import com.android.systemui.angel.AngelCharging
+ import com.android.systemui.dagger.SysUISingleton
+ import com.android.systemui.flags.FeatureFlags
+ import com.android.systemui.flags.Flags
+@@ -165,6 +166,7 @@ constructor(
+     }
+ 
+     fun startRipple() {
++        if (AngelCharging.show(context, windowManager, windowLayoutParams)) return
+         if (rippleView.rippleInProgress() || rippleView.parent != null) {
+             // Skip if ripple is still playing, or not playing but already added the parent
+             // (which might happen just before the animation starts or right after
+diff --git a/packages/SystemUI/src/com/android/systemui/media/controls/ui/animation/MediaColorSchemes.kt b/packages/SystemUI/src/com/android/systemui/media/controls/ui/animation/MediaColorSchemes.kt
+index c2446bf7f58a..750bec06bb21 100644
+--- a/packages/SystemUI/src/com/android/systemui/media/controls/ui/animation/MediaColorSchemes.kt
++++ b/packages/SystemUI/src/com/android/systemui/media/controls/ui/animation/MediaColorSchemes.kt
+@@ -18,7 +18,9 @@ package com.android.systemui.media.controls.ui.animation
+ 
+ import com.android.systemui.monet.ColorScheme
+ 
+-internal fun backgroundFromScheme(scheme: ColorScheme) = scheme.materialScheme.getOnSurface()
++// Dark, but with the color of the music in it.
++internal fun backgroundFromScheme(scheme: ColorScheme) =
++    scheme.materialScheme.getOnSecondaryFixedVariant()
+ 
+ internal fun primaryFromScheme(scheme: ColorScheme) = scheme.materialScheme.getPrimaryFixed()
+ 
 diff --git a/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaControlPanel.java b/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaControlPanel.java
-index b5763f1a01eb..8b6a99ec0703 100644
+index b5763f1a01eb..3953f73de4ea 100644
 --- a/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaControlPanel.java
 +++ b/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaControlPanel.java
-@@ -1379,7 +1379,7 @@ public class MediaControlPanel {
+@@ -78,6 +78,7 @@ import com.android.settingslib.media.LocalMediaManager.MediaDeviceState;
+ import com.android.settingslib.widget.AdaptiveIcon;
+ import com.android.systemui.ActivityIntentHelper;
+ import com.android.systemui.Flags;
++import com.android.systemui.angel.AngelLook;
+ import com.android.systemui.animation.ActivityTransitionAnimator;
+ import com.android.systemui.animation.GhostedViewTransitionAnimatorController;
+ import com.android.systemui.broadcast.BroadcastSender;
+@@ -889,22 +890,18 @@ public class MediaControlPanel {
+             WallpaperColors wallpaperColors = getWallpaperColor(artworkIcon);
+             boolean darkTheme = false;
+             if (wallpaperColors != null) {
+-                mutableColorScheme = new ColorScheme(wallpaperColors, darkTheme,
++                mutableColorScheme = new ColorScheme(
++                        AngelLook.mediaColors(mContext, wallpaperColors), darkTheme,
+                         ThemeStyle.CONTENT);
+                 artwork = addGradientToPlayerAlbum(artworkIcon, mutableColorScheme, finalWidth,
+                         finalHeight);
+                 isArtworkBound = true;
+             } else {
+-                // If there's no artwork, use colors from the app icon
++                // If there's no artwork, use the accent the user chose
+                 artwork = new ColorDrawable(Color.TRANSPARENT);
+                 isArtworkBound = false;
+-                try {
+-                    Drawable icon = getAppIcon(data.getPackageName());
+-                    mutableColorScheme = new ColorScheme(WallpaperColors.fromDrawable(icon),
+-                            darkTheme, ThemeStyle.CONTENT);
+-                } catch (PackageManager.NameNotFoundException e) {
+-                    Log.w(TAG, "Cannot find icon for package " + data.getPackageName(), e);
+-                }
++                mutableColorScheme = new ColorScheme(AngelLook.mediaColors(mContext, null),
++                        darkTheme, ThemeStyle.CONTENT);
+             }
+ 
+             final ColorScheme colorScheme = mutableColorScheme;
+@@ -1379,7 +1376,7 @@ public class MediaControlPanel {
                      @Override
                      protected float getCurrentTopCornerRadius() {
                          return mContext.getResources().getDimension(

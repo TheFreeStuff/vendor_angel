@@ -1,3 +1,34 @@
+diff --git a/res/drawable/ic_angel_studio.xml b/res/drawable/ic_angel_studio.xml
+new file mode 100644
+index 0000000..ea2759a
+--- /dev/null
++++ b/res/drawable/ic_angel_studio.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- An altarpiece niche with a palette in it. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:tint="?android:attr/textColorPrimary"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FF000000"
++        android:fillType="evenOdd"
++        android:pathData="M12,2C7,2 4,5.6 4,10V21C4,21.6 4.4,22 5,22H19C19.6,22 20,21.6 20,21V10C20,5.6 17,2 12,2ZM12,6.5C15,6.5 17,8.6 17,11.3C17,13.2 15.7,14 14.4,14H13.4C12.6,14 12.2,14.9 12.7,15.5C13.4,16.4 12.9,17.5 11.7,17.5C9,17.4 7,15 7,12C7,9 9.200,6.500 12,6.500ZM9.500,12.200A1,1 0 1,0 9.500,10.200A1,1 0 1,0 9.500,12.200ZM11.600,9.800A1,1 0 1,0 11.600,7.800A1,1 0 1,0 11.600,9.800ZM14.400,11.200A1,1 0 1,0 14.400,9.200A1,1 0 1,0 14.400,11.200Z" />
++</vector>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index f709a69..9a998f2 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -386,6 +386,7 @@
+ 
+     <!-- Strings for the customization mode -->
+     <!-- Text for wallpaper change button [CHAR LIMIT=30]-->
++    <string name="angel_studio_button_text" translatable="false">Angel Studio</string>
+     <string name="styles_wallpaper_button_text">Wallpaper &amp; style</string>
+     <!-- Text for edit home screen button [CHAR LIMIT=30]-->
+     <string name="edit_home_screen">Edit Home Screen</string>
 diff --git a/res/xml/default_workspace_3x6.xml b/res/xml/default_workspace_3x6.xml
 index 1c586ca..4aed5fe 100644
 --- a/res/xml/default_workspace_3x6.xml
@@ -124,3 +155,128 @@ index e0bad1c..ce8d91d 100644
  
      <!-- Google Folder -->
      <!-- Google, Gmail, Maps, YouTube, Drive, YouTube Music, Play Movies, Duo, Photos -->
+diff --git a/src/com/android/launcher3/AngelHome.kt b/src/com/android/launcher3/AngelHome.kt
+new file mode 100644
+index 0000000..c6012a6
+--- /dev/null
++++ b/src/com/android/launcher3/AngelHome.kt
+@@ -0,0 +1,44 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.launcher3
++
++import android.content.Context
++import android.content.Intent
++import android.database.ContentObserver
++import android.provider.Settings
++import com.android.launcher3.util.Executors.MAIN_EXECUTOR
++import com.android.launcher3.util.SafeCloseable
++
++/** What the launcher takes from Angel Studio, which writes each choice as a percentage. */
++object AngelHome {
++    const val ICONS = "angel_home_icons"
++    const val NAMES = "angel_home_names"
++
++    private const val STUDIO = "org.theangelos.studio"
++
++    /** A copy of [sizes] with the percentage in the setting [key] applied. */
++    @JvmStatic
++    fun scale(context: Context, key: String, sizes: FloatArray): FloatArray {
++        val percent = Settings.Secure.getInt(context.contentResolver, key, 100).coerceIn(50, 200)
++        return FloatArray(sizes.size) { sizes[it] * percent / 100f }
++    }
++
++    @JvmStatic
++    fun observe(context: Context, onChange: Runnable): SafeCloseable {
++        val observer =
++            object : ContentObserver(MAIN_EXECUTOR.handler) {
++                override fun onChange(selfChange: Boolean) = onChange.run()
++            }
++        val resolver = context.contentResolver
++        for (key in listOf(ICONS, NAMES)) {
++            resolver.registerContentObserver(Settings.Secure.getUriFor(key), false, observer)
++        }
++        return SafeCloseable { resolver.unregisterContentObserver(observer) }
++    }
++
++    fun studio(context: Context): Intent? =
++        context.packageManager.getLaunchIntentForPackage(STUDIO)
++}
+diff --git a/src/com/android/launcher3/InvariantDeviceProfile.java b/src/com/android/launcher3/InvariantDeviceProfile.java
+index 029a2aa..1b27ec6 100644
+--- a/src/com/android/launcher3/InvariantDeviceProfile.java
++++ b/src/com/android/launcher3/InvariantDeviceProfile.java
+@@ -324,6 +324,7 @@ public class InvariantDeviceProfile {
+                 mMainExecutor, i -> onConfigChanged());
+         localeReceiver.register(actionsFilter(Intent.ACTION_LOCALE_CHANGED));
+         lifeCycle.addCloseable(localeReceiver);
++        lifeCycle.addCloseable(AngelHome.observe(context, this::onConfigChanged));
+     }
+ 
+     /**
+@@ -442,7 +443,7 @@ public class InvariantDeviceProfile {
+ 
+         inlineNavButtonsEndSpacing = closestProfile.inlineNavButtonsEndSpacing;
+ 
+-        iconSize = displayOption.iconSizes;
++        iconSize = AngelHome.scale(context, AngelHome.ICONS, displayOption.iconSizes);
+         float maxIconSize = iconSize[0];
+         for (int i = 1; i < iconSize.length; i++) {
+             maxIconSize = Math.max(maxIconSize, iconSize[i]);
+@@ -451,7 +452,7 @@ public class InvariantDeviceProfile {
+ 
+         fillResIconDpi = getLauncherIconDensity(iconBitmapSize);
+ 
+-        iconTextSize = displayOption.textSizes;
++        iconTextSize = AngelHome.scale(context, AngelHome.NAMES, displayOption.textSizes);
+ 
+         minCellSize = displayOption.minCellSize;
+ 
+@@ -475,8 +476,10 @@ public class InvariantDeviceProfile {
+ 
+         allAppsCellSize = displayOption.allAppsCellSize;
+         allAppsBorderSpaces = displayOption.allAppsBorderSpaces;
+-        allAppsIconSize = displayOption.allAppsIconSizes;
+-        allAppsIconTextSize = displayOption.allAppsIconTextSizes;
++        allAppsIconSize =
++                AngelHome.scale(context, AngelHome.ICONS, displayOption.allAppsIconSizes);
++        allAppsIconTextSize =
++                AngelHome.scale(context, AngelHome.NAMES, displayOption.allAppsIconTextSizes);
+ 
+         inlineQsb = closestProfile.inlineQsb;
+ 
+diff --git a/src/com/android/launcher3/popup/WorkspaceLongPressOptions.kt b/src/com/android/launcher3/popup/WorkspaceLongPressOptions.kt
+index c1a3998..b5d456b 100644
+--- a/src/com/android/launcher3/popup/WorkspaceLongPressOptions.kt
++++ b/src/com/android/launcher3/popup/WorkspaceLongPressOptions.kt
+@@ -21,6 +21,7 @@ import android.content.Intent
+ import android.text.TextUtils
+ import android.view.View
+ import android.widget.Toast
++import com.android.launcher3.AngelHome
+ import com.android.launcher3.BuildConfig
+ import com.android.launcher3.Flags
+ import com.android.launcher3.Launcher
+@@ -52,6 +53,19 @@ object WorkspaceLongPressOptions {
+ 
+     @JvmStatic
+     fun getAll(ctx: Context): List<PopupData> = buildList {
++        if (AngelHome.studio(ctx) != null) {
++            add(
++                PopupData(
++                    R.drawable.ic_angel_studio,
++                    R.string.angel_studio_button_text,
++                    SYSTEM_SHORTCUT,
++                    IGNORE,
++                ) { ac, _, v ->
++                    val context = ac.asContext()
++                    AngelHome.studio(context)?.let { ac.startActivitySafely(v, it, null) }
++                }
++            )
++        }
+         add(
+             PopupData(
+                 R.drawable.ic_palette,
