@@ -112,12 +112,45 @@ index bc61716..34c4ee6 100644
      }
  
      @Override
+diff --git a/quickstep/src/com/android/launcher3/taskbar/StashedHandleViewController.java b/quickstep/src/com/android/launcher3/taskbar/StashedHandleViewController.java
+index 2bb3ae3..537e357 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/StashedHandleViewController.java
++++ b/quickstep/src/com/android/launcher3/taskbar/StashedHandleViewController.java
+@@ -73,7 +73,19 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
+     public static final int ALPHA_INDEX_NUDGED = 4;
+     public static final int ALPHA_INDEX_ALL_SET_TRANSITION = 5;
+     public static final int ALPHA_INDEX_CUEBAR_HIDDEN = 6;
+-    private static final int NUM_ALPHA_CHANNELS = 7;
++    private static final int ALPHA_INDEX_ANGEL_COVER = 7;
++    private static final int NUM_ALPHA_CHANNELS = 8;
++
++    private static WeakReference<StashedHandleViewController> sAngelCurrent =
++            new WeakReference<>(null);
++
++    /** The cover of System UI carries its own home bar while it moves, and there is only one. */
++    public static void angelShow(boolean shown) {
++        StashedHandleViewController current = sAngelCurrent.get();
++        if (current == null) return;
++        current.mStashedHandleView.post(() -> current.mTaskbarStashedHandleAlpha
++                .get(ALPHA_INDEX_ANGEL_COVER).setValue(shown ? 1 : 0));
++    }
+ 
+     // Values for long press animations, picked to most closely match navbar spec.
+     private static final float SCALE_TOUCH_ANIMATION_SHRINK = 0.85f;
+@@ -128,6 +140,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
+         mPrefs = LauncherPrefs.get(activity);
+         mStashedHandleView = stashedHandleView;
+         mTaskbarStashedHandleAlpha = new MultiValueAlpha(mStashedHandleView, NUM_ALPHA_CHANNELS);
++        sAngelCurrent = new WeakReference<>(this);
+         mTaskbarStashedHandleAlpha.setUpdateVisibility(true);
+         mStashedHandleView.updateHandleColor(
+                 mPrefs.get(STASHED_HANDLE_REGION_IS_DARK), false /* animate */);
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt b/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt
 new file mode 100644
-index 0000000..f177ee4
+index 0000000..8c8b02f
 --- /dev/null
 +++ b/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,151 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -134,6 +167,7 @@ index 0000000..f177ee4
 +import android.view.View
 +import com.android.launcher3.Launcher
 +import com.android.launcher3.angel.AngelIos
++import com.android.launcher3.taskbar.StashedHandleViewController
 +import com.android.quickstep.SystemUiProxy
 +import com.android.systemui.shared.system.smartspace.ILauncherUnlockAnimationController
 +
@@ -159,6 +193,7 @@ index 0000000..f177ee4
 +        animator?.cancel()
 +        main.removeCallbacks(giveUp)
 +        if (registered) register(false)
++        StashedHandleViewController.angelShow(true)
 +    }
 +
 +    private fun register(on: Boolean) {
@@ -250,7 +285,10 @@ index 0000000..f177ee4
 +                main.post { if (unlocked) play(startDelay) else settle() }
 +            }
 +
-+            override fun setSmartspaceSelectedPage(page: Int) {}
++            /** Pages start at 0. Below that it is about the home bar, which the cover may carry. */
++            override fun setSmartspaceSelectedPage(page: Int) {
++                if (page < 0) StashedHandleViewController.angelShow(page != BAR_AWAY)
++            }
 +
 +            override fun setSmartspaceVisibility(visibility: Int) {}
 +
@@ -258,8 +296,9 @@ index 0000000..f177ee4
 +        }
 +
 +    private companion object {
++        const val BAR_AWAY = -2
 +        const val SECONDS = 0.8f
-+        const val DISTANCE = 0.9f
++        const val DISTANCE = 2f
 +        const val PATIENCE = 2500L
 +    }
 +}

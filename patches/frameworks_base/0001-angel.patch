@@ -601,6 +601,33 @@ index 6463529a8901..33fab4712290 100644
      /** Inject into BiometricNotificationService */
      @Binds
      @IntoMap
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt b/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt
+index 2e1ae2ffbe3e..f62918f521a1 100644
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt
+@@ -241,6 +241,22 @@ constructor(
+      * doesn't happen, we won't use in-window animations or the smartspace shared element
+      * transition, but that's okay!
+      */
++    /** The icons of the home screen get ready to come back, as after unlocking. */
++    fun angelPrepareHome() = angelTell { it.prepareForUnlock(false, Rect(), 0) }
++
++    fun angelPlayHome() = angelTell { it.playUnlockAnimation(true, LAUNCHER_ICONS_ANIMATION_DURATION_MS, 0) }
++
++    /** Whether the launcher draws the home bar or it travels with the cover. */
++    fun angelShowHomeBar(shown: Boolean) = angelTell { it.setSmartspaceSelectedPage(if (shown) -1 else -2) }
++
++    private fun angelTell(what: (ILauncherUnlockAnimationController) -> Unit) {
++        try {
++            launcherUnlockController?.let(what)
++        } catch (e: RemoteException) {
++            Log.w(TAG, "The launcher is gone", e)
++        }
++    }
++
+     override fun setLauncherUnlockController(
+         activityClass: String,
+         callback: ILauncherUnlockAnimationController?,
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/ClockSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/ClockSection.kt
 index e40bd7a49dc1..80c7a2609072 100644
 --- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/ClockSection.kt
@@ -1221,7 +1248,7 @@ index f65c4fdebb24..ad844bf8cde2 100644
          }
      }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
-index 433bccf4c010..43b9832eb6f4 100644
+index 433bccf4c010..0d20a7a2d485 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 @@ -57,6 +57,7 @@ import com.android.keyguard.KeyguardUpdateMonitor;
@@ -1244,6 +1271,29 @@ index 433bccf4c010..43b9832eb6f4 100644
                  mBehindTint = mState.getBehindTint();
                  mInFrontAlpha = 0;
              }
+@@ -1342,8 +1348,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+         }
+ 
+         setScrimAlpha(mScrimInFront, mInFrontAlpha);
+-        setScrimAlpha(mScrimBehind, mBehindAlpha);
+-        setScrimAlpha(mNotificationsScrim, mNotificationsAlpha);
++        setScrimAlpha(mScrimBehind, getCurrentScrimAlpha(mScrimBehind));
++        setScrimAlpha(mNotificationsScrim, getCurrentScrimAlpha(mNotificationsScrim));
+ 
+         // The animation could have all already finished, let's call onFinished just in case
+         onFinished(mState);
+@@ -1480,6 +1486,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+     }
+ 
+     private float getCurrentScrimAlpha(View scrim) {
++        // The cover brings its own light, and its glass has to match what is behind.
++        if (scrim != mScrimInFront && AngelPanel.isCovering()
++                && (mState == ScrimState.KEYGUARD || mState == ScrimState.UNLOCKED)) {
++            return 0f;
++        }
+         if (scrim == mScrimInFront) {
+             return mInFrontAlpha;
+         } else if (scrim == mScrimBehind) {
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt
 index 7366cbce9081..d1d0ce95969c 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt
