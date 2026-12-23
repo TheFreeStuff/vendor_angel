@@ -267,6 +267,65 @@ index e794506f7928..798732b0fd8d 100644
              )
          }
  
+diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/EdgeBackGestureHandler.java b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/EdgeBackGestureHandler.java
+index 8a083c19ad3a..9a0a6499c6d9 100644
+--- a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/EdgeBackGestureHandler.java
++++ b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/EdgeBackGestureHandler.java
+@@ -52,6 +52,7 @@ import android.graphics.Region;
+ import android.hardware.display.DisplayManager;
+ import android.hardware.input.InputManager;
+ import android.icu.text.SimpleDateFormat;
++import android.net.Uri;
+ import android.os.Handler;
+ import android.os.RemoteException;
+ import android.os.SystemClock;
+@@ -281,6 +282,8 @@ public class EdgeBackGestureHandler {
+     private boolean mIsNavBarShownTransiently;
+     private boolean mIsBackGestureAllowed;
+     private boolean mIsLongSwipeEnabled;
++    // Registered once, for as long as SystemUI lives.
++    private ContentObserver mLongSwipeObserver;
+     private boolean mIsTrackpadThreeFingerSwipe;
+     private boolean mIsButtonForcedVisible;
+ 
+@@ -604,20 +607,23 @@ public class EdgeBackGestureHandler {
+         if (mMLEnableWidth > mEdgeWidthRight) mMLEnableWidth = mEdgeWidthRight;
+         if (mMLEnableWidth > mEdgeWidthLeft) mMLEnableWidth = mEdgeWidthLeft;
+ 
+-        mContext.getContentResolver().registerContentObserver(
+-                LineageSettings.System.getUriFor(LineageSettings.System.KEY_EDGE_LONG_SWIPE_ACTION),
+-                false, new ContentObserver(mUiThreadContext.getHandler()) {
+-                    @Override
+-                    public void onChange(boolean selfChange) {
+-                        mIsLongSwipeEnabled = Action.fromIntSafe(
+-                                LineageSettings.System.getInt(mContext.getContentResolver(),
+-                                        LineageSettings.System.KEY_EDGE_LONG_SWIPE_ACTION,
+-                                        Action.NOTHING.ordinal())) != Action.NOTHING;
+-                        updateLongSwipeWidth();
+-                    }
+-                });
+-        mContext.getContentResolver().notifyChange(LineageSettings.System.getUriFor(
+-                LineageSettings.System.KEY_EDGE_LONG_SWIPE_ACTION), null);
++        final Uri longSwipeUri =
++                LineageSettings.System.getUriFor(LineageSettings.System.KEY_EDGE_LONG_SWIPE_ACTION);
++        if (mLongSwipeObserver == null) {
++            mLongSwipeObserver = new ContentObserver(mUiThreadContext.getHandler()) {
++                @Override
++                public void onChange(boolean selfChange) {
++                    mIsLongSwipeEnabled = Action.fromIntSafe(
++                            LineageSettings.System.getInt(mContext.getContentResolver(),
++                                    LineageSettings.System.KEY_EDGE_LONG_SWIPE_ACTION,
++                                    Action.NOTHING.ordinal())) != Action.NOTHING;
++                    updateLongSwipeWidth();
++                }
++            };
++            mContext.getContentResolver().registerContentObserver(
++                    longSwipeUri, false, mLongSwipeObserver);
++        }
++        mLongSwipeObserver.dispatchChange(false, longSwipeUri);
+ 
+         // Reduce the default touch slop to ensure that we can intercept the gesture
+         // before the app starts to react to it.
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 index 7e5adc5b30bf..7895c578f571 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
