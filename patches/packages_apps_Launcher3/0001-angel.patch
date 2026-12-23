@@ -112,6 +112,188 @@ index bc61716..34c4ee6 100644
      }
  
      @Override
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt b/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt
+new file mode 100644
+index 0000000..f177ee4
+--- /dev/null
++++ b/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt
+@@ -0,0 +1,145 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.launcher3.uioverrides
++
++import android.animation.Animator
++import android.animation.AnimatorListenerAdapter
++import android.animation.ValueAnimator
++import android.graphics.Rect
++import android.os.Handler
++import android.os.Looper
++import android.view.View
++import com.android.launcher3.Launcher
++import com.android.launcher3.angel.AngelIos
++import com.android.quickstep.SystemUiProxy
++import com.android.systemui.shared.system.smartspace.ILauncherUnlockAnimationController
++
++/**
++ * The icons arrive from the front when the phone is unlocked, each one along the line that joins it
++ * with the middle of the screen, as the lock screen goes up.
++ */
++class AngelUnlock(private val launcher: Launcher) {
++    private val main = Handler(Looper.getMainLooper())
++    private var animator: ValueAnimator? = null
++    private var moved = emptyList<View>()
++    private var registered = false
++
++    /** For when System UI prepares an unlock and then changes its mind. */
++    private val giveUp = Runnable { settle() }
++
++    fun start() {
++        // Changing of UltraTheme creates the launcher again, so this is asked only once.
++        if (AngelIos.isOn(launcher)) register(true)
++    }
++
++    fun destroy() {
++        animator?.cancel()
++        main.removeCallbacks(giveUp)
++        if (registered) register(false)
++    }
++
++    private fun register(on: Boolean) {
++        registered = on
++        SystemUiProxy.INSTANCE.get(launcher)
++            .setLauncherUnlockAnimationController(
++                launcher.componentName.className,
++                if (on) controller else null,
++            )
++    }
++
++    private fun prepare() {
++        animator?.cancel()
++        settle()
++        val workspace = launcher.workspace
++        moved =
++            listOfNotNull(
++                workspace.getChildAt(workspace.currentPage),
++                launcher.hotseat,
++                workspace.pageIndicator as? View,
++            )
++        place(0f)
++        main.removeCallbacks(giveUp)
++        main.postDelayed(giveUp, PATIENCE)
++    }
++
++    private fun place(amount: Float) {
++        val root = launcher.dragLayer
++        val far = 1f + (1f - amount) * DISTANCE
++        for (view in moved) {
++            val place = Rect()
++            // Where it is without what this very animation does to it.
++            view.scaleX = 1f
++            view.scaleY = 1f
++            root.getDescendantRectRelativeToSelf(view, place)
++            view.pivotX = root.width / 2f - place.left
++            view.pivotY = root.height / 2f - place.top
++            view.scaleX = far
++            view.scaleY = far
++            view.alpha = (amount * 2.2f).coerceIn(0f, 1f)
++        }
++    }
++
++    private fun play(delay: Long) {
++        if (moved.isEmpty()) return
++        main.removeCallbacks(giveUp)
++        animator?.cancel()
++        animator =
++            ValueAnimator.ofFloat(0f, 1f).apply {
++                duration = (SECONDS * 1000).toLong()
++                startDelay = delay
++                interpolator = AngelIos.Spring(SECONDS, 10f)
++                addUpdateListener { place(it.animatedValue as Float) }
++                addListener(
++                    object : AnimatorListenerAdapter() {
++                        override fun onAnimationEnd(animation: Animator) = settle()
++                    }
++                )
++                start()
++            }
++    }
++
++    private fun settle() {
++        main.removeCallbacks(giveUp)
++        for (view in moved) {
++            view.scaleX = 1f
++            view.scaleY = 1f
++            view.alpha = 1f
++            view.resetPivot()
++        }
++        moved = emptyList()
++    }
++
++    private val controller =
++        object : ILauncherUnlockAnimationController.Stub() {
++            override fun prepareForUnlock(smartspace: Boolean, bounds: Rect?, page: Int) {
++                main.post(::prepare)
++            }
++
++            override fun setUnlockAmount(amount: Float, forceIfAnimating: Boolean) {
++                main.post {
++                    if (animator?.isRunning == true && !forceIfAnimating) return@post
++                    animator?.cancel()
++                    if (amount >= 1f) settle() else place(amount)
++                }
++            }
++
++            override fun playUnlockAnimation(unlocked: Boolean, duration: Long, startDelay: Long) {
++                main.post { if (unlocked) play(startDelay) else settle() }
++            }
++
++            override fun setSmartspaceSelectedPage(page: Int) {}
++
++            override fun setSmartspaceVisibility(visibility: Int) {}
++
++            override fun dispatchSmartspaceStateToSysui() {}
++        }
++
++    private companion object {
++        const val SECONDS = 0.8f
++        const val DISTANCE = 0.9f
++        const val PATIENCE = 2500L
++    }
++}
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java b/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java
+index ea1949b..6750299 100644
+--- a/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java
++++ b/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java
+@@ -269,6 +269,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
+     private HotseatPredictionController mHotseatPredictionController;
+     private LauncherDepthController mDepthController;
+     private QuickstepTransitionManager mAppTransitionManager;
++    private AngelUnlock mAngelUnlock;
+ 
+     private OverviewActionsView<?> mActionsView;
+     private SysUIConnectionTracker mSysUIConnectionTracker;
+@@ -369,6 +370,8 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
+         mAppTransitionManager = buildAppTransitionManager();
+         mAppTransitionManager.registerRemoteAnimations();
+         mAppTransitionManager.registerRemoteTransitions();
++        mAngelUnlock = new AngelUnlock(this);
++        mAngelUnlock.start();
+ 
+         mRecentsAnimationDeviceState = LauncherComponentProvider.get(this)
+                 .getRecentsAnimationDeviceStateRepository().get(getDisplayId());
+@@ -649,6 +652,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
+             mAppTransitionManager.onActivityDestroyed();
+         }
+         mAppTransitionManager = null;
++        if (mAngelUnlock != null) {
++            mAngelUnlock.destroy();
++        }
+ 
+         if (mUnfoldTransitionProgressProvider != null) {
+             mUnfoldTransitionProgressProvider.destroy();
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
 index e927d90..845de38 100644
 --- a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
@@ -1606,7 +1788,7 @@ index 0000000..6401bc3
 +}
 diff --git a/src/com/android/launcher3/angel/AngelLibrary.kt b/src/com/android/launcher3/angel/AngelLibrary.kt
 new file mode 100644
-index 0000000..2a17618
+index 0000000..61b9c46
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelLibrary.kt
 @@ -0,0 +1,598 @@
@@ -2127,7 +2309,7 @@ index 0000000..2a17618
 +            text = words
 +            textSize = size
 +            setTextColor(Color.WHITE)
-+            typeface = Typeface.create(Typeface.DEFAULT, weight, false)
++            typeface = Typeface.create(Typeface.create("angel-inter", Typeface.NORMAL), weight, false)
 +        }
 +
 +    private fun dp(value: Int) = (value * density).toInt()
@@ -2210,7 +2392,7 @@ index 0000000..2a17618
 +}
 diff --git a/src/com/android/launcher3/angel/AngelPill.kt b/src/com/android/launcher3/angel/AngelPill.kt
 new file mode 100644
-index 0000000..8ff5378
+index 0000000..4c8e1fd
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelPill.kt
 @@ -0,0 +1,134 @@
@@ -2244,7 +2426,7 @@ index 0000000..8ff5378
 +        Paint(Paint.ANTI_ALIAS_FLAG).apply {
 +            color = Color.WHITE
 +            textSize = 13 * view.resources.displayMetrics.scaledDensity
-+            typeface = Typeface.create(Typeface.DEFAULT, 500, false)
++            typeface = Typeface.create(Typeface.create("angel-inter", Typeface.NORMAL), 500, false)
 +        }
 +    private val lens =
 +        Paint(Paint.ANTI_ALIAS_FLAG).apply {

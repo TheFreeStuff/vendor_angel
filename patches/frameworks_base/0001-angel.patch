@@ -577,6 +577,30 @@ index f45f3e08372f..84396ef4a9bc 100644
          if (rippleView.rippleInProgress() || rippleView.parent != null) {
              // Skip if ripple is still playing, or not playing but already added the parent
              // (which might happen just before the animation starts or right after
+diff --git a/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt b/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt
+index 6463529a8901..33fab4712290 100644
+--- a/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt
++++ b/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt
+@@ -18,6 +18,7 @@ package com.android.systemui.dagger
+ 
+ import com.android.keyguard.KeyguardBiometricLockoutLogger
+ import com.android.systemui.CoreStartable
++import com.android.systemui.angel.AngelCover
+ import com.android.systemui.LatencyTester
+ import com.android.systemui.SliceBroadcastRelayHandler
+ import com.android.systemui.accessibility.Magnification
+@@ -75,6 +76,11 @@ import dagger.multibindings.IntoMap
+ @Deprecated("Do not add things to this file.")
+ @Module()
+ abstract class SystemUICoreStartableModule {
++    @Binds
++    @IntoMap
++    @ClassKey(AngelCover::class)
++    abstract fun bindAngelCover(cover: AngelCover): CoreStartable
++
+     /** Inject into BiometricNotificationService */
+     @Binds
+     @IntoMap
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/ClockSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/ClockSection.kt
 index e40bd7a49dc1..80c7a2609072 100644
 --- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/ClockSection.kt
@@ -919,7 +943,7 @@ index e990d9d110d5..e9712cb82a58 100644
          gridLayout.EditTileGrid(
              tiles,
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
-index 90f9eeb1868e..21932ee92efa 100644
+index 90f9eeb1868e..d0ab6f20dc90 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 +++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 @@ -99,6 +99,7 @@ import com.android.keyguard.KeyguardUnfoldTransition;
@@ -930,7 +954,29 @@ index 90f9eeb1868e..21932ee92efa 100644
  import com.android.systemui.Dumpable;
  import com.android.systemui.Flags;
  import com.android.systemui.Gefingerpoken;
-@@ -1913,6 +1914,9 @@ public final class NotificationPanelViewController implements
+@@ -1832,6 +1833,9 @@ public final class NotificationPanelViewController implements
+ 
+     @VisibleForTesting
+     boolean canCollapsePanelOnTouch() {
++        // The cover scrolls by itself, and leaves to the panel only the gesture that closes it.
++        if (AngelPanel.isCovered() && !mQsController.getExpanded()) return true;
++
+         if (!mQsController.getExpanded() && mBarState == KEYGUARD) {
+             return true;
+         }
+@@ -1844,6 +1848,11 @@ public final class NotificationPanelViewController implements
+     }
+ 
+     int getMaxPanelHeight() {
++        // The cover is as tall as the screen and follows the finger, whatever it has inside.
++        if (AngelPanel.isCovering() && !mQsController.getExpanded()
++                && !mQsController.isExpandImmediate() && !mPulsing && mView.getHeight() > 0) {
++            return mView.getHeight();
++        }
+         int min = mStatusBarMinHeight;
+         if (!(mBarState == KEYGUARD)
+                 && mNotificationStackScrollLayoutController.getNotGoneChildCount() == 0) {
+@@ -1913,6 +1922,9 @@ public final class NotificationPanelViewController implements
              } else if (isKeyguardShowing()) {
                  // On Keyguard, interpolate the QS expansion linearly to the panel expansion
                  qsExpansionFraction = expandedHeight / (getMaxPanelHeight());
@@ -940,8 +986,29 @@ index 90f9eeb1868e..21932ee92efa 100644
              } else {
                  // In Shade, interpolate linearly such that QS is closed whenever panel height is
                  // minimum QS expansion + minStackHeight
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowViewController.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowViewController.java
+index 0bdb74495ac6..0a85e0a9e4f9 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowViewController.java
++++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowViewController.java
+@@ -34,6 +34,7 @@ import com.android.internal.annotations.VisibleForTesting;
+ import com.android.keyguard.AuthKeyguardMessageArea;
+ import com.android.keyguard.KeyguardUnfoldTransition;
+ import com.android.systemui.Dumpable;
++import com.android.systemui.angel.AngelPanel;
+ import com.android.systemui.animation.ActivityTransitionAnimator;
+ import com.android.systemui.bouncer.domain.interactor.AlternateBouncerInteractor;
+ import com.android.systemui.bouncer.domain.interactor.PrimaryBouncerInteractor;
+@@ -460,6 +461,8 @@ public class NotificationShadeWindowViewController implements Dumpable {
+                         // External touches are never intended to go the hub, only for opening the
+                         // shade.
+                         && !mHandlingExternalTouch
++                        // Sideways, the cover moves its notifications.
++                        && !AngelPanel.isCovered()
+                         && mGlanceableHubContainerController.onTouchEvent(ev)) {
+                     // GlanceableHubContainerController is only used pre-flexiglass.
+                     return logDownOrFalseResultDispatch(ev,
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java b/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java
-index aca00f2446cd..4f7114be58db 100644
+index aca00f2446cd..eb2a1710d65f 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java
 +++ b/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java
 @@ -70,6 +70,7 @@ import com.android.internal.policy.SystemBarUtils;
@@ -952,7 +1019,18 @@ index aca00f2446cd..4f7114be58db 100644
  import com.android.systemui.classifier.Classifier;
  import com.android.systemui.communal.ui.viewmodel.CommunalTransitionViewModel;
  import com.android.systemui.dagger.SysUISingleton;
-@@ -1039,6 +1040,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+@@ -735,6 +736,10 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+         if (event != null && isTrackpadThreeFingerSwipe(event)) {
+             return false;
+         }
++        // On the cover the controls only come from their corner.
++        if (AngelPanel.isCovered() && !getExpanded() && x < mQsFrame.getX() + mQsFrame.getWidth() * 0.6f) {
++            return false;
++        }
+         boolean keyguardShowing = mBarState == KEYGUARD;
+         if (!isExpansionEnabled() || mCollapsedOnDown || (keyguardShowing
+                 && mKeyguardBypassController.getBypassEnabled() && !Flags.expandQsBypassEnabled())
+@@ -1039,6 +1044,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
          if (expandImmediate != isExpandImmediate()) {
              mShadeLog.logQsExpandImmediateChanged(expandImmediate);
              mShadeRepository.setLegacyExpandImmediate(expandImmediate);
@@ -963,7 +1041,7 @@ index aca00f2446cd..4f7114be58db 100644
      }
  
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt b/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
-index 15bb93fade32..1b18824c851e 100644
+index 15bb93fade32..80244fb8fb76 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
 +++ b/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
 @@ -50,6 +50,7 @@ import com.android.keyguard.AlphaOptimizedLinearLayout
@@ -999,7 +1077,7 @@ index 15bb93fade32..1b18824c851e 100644
  
      override fun onViewAttached() {
 +        AngelStyles.addListener(context, styleListener)
-+        AngelPanel.arrangeHeader(context, header.getConstraintSet(QS_HEADER_CONSTRAINT))
++        AngelPanel.arrangeHeader(context, header.getConstraintSet(QS_HEADER_CONSTRAINT), header.getConstraintSet(QQS_HEADER_CONSTRAINT))
          privacyIconsController.chipVisibilityListener = chipVisibilityListener
          updateVisibility()
          updateTransition()
@@ -1024,7 +1102,7 @@ index 15bb93fade32..1b18824c851e 100644
          header
              .getConstraintSet(QS_HEADER_CONSTRAINT)
              .load(context, resources.getXml(R.xml.qs_header))
-+        AngelPanel.arrangeHeader(context, header.getConstraintSet(QS_HEADER_CONSTRAINT))
++        AngelPanel.arrangeHeader(context, header.getConstraintSet(QS_HEADER_CONSTRAINT), header.getConstraintSet(QQS_HEADER_CONSTRAINT))
          header
              .getConstraintSet(LARGE_SCREEN_HEADER_CONSTRAINT)
              .load(context, resources.getXml(R.xml.large_screen_shade_header))
@@ -1071,6 +1149,48 @@ index 50356e51033d..c214e07a9bf3 100644
          updateTransactionApplier(viewRootImpl)
          val builder =
              SyncRtSurfaceTransactionApplier.SurfaceParams.Builder(viewRootImpl.surfaceControl)
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/LockscreenShadeTransitionController.kt b/packages/SystemUI/src/com/android/systemui/statusbar/LockscreenShadeTransitionController.kt
+index 3f71cf2607ed..383eb69e97f8 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/LockscreenShadeTransitionController.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/LockscreenShadeTransitionController.kt
+@@ -18,6 +18,7 @@ import com.android.systemui.Flags
+ import com.android.systemui.Gefingerpoken
+ import com.android.systemui.classifier.Classifier
+ import com.android.systemui.classifier.FalsingCollector
++import com.android.systemui.angel.AngelPanel
+ import com.android.systemui.dagger.SysUISingleton
+ import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor
+ import com.android.systemui.dump.DumpManager
+@@ -417,6 +418,8 @@ constructor(
+      * @param view The view to check or `null` to check if it's enabled at all
+      */
+     internal fun isDragDownEnabledForView(view: ExpandableView?): Boolean {
++        // The cover is already the shade, so there is no other to pull down over it.
++        if (AngelPanel.isCovered()) return false
+         if (isDragDownAnywhereEnabled) {
+             return true
+         }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt b/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt
+index 65c933463bfc..eb62744dbe9a 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt
+@@ -39,6 +39,7 @@ import com.android.systemui.Dumpable
+ import com.android.systemui.Flags
+ import com.android.systemui.Flags.checkDesktopModeForSpacialModelAppPushback
+ import com.android.systemui.animation.ShadeInterpolation
++import com.android.systemui.angel.AngelPanel
+ import com.android.systemui.dagger.SysUISingleton
+ import com.android.systemui.dagger.qualifiers.Application
+ import com.android.systemui.desktop.DesktopModeRepository
+@@ -715,6 +716,8 @@ constructor(
+      */
+     private fun shouldApplyShadeBlur(): Boolean {
+         val state = statusBarStateController.state
++        // The cover hides what is behind, so there is nothing to blur.
++        if (AngelPanel.coversShade()) return false
+         return (state == StatusBarState.SHADE || state == StatusBarState.SHADE_LOCKED) &&
+             !keyguardStateController.isKeyguardFadingAway
+     }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayoutController.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayoutController.java
 index f65c4fdebb24..ad844bf8cde2 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayoutController.java
@@ -1101,7 +1221,7 @@ index f65c4fdebb24..ad844bf8cde2 100644
          }
      }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
-index 433bccf4c010..468ea1e4b4b3 100644
+index 433bccf4c010..43b9832eb6f4 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 @@ -57,6 +57,7 @@ import com.android.keyguard.KeyguardUpdateMonitor;
@@ -1112,11 +1232,15 @@ index 433bccf4c010..468ea1e4b4b3 100644
  import com.android.systemui.animation.ShadeInterpolation;
  import com.android.systemui.bouncer.shared.constants.KeyguardBouncerConstants;
  import com.android.systemui.bouncer.ui.BouncerColors;
-@@ -1086,6 +1087,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -1086,6 +1087,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                                          mPanelExpansionFraction);
                      }
                  }
 +                if (AngelPanel.hidesNotices) mNotificationsAlpha = 0;
++                if (AngelPanel.coversShade()) {
++                    mBehindAlpha = 0;
++                    mNotificationsAlpha = 0;
++                }
                  mBehindTint = mState.getBehindTint();
                  mInFrontAlpha = 0;
              }
