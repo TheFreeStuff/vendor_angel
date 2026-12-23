@@ -1,3 +1,15 @@
+diff --git a/AndroidManifest-common.xml b/AndroidManifest-common.xml
+index 384a217..84c433f 100644
+--- a/AndroidManifest-common.xml
++++ b/AndroidManifest-common.xml
+@@ -33,6 +33,7 @@
+ 
+     <uses-permission android:name="android.permission.CALL_PHONE" />
+     <uses-permission android:name="android.permission.SET_WALLPAPER" />
++    <uses-permission android:name="android.permission.READ_WALLPAPER_INTERNAL" />
+     <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
+     <uses-permission android:name="android.permission.BIND_APPWIDGET" />
+     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
 diff --git a/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java b/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
 index 4fe7c2c..f158d19 100644
 --- a/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
@@ -77,6 +89,29 @@ index 4fe7c2c..f158d19 100644
              return null;
          }
  
+diff --git a/quickstep/src/com/android/launcher3/statehandlers/DepthController.java b/quickstep/src/com/android/launcher3/statehandlers/DepthController.java
+index bc61716..34c4ee6 100644
+--- a/quickstep/src/com/android/launcher3/statehandlers/DepthController.java
++++ b/quickstep/src/com/android/launcher3/statehandlers/DepthController.java
+@@ -28,6 +28,8 @@ import android.view.ViewTreeObserver;
+ 
+ import androidx.annotation.VisibleForTesting;
+ 
++import com.android.launcher3.Launcher;
++import com.android.launcher3.angel.AngelIos;
+ import com.android.launcher3.anim.PendingAnimation;
+ import com.android.launcher3.statemanager.BaseState;
+ import com.android.launcher3.statemanager.StateManager.StateHandler;
+@@ -142,6 +144,9 @@ public class DepthController<
+     protected void applyDepthAndBlur() {
+         ensureDependencies();
+         super.applyDepthAndBlur();
++        if (mContainer instanceof Launcher) {
++            AngelIos.setDepth((Launcher) mContainer, stateDepth.getValue() / DEPTH_70_PERCENT);
++        }
+     }
+ 
+     @Override
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
 index e927d90..845de38 100644
 --- a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
@@ -104,7 +139,7 @@ index e927d90..845de38 100644
              AllAppsTransitionController allAppsController = mLauncher.getAllAppsController();
              if (ev.getY() >= allAppsController.getShiftRange() * allAppsController.getProgress()
 diff --git a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt b/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
-index b138570..eacfac8 100644
+index b138570..12cd881 100644
 --- a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
 +++ b/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
 @@ -40,6 +40,7 @@ import com.android.launcher3.LauncherAnimUtils.VIEW_ALPHA
@@ -136,7 +171,7 @@ index b138570..eacfac8 100644
                  workspace.scaleX
              } else {
                  MIN_SIZE
-@@ -144,7 +150,18 @@ class ScalingWorkspaceRevealAnim(
+@@ -144,7 +150,19 @@ class ScalingWorkspaceRevealAnim(
              SCALE_INTERPOLATOR,
          )
  
@@ -144,6 +179,7 @@ index b138570..eacfac8 100644
 +        if (ios) {
 +            workspace.alpha = MAX_ALPHA
 +            hotseat.alpha = MAX_ALPHA
++            AngelIos.returning = true
 +            AngelIos.blurHome(launcher, 1f)
 +            val focus = ValueAnimator.ofFloat(1f, 0f)
 +            // Sharp again 0.4 s after the finger leaves the screen.
@@ -156,15 +192,18 @@ index b138570..eacfac8 100644
              // Fade in quickly at the beginning of the animation, so the content doesn't look like
              // it's popping into existence out of nowhere.
              val fadeClamp = FADE_DURATION_MS.toFloat() / SCALE_DURATION_MS
-@@ -266,6 +283,7 @@ class ScalingWorkspaceRevealAnim(
+@@ -266,6 +284,10 @@ class ScalingWorkspaceRevealAnim(
                      // itself.
                      workspace.alpha = MAX_ALPHA
                      hotseat.alpha = MAX_ALPHA
-+                    if (ios) AngelIos.blurHome(launcher, 0f)
++                    if (ios) {
++                        AngelIos.returning = false
++                        AngelIos.blurHome(launcher, 0f)
++                    }
                      if (!hotseat.isVisible || !workspace.isVisible) {
                          Log.e(
                              TAG,
-@@ -313,7 +331,7 @@ class ScalingWorkspaceRevealAnim(
+@@ -313,7 +335,7 @@ class ScalingWorkspaceRevealAnim(
      }
  
      private fun addBlurLayer() {
@@ -173,8 +212,85 @@ index b138570..eacfac8 100644
              return
          }
          val parent = launcher.dragLayer.viewRootImpl?.surfaceControl ?: return
+diff --git a/quickstep/src/com/android/quickstep/views/IconAppChipView.kt b/quickstep/src/com/android/quickstep/views/IconAppChipView.kt
+index af7efb4..1a67e0c 100644
+--- a/quickstep/src/com/android/quickstep/views/IconAppChipView.kt
++++ b/quickstep/src/com/android/quickstep/views/IconAppChipView.kt
+@@ -21,6 +21,7 @@ import android.animation.RectEvaluator
+ import android.animation.ValueAnimator
+ import android.content.Context
+ import android.graphics.Canvas
++import android.graphics.Color
+ import android.graphics.Outline
+ import android.graphics.Rect
+ import android.graphics.drawable.Drawable
+@@ -43,6 +44,7 @@ import com.android.launcher3.LauncherAnimUtils.VIEW_TRANSLATE_Y
+ import com.android.launcher3.LauncherAnimUtils.getScaleProperty
+ import com.android.launcher3.R
+ import com.android.launcher3.Utilities
++import com.android.launcher3.angel.AngelIos
+ import com.android.launcher3.util.MSDLPlayerWrapper
+ import com.android.launcher3.util.MultiPropertyDelegate
+ import com.android.launcher3.util.MultiPropertyFactory
+@@ -129,6 +131,7 @@ constructor(
+     var colorTintAlpha by MultiPropertyDelegate(multiValueAlpha, Alpha.ColorTint)
+     var modalAlpha by MultiPropertyDelegate(multiValueAlpha, Alpha.Modal)
+     var flexSplitAlpha by MultiPropertyDelegate(multiValueAlpha, Alpha.FlexSplit)
++    var angelAlpha by MultiPropertyDelegate(multiValueAlpha, Alpha.Angel)
+     var settledProgressAlpha by MultiPropertyDelegate(multiValueAlpha, Alpha.SettledProgress)
+ 
+     private val viewTranslationX: MultiPropertyFactory<View> =
+@@ -288,6 +291,16 @@ constructor(
+             iconMenuMarginTopStart,
+             iconMenuMarginTopStart,
+         )
++        val ios = AngelIos.isOn(context)
++        if (ios) {
++            // Only the icon and the name, over the card.
++            iconMenuParams.topMargin = -(expandedMenuDefaultHeight + collapsedMenuDefaultHeight) / 2
++            iconMenuParams.marginStart = 0
++            background = null
++            elevation = 0f
++            iconArrowView?.alpha = 0f
++            appTitle?.setTextColor(Color.WHITE)
++        }
+         layoutParams = iconMenuParams
+ 
+         // Layout params for the background
+@@ -667,6 +680,8 @@ constructor(
+             /** Used to hide the app chip for 90:10 flex split. */
+             FlexSplit,
+             SettledProgress,
++            /** Only the card in front has its name, in the iOS UltraTheme. */
++            Angel,
+         }
+ 
+         private const val INDEX_SPLIT_TRANSLATION = 0
+diff --git a/quickstep/src/com/android/quickstep/views/OverviewActionsView.java b/quickstep/src/com/android/quickstep/views/OverviewActionsView.java
+index 2b06829..3410c9c 100644
+--- a/quickstep/src/com/android/quickstep/views/OverviewActionsView.java
++++ b/quickstep/src/com/android/quickstep/views/OverviewActionsView.java
+@@ -91,7 +91,8 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
+             HIDDEN_SPLIT_SCREEN,
+             HIDDEN_SPLIT_SELECT_ACTIVE,
+             HIDDEN_ACTIONS_IN_MENU,
+-            HIDDEN_DESKTOP
++            HIDDEN_DESKTOP,
++            HIDDEN_ANGEL
+     })
+     @Retention(RetentionPolicy.SOURCE)
+     public @interface ActionsHiddenFlags { }
+@@ -103,6 +104,8 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
+     public static final int HIDDEN_SPLIT_SELECT_ACTIVE = 1 << 4;
+     public static final int HIDDEN_ACTIONS_IN_MENU = 1 << 5;
+     public static final int HIDDEN_DESKTOP = 1 << 6;
++    /** The iOS UltraTheme has nothing under the cards. */
++    public static final int HIDDEN_ANGEL = 1 << 7;
+ 
+     @IntDef(flag = true, value = {
+             DISABLED_SCROLLING,
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
-index 4ca0a11..93df7cb 100644
+index 4ca0a11..53539ee 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsView.java
 +++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
 @@ -144,6 +144,7 @@ import com.android.launcher3.MotionEventsUtils;
@@ -194,7 +310,15 @@ index 4ca0a11..93df7cb 100644
      /**
       * How modal is the current task to be displayed, 1 means the task is fully modal and no other
       * tasks are show. 0 means the task is displays in context in the list with other tasks.
-@@ -2143,6 +2146,7 @@ public abstract class RecentsView<
+@@ -1041,6 +1044,7 @@ public abstract class RecentsView<
+         // OverviewActionsView related.
+         mIs3PLauncher = !mOverviewComponentObserver.isHomeAndOverviewSame();
+         mActionsView = actionsView;
++        updateAngelStack();
+         mActionsView.updateHiddenFlags(HIDDEN_NO_TASKS, !hasTaskViews());
+         // Update flags for 1p/3p launchers
+         mActionsView.updateFor3pLauncher(mIs3PLauncher);
+@@ -2143,6 +2147,7 @@ public abstract class RecentsView<
          mActionsView.updateHiddenFlags(HIDDEN_ACTIONS_IN_MENU,
                  dp.getDeviceProperties().isLargeScreen());
          setPageSpacing(dp.getOverviewProfile().getPageSpacing());
@@ -202,7 +326,7 @@ index 4ca0a11..93df7cb 100644
  
          // Propagate DeviceProfile change event.
          runActionOnRemoteHandles(
-@@ -3882,6 +3886,40 @@ public abstract class RecentsView<
+@@ -3882,6 +3887,49 @@ public abstract class RecentsView<
          updatePageOffsets();
      }
  
@@ -224,6 +348,12 @@ index 4ca0a11..93df7cb 100644
 +        float wanted = place > 0
 +                ? child.getWidth() * 0.17f * (float) (1 - Math.exp(-place * 1.1f)) * 1.5f
 +                : place * pitch * 1.25f;
++        // The one in front is not quite in the middle.
++        wanted -= child.getWidth() * 0.05f;
++        float name = Utilities.boundToRange(1 - Math.abs(place) * 1.3f, 0, 1);
++        for (TaskContainer container : ((TaskView) child).getTaskContainers()) {
++            container.getIconView().setAngelAlpha(name);
++        }
 +        float share = (1 - mFullscreenProgress) * (1 - mTaskModalness);
 +        return side * (wanted - place * pitch) * share;
 +    }
@@ -238,12 +368,15 @@ index 4ca0a11..93df7cb 100644
 +    private void updateAngelStack() {
 +        mAngelStack = AngelIos.isOn(getContext());
 +        setChildrenDrawingOrderEnabled(mAngelStack);
++        if (mActionsView != null) {
++            mActionsView.updateHiddenFlags(OverviewActionsView.HIDDEN_ANGEL, mAngelStack);
++        }
 +    }
 +
      private void updatePageOffsets() {
          float offset = mAdjacentPageHorizontalOffset;
          float modalOffset = ACCELERATE_0_75.getInterpolation(mTaskModalness);
-@@ -3973,7 +4011,7 @@ public abstract class RecentsView<
+@@ -3973,7 +4021,7 @@ public abstract class RecentsView<
              boolean skipTranslationOffset =
                      i == getRunningTaskIndex() && child instanceof DesktopTaskView;
              float totalTranslationX = (skipTranslationOffset ? 0f : translation) + modalTranslation
@@ -252,7 +385,7 @@ index 4ca0a11..93df7cb 100644
              if (child instanceof TaskView taskView) {
                  taskView.getPrimaryTaskOffsetTranslationProperty().set(taskView, totalTranslationX);
              } else if (child instanceof ClearAllButton) {
-@@ -5737,6 +5775,9 @@ public abstract class RecentsView<
+@@ -5737,6 +5785,9 @@ public abstract class RecentsView<
      @Override
      protected void onScrollChanged(int l, int t, int oldl, int oldt) {
          super.onScrollChanged(l, t, oldl, oldt);
@@ -262,6 +395,26 @@ index 4ca0a11..93df7cb 100644
          dispatchScrollChanged();
      }
  
+diff --git a/quickstep/src/com/android/quickstep/views/TaskView.kt b/quickstep/src/com/android/quickstep/views/TaskView.kt
+index f530ac8..603b027 100644
+--- a/quickstep/src/com/android/quickstep/views/TaskView.kt
++++ b/quickstep/src/com/android/quickstep/views/TaskView.kt
+@@ -54,6 +54,7 @@ import com.android.launcher3.Flags.enableRefactorDigitalWellbeingToast
+ import com.android.launcher3.R
+ import com.android.launcher3.Utilities
+ import com.android.launcher3.Utilities.getTrimmedStackTrace
++import com.android.launcher3.angel.AngelIos
+ import com.android.launcher3.concurrent.annotations.LightweightBackground
+ import com.android.launcher3.concurrent.annotations.LightweightBackgroundPriority
+ import com.android.launcher3.concurrent.annotations.Ui
+@@ -1596,6 +1597,7 @@ constructor(
+     protected open fun getLastSelectedChildTaskIndex() = 0
+ 
+     private fun showTaskMenu(iconView: IconAppChipView): Boolean {
++        if (AngelIos.isOn(context)) return false
+         val recentsView = recentsView ?: return false
+         if (!recentsView.canLaunchFullscreenTask()) {
+             // Don't show menu when selecting second split screen app
 diff --git a/res/drawable/ic_angel_studio.xml b/res/drawable/ic_angel_studio.xml
 new file mode 100644
 index 0000000..ea2759a
@@ -467,8 +620,161 @@ index e0bad1c..ce8d91d 100644
  
      <!-- Google Folder -->
      <!-- Google, Gmail, Maps, YouTube, Drive, YouTube Music, Play Movies, Duo, Photos -->
+diff --git a/res/xml/default_workspace_angel_ios.xml b/res/xml/default_workspace_angel_ios.xml
+new file mode 100644
+index 0000000..4f4f46d
+--- /dev/null
++++ b/res/xml/default_workspace_angel_ios.xml
+@@ -0,0 +1,147 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++
++<!-- The home screen of the iOS UltraTheme. The rest of the apps wait in the library. -->
++<favorites xmlns:launcher="http://schemas.android.com/apk/res-auto/com.android.launcher3">
++
++    <resolve
++        launcher:container="-101"
++        launcher:screen="0"
++        launcher:x="0"
++        launcher:y="0" >
++        <favorite launcher:uri="#Intent;action=android.intent.action.DIAL;end" />
++        <favorite launcher:uri="tel:123" />
++    </resolve>
++
++    <resolve
++        launcher:container="-101"
++        launcher:screen="1"
++        launcher:x="1"
++        launcher:y="0" >
++        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_BROWSER;end" />
++        <favorite launcher:uri="http://www.example.com/" />
++    </resolve>
++
++    <resolve
++        launcher:container="-101"
++        launcher:screen="2"
++        launcher:x="2"
++        launcher:y="0" >
++        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_MESSAGING;end" />
++        <favorite launcher:uri="sms:" />
++        <favorite launcher:uri="smsto:" />
++    </resolve>
++
++    <resolve
++        launcher:container="-101"
++        launcher:screen="3"
++        launcher:x="3"
++        launcher:y="0" >
++        <favorite launcher:uri="#Intent;component=org.lineageos.twelve/.MainActivity;end" />
++        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_MUSIC;end" />
++    </resolve>
++
++    <appwidget
++        launcher:packageName="org.theangelos.studio"
++        launcher:className="org.theangelos.studio.MonthWidget"
++        launcher:screen="0"
++        launcher:x="0"
++        launcher:y="0"
++        launcher:spanX="2"
++        launcher:spanY="2" />
++
++    <appwidget
++        launcher:packageName="org.theangelos.studio"
++        launcher:className="org.theangelos.studio.ClockWidget"
++        launcher:screen="0"
++        launcher:x="2"
++        launcher:y="0"
++        launcher:spanX="2"
++        launcher:spanY="2" />
++
++    <favorite
++        launcher:packageName="com.android.contacts"
++        launcher:className="com.android.contacts.activities.PeopleActivity"
++        launcher:screen="0"
++        launcher:x="0"
++        launcher:y="2" />
++
++    <favorite
++        launcher:packageName="org.lineageos.etar"
++        launcher:className="com.android.calendar.AllInOneActivity"
++        launcher:screen="0"
++        launcher:x="1"
++        launcher:y="2" />
++
++    <favorite
++        launcher:packageName="org.lineageos.glimpse"
++        launcher:className="org.lineageos.glimpse.MainActivity"
++        launcher:screen="0"
++        launcher:x="2"
++        launcher:y="2" />
++
++    <favorite
++        launcher:packageName="org.lineageos.aperture"
++        launcher:className="org.lineageos.aperture.CameraLauncher"
++        launcher:screen="0"
++        launcher:x="3"
++        launcher:y="2" />
++
++    <favorite
++        launcher:packageName="com.android.documentsui"
++        launcher:className="com.android.documentsui.LauncherActivity"
++        launcher:screen="0"
++        launcher:x="0"
++        launcher:y="3" />
++
++    <favorite
++        launcher:packageName="org.lineageos.recorder"
++        launcher:className="org.lineageos.recorder.RecorderActivity"
++        launcher:screen="0"
++        launcher:x="1"
++        launcher:y="3" />
++
++    <favorite
++        launcher:packageName="com.android.calculator2"
++        launcher:className="com.android.calculator2.Calculator"
++        launcher:screen="0"
++        launcher:x="2"
++        launcher:y="3" />
++
++    <favorite
++        launcher:packageName="com.android.deskclock"
++        launcher:className="com.android.deskclock.DeskClock"
++        launcher:screen="0"
++        launcher:x="3"
++        launcher:y="3" />
++
++    <favorite
++        launcher:packageName="org.theangelos.studio"
++        launcher:className="org.theangelos.studio.StudioActivity"
++        launcher:screen="0"
++        launcher:x="0"
++        launcher:y="4" />
++
++    <favorite
++        launcher:packageName="com.android.settings"
++        launcher:className="com.android.settings.Settings"
++        launcher:screen="0"
++        launcher:x="1"
++        launcher:y="4" />
++
++    <favorite
++        launcher:packageName="com.android.vending"
++        launcher:className="com.android.vending.AssetBrowserActivity"
++        launcher:screen="0"
++        launcher:x="2"
++        launcher:y="4" />
++
++    <favorite
++        launcher:packageName="com.google.android.gm"
++        launcher:className="com.google.android.gm.ConversationListActivityGmail"
++        launcher:screen="0"
++        launcher:x="3"
++        launcher:y="4" />
++
++</favorites>
 diff --git a/res/xml/device_profiles.xml b/res/xml/device_profiles.xml
-index 311d4bb..075f1f1 100644
+index 311d4bb..29754e6 100644
 --- a/res/xml/device_profiles.xml
 +++ b/res/xml/device_profiles.xml
 @@ -119,6 +119,31 @@
@@ -484,7 +790,7 @@ index 311d4bb..075f1f1 100644
 +        launcher:numFolderColumns="3"
 +        launcher:numHotseatIcons="4"
 +        launcher:dbFile="launcher_4_by_6.db"
-+        launcher:defaultLayoutId="@xml/default_workspace_4x5"
++        launcher:defaultLayoutId="@xml/default_workspace_angel_ios"
 +        launcher:deviceCategory="phone" >
 +
 +        <display-option
@@ -586,8 +892,46 @@ index 0def97e..c39b3a5 100644
      /** Returns the icon for this view. */
      public FastBitmapDrawable getIcon() {
          return mIcon;
+diff --git a/src/com/android/launcher3/DeviceProfile.java b/src/com/android/launcher3/DeviceProfile.java
+index fd203ab..f0737b3 100644
+--- a/src/com/android/launcher3/DeviceProfile.java
++++ b/src/com/android/launcher3/DeviceProfile.java
+@@ -43,6 +43,7 @@ import androidx.annotation.VisibleForTesting;
+ 
+ import com.android.launcher3.CellLayout.ContainerType;
+ import com.android.launcher3.InvariantDeviceProfile.DisplayOptionSpec;
++import com.android.launcher3.angel.AngelIos;
+ import com.android.launcher3.deviceprofile.AllAppsProfile;
+ import com.android.launcher3.deviceprofile.BottomSheetProfile;
+ import com.android.launcher3.deviceprofile.DeviceConfiguration;
+@@ -917,9 +918,9 @@ public class DeviceProfile {
+                             mHotseatProfile.getColumnSpan());
+             int sideSpacing = (mDeviceProperties.getAvailableWidthPx() - hotseatWidth) / 2;
+             hotseatBarPadding.set(sideSpacing,
+-                    0,
++                    AngelIos.dockRise,
+                     sideSpacing,
+-                    getHotseatBarBottomPadding());
++                    getHotseatBarBottomPadding() - AngelIos.dockRise);
+         } else {
+             // We want the edges of the hotseat to line up with the edges of the workspace, but the
+             // icons in the hotseat are a different size, and so don't line up perfectly. To account
+@@ -933,11 +934,11 @@ public class DeviceProfile {
+                     hotseatAdjustment + mWorkspaceProfile.getWorkspacePadding().left
+                             + mWorkspaceProfile.getCellLayoutPaddingPx().left
+                             + mDeviceProperties.getInsets().left,
+-                    0,
++                    AngelIos.dockRise,
+                     hotseatAdjustment + mWorkspaceProfile.getWorkspacePadding().right
+                             + mWorkspaceProfile.getCellLayoutPaddingPx().right
+                             + mDeviceProperties.getInsets().right,
+-                    getHotseatBarBottomPadding());
++                    getHotseatBarBottomPadding() - AngelIos.dockRise);
+         }
+         return hotseatBarPadding;
+     }
 diff --git a/src/com/android/launcher3/Hotseat.java b/src/com/android/launcher3/Hotseat.java
-index 1fe1e93..60bdb37 100644
+index 1fe1e93..be83a22 100644
 --- a/src/com/android/launcher3/Hotseat.java
 +++ b/src/com/android/launcher3/Hotseat.java
 @@ -25,7 +25,9 @@ import android.animation.AnimatorSet;
@@ -620,12 +964,12 @@ index 1fe1e93..60bdb37 100644
      public Hotseat(Context context) {
          this(context, null);
      }
-@@ -290,12 +298,27 @@ public class Hotseat extends CellLayout implements Insettable {
+@@ -290,12 +298,26 @@ public class Hotseat extends CellLayout implements Insettable {
              lp.height = grid.getHotseatProfile().getBarSizePx();
          }
  
 +        mAngelGlass = AngelIos.isOn(getContext())
-+                ? new AngelGlass(getResources().getDisplayMetrics().density, 0x24FFFFFF) : null;
++                ? new AngelGlass(this, 0x1FFFFFFF) : null;
          Rect padding = grid.getHotseatLayoutPadding(getContext());
          setPadding(padding.left, padding.top, padding.right, padding.bottom);
          setLayoutParams(lp);
@@ -636,10 +980,9 @@ index 1fe1e93..60bdb37 100644
 +    protected void dispatchDraw(Canvas canvas) {
 +        if (mAngelGlass != null && !mHasVerticalHotseat) {
 +            float density = getResources().getDisplayMetrics().density;
-+            int icon = mActivity.getDeviceProfile().getWorkspaceProfile().getIconSizePx();
-+            float top = getPaddingTop();
-+            mAngelPlate.set(12 * density, top - 21 * density, getWidth() - 12 * density,
-+                    top + icon + 21 * density);
++            float middle = (getPaddingTop() + getHeight() - getPaddingBottom()) / 2f;
++            mAngelPlate.set(12 * density, middle - 53 * density, getWidth() - 12 * density,
++                    middle + 53 * density);
 +            mAngelGlass.draw(canvas, mAngelPlate, 38 * density, 1f);
 +        }
 +        super.dispatchDraw(canvas);
@@ -857,12 +1200,281 @@ index 6e41705..6a4e1f6 100644
                  && super.shouldFlingForVelocity(velocityX);
      }
  
+diff --git a/src/com/android/launcher3/WorkspaceStateTransitionAnimation.java b/src/com/android/launcher3/WorkspaceStateTransitionAnimation.java
+index 4230980..1c03676 100644
+--- a/src/com/android/launcher3/WorkspaceStateTransitionAnimation.java
++++ b/src/com/android/launcher3/WorkspaceStateTransitionAnimation.java
+@@ -56,6 +56,7 @@ import android.view.animation.Interpolator;
+ import com.android.launcher3.LauncherState.PageAlphaProvider;
+ import com.android.launcher3.LauncherState.PageTranslationProvider;
+ import com.android.launcher3.LauncherState.ScaleAndTranslation;
++import com.android.launcher3.angel.AngelIos;
+ import com.android.launcher3.anim.AnimatedFloat;
+ import com.android.launcher3.anim.PendingAnimation;
+ import com.android.launcher3.anim.PropertySetter;
+@@ -115,8 +116,16 @@ public class WorkspaceStateTransitionAnimation {
+         ScaleAndTranslation scaleAndTranslation = state.getWorkspaceScaleAndTranslation(mLauncher);
+         ScaleAndTranslation hotseatScaleAndTranslation = state.getHotseatScaleAndTranslation(
+                 mLauncher);
++        // It stays in its place, out of focus, behind the apps and the switcher.
++        boolean angelBehind = state.isRecentsViewVisible && AngelIos.isOn(mLauncher);
++        if (angelBehind) {
++            scaleAndTranslation = new ScaleAndTranslation(1, 0, 0);
++            hotseatScaleAndTranslation = scaleAndTranslation;
++        }
+         mNewScale = scaleAndTranslation.scale;
+-        PageAlphaProvider pageAlphaProvider = state.getWorkspacePageAlphaProvider(mLauncher);
++        PageAlphaProvider pageAlphaProvider = angelBehind
++                ? LauncherState.NORMAL.getWorkspacePageAlphaProvider(mLauncher)
++                : state.getWorkspacePageAlphaProvider(mLauncher);
+         final int childCount = mWorkspace.getChildCount();
+         for (int i = 0; i < childCount; i++) {
+             applyChildState(state, (CellLayout) mWorkspace.getChildAt(i), i, pageAlphaProvider,
+@@ -124,6 +133,9 @@ public class WorkspaceStateTransitionAnimation {
+         }
+ 
+         int elements = state.getVisibleElements(mLauncher.getLauncherUiState());
++        if (angelBehind) {
++            elements |= HOTSEAT_ICONS | WORKSPACE_PAGE_INDICATOR;
++        }
+         Hotseat hotseat = mWorkspace.getHotseat();
+         Interpolator scaleInterpolator = config.getInterpolator(ANIM_WORKSPACE_SCALE, ZOOM_OUT);
+         LauncherState fromState = mLauncher.getStateManager().getState();
+diff --git a/src/com/android/launcher3/angel/AngelGlass.kt b/src/com/android/launcher3/angel/AngelGlass.kt
+new file mode 100644
+index 0000000..258c6ae
+--- /dev/null
++++ b/src/com/android/launcher3/angel/AngelGlass.kt
+@@ -0,0 +1,223 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.launcher3.angel
++
++import android.app.WallpaperManager
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.BitmapShader
++import android.graphics.Canvas
++import android.graphics.LinearGradient
++import android.graphics.Matrix
++import android.graphics.Paint
++import android.graphics.RectF
++import android.graphics.RuntimeShader
++import android.graphics.Shader
++import android.graphics.drawable.BitmapDrawable
++import android.util.Log
++import android.view.View
++import com.android.launcher3.R
++import com.android.launcher3.util.Executors.MAIN_EXECUTOR
++import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
++import java.util.Collections
++import java.util.WeakHashMap
++import kotlin.math.max
++
++/**
++ * Glass that bends what is behind it. The middle is flat and hardly changes the wallpaper; near the
++ * edge it curves like a drop, so it shows what is further inside, squeezed, and parts the colors a
++ * little. The rim catches the light at two opposite corners.
++ *
++ * Without a wallpaper that can be read, like a living one, only the rim and a veil are left.
++ */
++class AngelGlass(private val view: View, private val fill: Int = 0x1FFFFFFF) {
++    private val density = view.resources.displayMetrics.density
++    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++    private val rim =
++        Paint(Paint.ANTI_ALIAS_FLAG).apply {
++            style = Paint.Style.STROKE
++            strokeWidth = density
++        }
++    private val last = RectF()
++    private val edge = RectF()
++    private val place = IntArray(2)
++    private val shader by lazy { RuntimeShader(CODE) }
++
++    init {
++        AngelWallpaper.watch(view)
++    }
++
++    fun draw(canvas: Canvas, bounds: RectF, radius: Float, alpha: Float = 1f) {
++        if (bounds.isEmpty || alpha <= 0f) return
++        val wall = AngelWallpaper.shader
++        if (wall == null || !canvas.isHardwareAccelerated) {
++            veil(canvas, bounds, radius, alpha)
++            return
++        }
++        view.getLocationOnScreen(place)
++        shader.setInputShader("wall", wall)
++        shader.setFloatUniform("place", bounds.left, bounds.top)
++        shader.setFloatUniform("size", bounds.width(), bounds.height())
++        shader.setFloatUniform("origin", place[0].toFloat(), place[1].toFloat())
++        shader.setFloatUniform("radius", radius.coerceAtMost(bounds.height() / 2))
++        shader.setFloatUniform("curve", (16 * density).coerceAtMost(bounds.height() / 2.2f))
++        shader.setFloatUniform("unit", density)
++        shader.setFloatUniform("veil", (fill ushr 24) / 255f)
++        shader.setFloatUniform("alpha", alpha)
++        paint.color = -1
++        paint.shader = shader
++        canvas.drawRect(bounds, paint)
++    }
++
++    private fun veil(canvas: Canvas, bounds: RectF, radius: Float, alpha: Float) {
++        if (bounds != last) {
++            last.set(bounds)
++            rim.shader =
++                LinearGradient(
++                    bounds.left,
++                    bounds.top,
++                    bounds.right,
++                    bounds.bottom,
++                    intArrayOf(0x99FFFFFF.toInt(), 0x26FFFFFF, 0x26FFFFFF, 0x80FFFFFF.toInt()),
++                    floatArrayOf(0f, 0.35f, 0.65f, 1f),
++                    Shader.TileMode.CLAMP,
++                )
++        }
++        paint.shader = null
++        paint.color = fill
++        paint.alpha = ((fill ushr 24) * alpha).toInt()
++        canvas.drawRoundRect(bounds, radius, radius, paint)
++        rim.alpha = (255 * alpha).toInt()
++        edge.set(bounds)
++        edge.inset(rim.strokeWidth / 2, rim.strokeWidth / 2)
++        canvas.drawRoundRect(edge, radius, radius, rim)
++    }
++
++    private companion object {
++        const val CODE =
++            """
++            uniform shader wall;
++            uniform float2 place;
++            uniform float2 size;
++            uniform float2 origin;
++            uniform float radius;
++            uniform float curve;
++            uniform float unit;
++            uniform float veil;
++            uniform float alpha;
++
++            float away(float2 p) {
++                float2 q = abs(p) - size * 0.5 + radius;
++                return min(max(q.x, q.y), 0.0) + length(max(q, float2(0.0))) - radius;
++            }
++
++            half3 seen(float2 at) {
++                float s = unit * 1.3;
++                return (wall.eval(at + float2(s, s)).rgb + wall.eval(at + float2(-s, s)).rgb
++                    + wall.eval(at + float2(s, -s)).rgb + wall.eval(at - float2(s, s)).rgb) * 0.25;
++            }
++
++            half4 main(float2 xy) {
++                float2 p = xy - place - size * 0.5;
++                float d = away(p);
++                float cover = clamp(0.5 - d, 0.0, 1.0);
++                if (cover <= 0.0) return half4(0.0);
++                float2 slope = float2(away(p + float2(1.0, 0.0)) - away(p - float2(1.0, 0.0)),
++                    away(p + float2(0.0, 1.0)) - away(p - float2(0.0, 1.0)));
++                float2 n = slope / max(length(slope), 0.001);
++                float h = clamp(1.0 + d / curve, 0.0, 1.0);
++                float bend = (1.0 - sqrt(max(1.0 - h * h, 0.0))) * curve * 1.5;
++                float2 at = xy + origin;
++                half3 color = seen(at - n * bend);
++                if (bend > unit) {
++                    color.r = seen(at - n * bend * 1.08).r;
++                    color.b = seen(at - n * bend * 0.92).b;
++                }
++                color = mix(color, half3(1.0), half(veil));
++                float light = dot(n, float2(-0.6, -0.8));
++                float line = smoothstep(-1.6 * unit, -0.5 * unit, d);
++                float shine = line * (0.10 + 0.62 * pow(abs(light), 3.0)) + h * h * 0.07;
++                color = min(color + half3(half(shine)), half3(1.0));
++                float a = cover * alpha;
++                return half4(color * half(a), half(a));
++            }
++            """
++    }
++}
++
++/** The wallpaper, for the glass to have something to bend. */
++object AngelWallpaper {
++    /** In the coordinates of the screen. Null if it cannot be read. */
++    var shader: BitmapShader? = null
++        private set
++
++    private val watchers: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
++    private var watching = false
++
++    fun watch(view: View) {
++        watchers.add(view)
++        if (watching) return
++        watching = true
++        val context = view.context.applicationContext
++        val manager = context.getSystemService(WallpaperManager::class.java) ?: return
++        manager.addOnColorsChangedListener({ _, _ -> load(context) }, MAIN_EXECUTOR.handler)
++        load(context)
++    }
++
++    private fun load(context: Context) {
++        UI_HELPER_EXECUTOR.execute {
++            val read = read(context)
++            MAIN_EXECUTOR.execute {
++                shader = read
++                watchers.forEach(View::invalidate)
++            }
++        }
++    }
++
++    private fun read(context: Context): BitmapShader? {
++        val manager = context.getSystemService(WallpaperManager::class.java) ?: return null
++        if (manager.wallpaperInfo != null) return null
++        try {
++            val full = (manager.drawable as? BitmapDrawable)?.bitmap ?: return null
++            // Half the size is enough for something that is never seen sharp.
++            val small =
++                Bitmap.createScaledBitmap(
++                    full.copy(Bitmap.Config.ARGB_8888, false),
++                    max(1, full.width / 2),
++                    max(1, full.height / 2),
++                    true,
++                )
++            manager.forgetLoadedWallpaper()
++            val bounds =
++                context
++                    .getSystemService(android.view.WindowManager::class.java)
++                    .maximumWindowMetrics
++                    .bounds
++            // The system shows it a little larger, to have room to zoom out.
++            val zoom =
++                context.resources.getFloat(R.dimen.config_wallpaperMaxScale)
++            val scale =
++                max(bounds.width().toFloat() / small.width, bounds.height().toFloat() / small.height) *
++                    zoom
++            Log.d("AngelGlass", "wallpaper ${full.width}x${full.height}, scale $scale")
++            return BitmapShader(small, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
++                filterMode = BitmapShader.FILTER_MODE_LINEAR
++                setLocalMatrix(
++                    Matrix().apply {
++                        setScale(scale, scale)
++                        postTranslate(
++                            (bounds.width() - small.width * scale) / 2,
++                            (bounds.height() - small.height * scale) / 2,
++                        )
++                    }
++                )
++            }
++        } catch (e: SecurityException) {
++            Log.w("AngelGlass", "The wallpaper cannot be read", e)
++            return null
++        }
++    }
++}
 diff --git a/src/com/android/launcher3/angel/AngelIos.kt b/src/com/android/launcher3/angel/AngelIos.kt
 new file mode 100644
-index 0000000..4752967
+index 0000000..6401bc3
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelIos.kt
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,129 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -871,12 +1483,8 @@ index 0000000..4752967
 +package com.android.launcher3.angel
 +
 +import android.content.Context
-+import android.graphics.Canvas
-+import android.graphics.LinearGradient
-+import android.graphics.Paint
 +import android.graphics.PorterDuff
 +import android.graphics.PorterDuffColorFilter
-+import android.graphics.RectF
 +import android.graphics.RenderEffect
 +import android.graphics.Shader
 +import android.provider.Settings
@@ -894,6 +1502,8 @@ index 0000000..4752967
 +    /** Written by Angel Studio. */
 +    const val KEY = "angel_home_ios"
 +    const val GRID = "4_by_6"
++    /** The theme has its own home screen, and does not touch the one the user made in another. */
++    const val DATABASE = "launcher_4_by_6.db"
 +
 +    private const val PREFS = "angel"
 +    private const val PREF_GRID = "grid"
@@ -905,7 +1515,7 @@ index 0000000..4752967
 +    /** Space over the icons of the dock for its plate and the search button. */
 +    @JvmField var dockRise = 0
 +
-+    private const val DOCK_RISE_DP = 40
++    private const val DOCK_RISE_DP = 33
 +
 +    @JvmStatic
 +    fun isOn(context: Context) = Settings.Secure.getInt(context.contentResolver, KEY, 0) == 1
@@ -921,7 +1531,11 @@ index 0000000..4752967
 +    /** Four by six, and back to what the user had when they leave the theme. */
 +    @JvmStatic
 +    fun chooseGrid(context: Context, profile: InvariantDeviceProfile, current: String?) {
-+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++        // The launcher starts before the first unlock, when only this storage can be read.
++        val preferences =
++            context
++                .createDeviceProtectedStorageContext()
++                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 +        if (isOn(context)) {
 +            if (current == GRID) return
 +            preferences.edit().putString(PREF_GRID, current.orEmpty()).apply()
@@ -952,10 +1566,24 @@ index 0000000..4752967
 +        return Interpolator { if (isOn(context)) spring.getInterpolation(it) else stock.getInterpolation(it) }
 +    }
 +
++    /** While the home screen comes back, which has a pace of its own. */
++    @JvmField var returning = false
++    private var lastRadius = 0
++
++    /** How far the home screen is, behind an app that moves or the switcher. */
++    @JvmStatic
++    fun setDepth(launcher: Launcher, depth: Float) {
++        if (returning || launcher.workspace == null) return
++        if (isOn(launcher)) blurHome(launcher, depth) else if (lastRadius != 0) blurHome(launcher, 0f)
++    }
++
 +    /** Takes everything on the home screen out of focus, from 0 to 1. The wallpaper stays. */
 +    @JvmStatic
 +    fun blurHome(launcher: Launcher, amount: Float) {
-+        val radius = (amount * 22 * launcher.resources.displayMetrics.density).roundToInt()
++        val radius =
++            (amount.coerceIn(0f, 1f) * 22 * launcher.resources.displayMetrics.density).roundToInt()
++        if (radius == lastRadius) return
++        lastRadius = radius
 +        val effect =
 +            if (radius < 1) null
 +            else RenderEffect.createBlurEffect(radius.toFloat(), radius.toFloat(), Shader.TileMode.DECAL)
@@ -976,47 +1604,12 @@ index 0000000..4752967
 +    fun timesOpened(context: Context, name: String) =
 +        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(PREF_OPENED + name, 0)
 +}
-+
-+/** Clear glass: hardly any color, and an edge that catches the light at two opposite corners. */
-+class AngelGlass(density: Float, private val fill: Int = 0x24FFFFFF) {
-+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-+    private val rim =
-+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-+            style = Paint.Style.STROKE
-+            strokeWidth = density
-+        }
-+    private val last = RectF()
-+    private val edge = RectF()
-+
-+    fun draw(canvas: Canvas, bounds: RectF, radius: Float, alpha: Float = 1f) {
-+        if (bounds != last) {
-+            last.set(bounds)
-+            rim.shader =
-+                LinearGradient(
-+                    bounds.left,
-+                    bounds.top,
-+                    bounds.right,
-+                    bounds.bottom,
-+                    intArrayOf(0x99FFFFFF.toInt(), 0x26FFFFFF, 0x26FFFFFF, 0x80FFFFFF.toInt()),
-+                    floatArrayOf(0f, 0.35f, 0.65f, 1f),
-+                    Shader.TileMode.CLAMP,
-+                )
-+        }
-+        paint.color = fill
-+        paint.alpha = ((fill ushr 24) * alpha).toInt()
-+        canvas.drawRoundRect(bounds, radius, radius, paint)
-+        rim.alpha = (255 * alpha).toInt()
-+        edge.set(bounds)
-+        edge.inset(rim.strokeWidth / 2, rim.strokeWidth / 2)
-+        canvas.drawRoundRect(edge, radius, radius, rim)
-+    }
-+}
 diff --git a/src/com/android/launcher3/angel/AngelLibrary.kt b/src/com/android/launcher3/angel/AngelLibrary.kt
 new file mode 100644
-index 0000000..cc97414
+index 0000000..2a17618
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelLibrary.kt
-@@ -0,0 +1,550 @@
+@@ -0,0 +1,598 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1030,11 +1623,13 @@ index 0000000..cc97414
 +import android.content.pm.PackageManager
 +import android.graphics.Canvas
 +import android.graphics.Color
++import android.graphics.Paint
 +import android.graphics.Rect
 +import android.graphics.RectF
 +import android.graphics.RenderEffect
 +import android.graphics.Shader
 +import android.graphics.Typeface
++import android.os.SystemClock
 +import android.view.Gravity
 +import android.view.MotionEvent
 +import android.view.VelocityTracker
@@ -1059,6 +1654,7 @@ index 0000000..cc97414
 +import com.android.launcher3.util.EdgeEffectCompat
 +import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 +import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
++import com.android.launcher3.views.BaseDragLayer
 +import kotlin.math.abs
 +
 +/**
@@ -1084,7 +1680,6 @@ index 0000000..cc97414
 +
 +    /** 0 is home and 1 is here. */
 +    private var progress = 0f
-+    private var velocity = 0f
 +    private var tracker: VelocityTracker? = null
 +    private var downX = 0f
 +    private var downY = 0f
@@ -1106,6 +1701,19 @@ index 0000000..cc97414
 +    val edge: EdgeEffectCompat =
 +        object : EdgeEffectCompat(context) {
 +            private var pulled = 0f
++            private val times = LongArray(4)
++            private val places = FloatArray(4)
++            private var count = 0
++
++            /** The workspace says how fast the finger goes only when its pages are free. */
++            private fun speed(): Float {
++                val last = (count - 1) % 4
++                // It had stopped before leaving the screen.
++                if (count < 2 || SystemClock.uptimeMillis() - times[last] > 100) return 0f
++                val first = if (count > 4) count % 4 else 0
++                val time = (times[last] - times[first]).coerceAtLeast(1)
++                return (places[last] - places[first]) * width * 1000 / time
++            }
 +
 +            override fun getDistance() = pulled
 +
@@ -1114,21 +1722,23 @@ index 0000000..cc97414
 +                if (pulled == 0f) {
 +                    spring.cancel()
 +                    prepare()
-+                    velocity = 0f
++                    // Where it comes from, so that even a flick with a single step has a speed.
++                    times[0] = SystemClock.uptimeMillis() - 16
++                    places[0] = 0f
++                    count = 1
 +                }
 +                pulled = (pulled + deltaDistance).coerceIn(0f, 1f)
++                times[count % 4] = SystemClock.uptimeMillis()
++                places[count % 4] = pulled
++                count++
 +                move(pulled)
 +                return if (pulled > 0f) deltaDistance else 0f
-+            }
-+
-+            override fun onFlingVelocity(velocity: Int) {
-+                this@AngelLibrary.velocity = velocity.toFloat()
 +            }
 +
 +            override fun onRelease() {
 +                if (pulled == 0f) return
 +                pulled = 0f
-+                settle(-velocity)
++                settle(speed())
 +            }
 +
 +            override fun onAbsorb(velocity: Int) {}
@@ -1149,13 +1759,18 @@ index 0000000..cc97414
 +        scroller.clipToPadding = false
 +        scroller.overScrollMode = OVER_SCROLL_ALWAYS
 +        scroller.addView(list)
++        scroller.setOnScrollChangeListener { _, _, _, _, _ -> moved() }
 +        addView(scroller, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 +        addView(search, LayoutParams(LayoutParams.MATCH_PARENT, dp(44)))
 +        search.setOnClickListener { launcher.toggleAllApps(true) }
 +    }
 +
 +    fun attach() {
-+        launcher.dragLayer.addView(this)
++        // Without its size from the start, the first frames would come out narrow.
++        launcher.dragLayer.addView(
++            this,
++            BaseDragLayer.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
++        )
 +        launcher.appsView.appsStore.addUpdateListener(this)
 +        launcher.stateManager.addStateListener(this)
 +    }
@@ -1189,7 +1804,21 @@ index 0000000..cc97414
 +        (launcher.workspace.pageIndicator as? View)?.translationX = far
 +        translationX = width + far
 +        visibility = if (progress > 0f) VISIBLE else INVISIBLE
++        moved()
 +        if (progress == 0f) scroller.scrollTo(0, 0)
++    }
++
++    /** What the glass shows depends on where it is. */
++    private fun moved() {
++        search.invalidate()
++        for (i in 0 until list.childCount) {
++            val row = list.getChildAt(i) as LinearLayout
++            for (j in 0 until row.childCount) {
++                (row.getChildAt(j) as? LinearLayout)?.getChildAt(0)?.invalidate()
++            }
++        }
++        launcher.hotseat.invalidate()
++        (launcher.workspace.pageIndicator as? View)?.invalidate()
 +    }
 +
 +    override fun onStateTransitionStart(toState: LauncherState) {
@@ -1526,7 +2155,7 @@ index 0000000..cc97414
 +
 +    private class Plate(context: Context, private val radius: Float) :
 +        Quarter(context, (13 * context.resources.displayMetrics.density).toInt()) {
-+        private val glass = AngelGlass(resources.displayMetrics.density)
++        private val glass = AngelGlass(this)
 +        private val bounds = RectF()
 +
 +        init {
@@ -1550,8 +2179,15 @@ index 0000000..cc97414
 +    }
 +
 +    private class SearchField(context: Context) : TextView(context) {
-+        private val glass = AngelGlass(resources.displayMetrics.density, 0x2EFFFFFF)
++        private val glass = AngelGlass(this, 0x2EFFFFFF)
 +        private val bounds = RectF()
++        private val lens =
++            Paint(Paint.ANTI_ALIAS_FLAG).apply {
++                color = 0xCCFFFFFF.toInt()
++                style = Paint.Style.STROKE
++                strokeWidth = 1.8f * resources.displayMetrics.density
++                strokeCap = Paint.Cap.ROUND
++            }
 +
 +        init {
 +            text = resources.getString(R.string.angel_library)
@@ -1564,12 +2200,17 @@ index 0000000..cc97414
 +            bounds.set(0f, 0f, width.toFloat(), height.toFloat())
 +            glass.draw(canvas, bounds, height / 2f)
 +            super.onDraw(canvas)
++            val unit = resources.displayMetrics.density
++            val x = (width - paint.measureText(text.toString())) / 2 - 15 * unit
++            val y = height / 2f
++            canvas.drawCircle(x, y - unit, 5 * unit, lens)
++            canvas.drawLine(x + 3.6f * unit, y + 2.6f * unit, x + 7 * unit, y + 6 * unit, lens)
 +        }
 +    }
 +}
 diff --git a/src/com/android/launcher3/angel/AngelPill.kt b/src/com/android/launcher3/angel/AngelPill.kt
 new file mode 100644
-index 0000000..ba62111
+index 0000000..8ff5378
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelPill.kt
 @@ -0,0 +1,134 @@
@@ -1597,7 +2238,7 @@ index 0000000..ba62111
 +/** The button over the dock. It says "Search", and shows the dots of the pages while they move. */
 +class AngelPill(private val view: View) {
 +    private val density = view.resources.displayMetrics.density
-+    private val glass = AngelGlass(density, 0x2EFFFFFF)
++    private val glass = AngelGlass(view, 0x2EFFFFFF)
 +    private val label = view.resources.getString(R.string.angel_search)
 +    private val text =
 +        Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1809,27 +2450,112 @@ index 9fbce44..b82370a 100644
              int col = rank % mCountX;
              int row = rank / mCountX;
 diff --git a/src/com/android/launcher3/folder/PreviewBackground.java b/src/com/android/launcher3/folder/PreviewBackground.java
-index 1493b0a..f24562d 100644
+index 1493b0a..e38b782 100644
 --- a/src/com/android/launcher3/folder/PreviewBackground.java
 +++ b/src/com/android/launcher3/folder/PreviewBackground.java
-@@ -47,6 +47,7 @@ import com.android.launcher3.CellLayout;
+@@ -35,6 +35,7 @@ import android.graphics.PorterDuff;
+ import android.graphics.PorterDuffXfermode;
+ import android.graphics.RadialGradient;
+ import android.graphics.Rect;
++import android.graphics.RectF;
+ import android.graphics.Region;
+ import android.graphics.Shader;
+ import android.util.Property;
+@@ -47,6 +48,8 @@ import com.android.launcher3.CellLayout;
  import com.android.launcher3.DeviceProfile;
  import com.android.launcher3.Flags;
  import com.android.launcher3.R;
++import com.android.launcher3.angel.AngelGlass;
 +import com.android.launcher3.angel.AngelIos;
  import com.android.launcher3.celllayout.DelegatedCellDrawing;
  import com.android.launcher3.graphics.PathWrapper;
  import com.android.launcher3.graphics.ShapeDelegate;
-@@ -172,6 +173,9 @@ public class PreviewBackground extends DelegatedCellDrawing {
+@@ -85,6 +88,10 @@ public class PreviewBackground extends DelegatedCellDrawing {
+     private int mShadowAlpha = 255;
+     private View mInvalidateDelegate;
+ 
++    /** In the iOS UltraTheme. */
++    private AngelGlass mAngelGlass;
++    private final RectF mAngelBounds = new RectF();
++
+     int previewSize;
+     int basePreviewOffsetX;
+     int basePreviewOffsetY;
+@@ -172,6 +179,11 @@ public class PreviewBackground extends DelegatedCellDrawing {
          mStrokeColor = ta.getColor(R.styleable.FolderIconPreview_folderIconBorderColor, 0);
          mBgColor = ta.getColor(R.styleable.FolderIconPreview_folderPreviewColor, 0);
          ta.recycle();
 +        if (AngelIos.isOn(context)) {
 +            mBgColor = 0x40FFFFFF;
++            mAngelGlass = invalidateDelegate == null
++                    ? null : new AngelGlass(invalidateDelegate, 0x33FFFFFF);
 +        }
  
          DeviceProfile grid = activity.getDeviceProfile();
          previewSize = grid.getFolderProfile().getFolderIconSizePx();
+@@ -247,6 +259,13 @@ public class PreviewBackground extends DelegatedCellDrawing {
+     }
+ 
+     public void drawBackground(Canvas canvas) {
++        if (mAngelGlass != null) {
++            float side = getScaledRadius() * 2f;
++            mAngelBounds.set(getOffsetX(), getOffsetY(), getOffsetX() + side,
++                    getOffsetY() + side);
++            mAngelGlass.draw(canvas, mAngelBounds, side * 0.27f, 1f);
++            return;
++        }
+         mPaint.setStyle(Paint.Style.FILL);
+         mPaint.setColor(getBgColor());
+ 
+@@ -339,7 +358,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
+     }
+ 
+     public void drawBackgroundStroke(Canvas canvas) {
+-        if (!DRAW_STROKE) {
++        if (!DRAW_STROKE || mAngelGlass != null) {
+             return;
+         }
+         mPaint.setColor(setColorAlphaBound(mStrokeColor, mStrokeAlpha));
+diff --git a/src/com/android/launcher3/model/ModelDbController.kt b/src/com/android/launcher3/model/ModelDbController.kt
+index 80334e7..11d0e94 100644
+--- a/src/com/android/launcher3/model/ModelDbController.kt
++++ b/src/com/android/launcher3/model/ModelDbController.kt
+@@ -39,6 +39,7 @@ import com.android.launcher3.LauncherPrefs.Companion.backedUpItem
+ import com.android.launcher3.LauncherPrefs.Companion.get
+ import com.android.launcher3.LauncherSettings.Favorites
+ import com.android.launcher3.LauncherSettings.Favorites.*
++import com.android.launcher3.angel.AngelIos
+ import com.android.launcher3.backuprestore.LauncherRestoreEventLogger
+ import com.android.launcher3.backuprestore.LauncherRestoreEventLogger.RestoreError.Companion.GRID_MIGRATION_FAILURE
+ import com.android.launcher3.dagger.ApplicationContext
+@@ -182,6 +183,8 @@ internal constructor(
+     @WorkerThread
+     fun removeGhostWidgets() {
+         createDbIfNotExists()
++        // The widgets that are not here may be on the home screen of another UltraTheme.
++        if (context.getDatabasePath(AngelIos.DATABASE).exists()) return
+         openHelper.removeGhostWidgets(openHelper.writableDatabase)
+     }
+ 
+@@ -233,6 +236,18 @@ internal constructor(
+         modelDelegate: ModelDelegate,
+     ) {
+         createDbIfNotExists()
++        val current = DeviceGridState(context)
++        val wanted = DeviceGridState(idp)
++        if (
++            current.dbFile != wanted.dbFile &&
++                (current.dbFile == AngelIos.DATABASE || wanted.dbFile == AngelIos.DATABASE)
++        ) {
++            // Each UltraTheme keeps its own home screen, so there is nothing to carry over.
++            openHelper.close()
++            openHelper = createDatabaseHelper(forMigration = false, wanted.dbFile)
++            wanted.writeToPrefs(context)
++            return
++        }
+         if (shouldResetDb()) {
+             resetLauncherDb(restoreEventLogger)
+             return
 diff --git a/src/com/android/launcher3/pageindicators/PageIndicatorDotsWithArrows.kt b/src/com/android/launcher3/pageindicators/PageIndicatorDotsWithArrows.kt
 index 1a6576c..233c6d0 100644
 --- a/src/com/android/launcher3/pageindicators/PageIndicatorDotsWithArrows.kt

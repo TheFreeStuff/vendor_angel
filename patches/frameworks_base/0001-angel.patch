@@ -1,3 +1,15 @@
+diff --git a/data/etc/com.android.launcher3.xml b/data/etc/com.android.launcher3.xml
+index 9594194dd593..cf700049c941 100644
+--- a/data/etc/com.android.launcher3.xml
++++ b/data/etc/com.android.launcher3.xml
+@@ -28,6 +28,7 @@
+         <permission name="android.permission.ACCESS_SHORTCUTS"/>
+         <permission name="android.permission.ACCESS_HIDDEN_PROFILES_FULL"/>
+         <permission name="android.permission.READ_REMOTE_TASKS"/>
++        <permission name="android.permission.READ_WALLPAPER_INTERNAL"/>
+         <permission name="android.permission.REQUEST_TASK_HANDOFF"/>
+         <!-- Permissions for showing personal context results in cue bar -->
+         <permission name="android.permission.PERSONAL_CONTEXT_PUBLISH_HINTS"/>
 diff --git a/packages/SystemUI/Android.bp b/packages/SystemUI/Android.bp
 index 9382f88c38ef..e56425c13870 100644
 --- a/packages/SystemUI/Android.bp
@@ -906,6 +918,28 @@ index e990d9d110d5..e9712cb82a58 100644
      Column(modifier) {
          gridLayout.EditTileGrid(
              tiles,
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
+index 90f9eeb1868e..21932ee92efa 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
++++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
+@@ -99,6 +99,7 @@ import com.android.keyguard.KeyguardUnfoldTransition;
+ import com.android.keyguard.KeyguardUpdateMonitor;
+ import com.android.keyguard.dagger.KeyguardStatusBarViewComponent;
+ import com.android.systemui.DejankUtils;
++import com.android.systemui.angel.AngelPanel;
+ import com.android.systemui.Dumpable;
+ import com.android.systemui.Flags;
+ import com.android.systemui.Gefingerpoken;
+@@ -1913,6 +1914,9 @@ public final class NotificationPanelViewController implements
+             } else if (isKeyguardShowing()) {
+                 // On Keyguard, interpolate the QS expansion linearly to the panel expansion
+                 qsExpansionFraction = expandedHeight / (getMaxPanelHeight());
++            } else if (AngelPanel.hidesNotices) {
++                // There are no notifications to pass by, so it follows the finger from the edge.
++                qsExpansionFraction = Math.min(1, expandedHeight / (getMaxPanelHeight() * 0.5f));
+             } else {
+                 // In Shade, interpolate linearly such that QS is closed whenever panel height is
+                 // minimum QS expansion + minStackHeight
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java b/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java
 index aca00f2446cd..4f7114be58db 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java
