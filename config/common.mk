@@ -13,6 +13,7 @@ PRODUCT_PACKAGES += \
     Angel-BigShoulders.ttf \
     Angel-Caveat.ttf \
     Angel-IMFellEnglish.ttf \
+    Angel-Inter.ttf \
     Angel-Outfit.ttf \
     Angel-PixelifySans.ttf \
     Angel-UnifrakturCook.ttf
@@ -24,13 +25,13 @@ PRODUCT_PRODUCT_PROPERTIES += \
 
 PRODUCT_PACKAGE_OVERLAYS += vendor/angel/overlay
 
-# The font of the first boot, before Angel Studio has a say.
+# The font of the first boot, before UltraTheme has a say.
 PRODUCT_PRODUCT_PROPERTIES += \
     persist.sys.angel.font=angel-alegreya-sans
 
 TARGET_BOOTANIMATION := vendor/angel/bootanimation/bootanimation.zip
 
-# Paintings. The first is the wallpaper of a new installation; Angel Studio offers them all.
+# Paintings. The first is the wallpaper of a new installation; UltraTheme offers them all.
 PRODUCT_COPY_FILES += \
     $(foreach f,$(wildcard vendor/angel/wallpapers/*.webp),$(f):$(TARGET_COPY_OUT_PRODUCT)/media/angel/wallpapers/$(notdir $(f)))
 # Outlines of the figures in them, which the clock of the lock screen stands behind.

@@ -1,12 +1,12 @@
 diff --git a/fonts/etc/fonts_customization.xml b/fonts/etc/fonts_customization.xml
-index 90d6444..f61a793 100644
+index 90d6444..698c059 100644
 --- a/fonts/etc/fonts_customization.xml
 +++ b/fonts/etc/fonts_customization.xml
-@@ -486,4 +486,72 @@
+@@ -486,4 +486,83 @@
              <axis tag="wght" stylevalue="700"/>
          </font>
      </family>
-+    <!-- The Angel OS. Families for Angel Studio, installed by vendor/angel/fonts. -->
++    <!-- The Angel OS. Families for UltraTheme, installed by vendor/angel/fonts. -->
 +    <family customizationType="new-named-family" name="angel-alegreya-sans">
 +        <font style="normal" weight="400">AlegreyaSans-Regular.ttf</font>
 +        <font style="italic" weight="400">AlegreyaSans-Italic.ttf</font>
@@ -65,6 +65,17 @@ index 90d6444..f61a793 100644
 +            <axis tag="wght" stylevalue="500"/>
 +        </font>
 +        <font style="normal" weight="700">Outfit.ttf
++            <axis tag="wght" stylevalue="700"/>
++        </font>
++    </family>
++    <family customizationType="new-named-family" name="angel-inter">
++        <font style="normal" weight="400">Inter.ttf
++            <axis tag="wght" stylevalue="400"/>
++        </font>
++        <font style="normal" weight="500">Inter.ttf
++            <axis tag="wght" stylevalue="500"/>
++        </font>
++        <font style="normal" weight="700">Inter.ttf
 +            <axis tag="wght" stylevalue="700"/>
 +        </font>
 +    </family>

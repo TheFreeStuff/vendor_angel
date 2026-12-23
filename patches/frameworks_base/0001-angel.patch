@@ -17,8 +17,67 @@ index 9382f88c38ef..e56425c13870 100644
          "//frameworks/libs/systemui:compilelib",
          "com.android.systemui.bundle.phone_api",
          "SystemUI-res",
+diff --git a/packages/SystemUI/compose/core/src/com/android/compose/dialog/AlertDialogContent.kt b/packages/SystemUI/compose/core/src/com/android/compose/dialog/AlertDialogContent.kt
+index d1ae2dcf68f4..f9138c6ea15f 100644
+--- a/packages/SystemUI/compose/core/src/com/android/compose/dialog/AlertDialogContent.kt
++++ b/packages/SystemUI/compose/core/src/com/android/compose/dialog/AlertDialogContent.kt
+@@ -16,6 +16,8 @@
+ 
+ package com.android.compose.dialog
+ 
++import android.annotation.SuppressLint
++import android.graphics.Typeface
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.PaddingValues
+@@ -31,11 +33,15 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.ProvideTextStyle
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.runtime.remember
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.layout.Layout
+ import androidx.compose.ui.layout.Placeable
+ import androidx.compose.ui.layout.layoutId
++import androidx.compose.ui.platform.LocalConfiguration
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.text.font.FontFamily
+ import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
+@@ -82,7 +88,10 @@ fun AlertDialogContent(
+         val titleColor = MaterialTheme.colorScheme.onSurface
+         CompositionLocalProvider(LocalContentColor provides titleColor) {
+             ProvideTextStyle(
+-                MaterialTheme.typography.headlineSmall.copy(textAlign = TextAlign.Center)
++                MaterialTheme.typography.headlineSmall.copy(
++                    textAlign = TextAlign.Center,
++                    fontFamily = menuFont(),
++                )
+             ) {
+                 title()
+             }
+@@ -204,3 +213,17 @@ private fun AlertDialogButtons(
+ }
+ 
+ private val DialogPaddings = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 18.dp)
++
++/**
++ * The font of titles that the user chose in UltraTheme. This library is below SystemUI, which owns
++ * the resource, so it has to be found by name.
++ */
++@SuppressLint("DiscouragedApi")
++@Composable
++private fun menuFont(): FontFamily? {
++    val context = LocalContext.current
++    LocalConfiguration.current
++    val id = context.resources.getIdentifier("angel_menu_font", "string", context.packageName)
++    val name = if (id == 0) return null else context.getString(id)
++    return remember(name) { FontFamily(Typeface.create(name, Typeface.NORMAL)) }
++}
 diff --git a/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/DefaultClockProvider.kt b/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/DefaultClockProvider.kt
-index 379a414206da..c25d66624108 100644
+index 379a414206da..0bb8a41ae5a5 100644
 --- a/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/DefaultClockProvider.kt
 +++ b/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/DefaultClockProvider.kt
 @@ -17,6 +17,7 @@ import android.content.Context
@@ -33,7 +92,7 @@ index 379a414206da..c25d66624108 100644
          val buffers = messageBuffers ?: ClockMessageBuffers(ClockLogger.DEFAULT_MESSAGE_BUFFER)
          val fontAxes = getDefaultAxes(settings).merge(settings.axes)
          val clockSettings = settings.copy(axes = ClockAxisStyle(fontAxes))
-+        // Angel Studio writes the family the user chose for the lock screen.
++        // UltraTheme writes the family the user chose for the lock screen.
 +        val family = Settings.Secure.getString(ctx.contentResolver, "angel_lock_font")
 +        val typeface = family?.let { Typeface.create(it, Typeface.NORMAL) } ?: FLEX_TYPEFACE
          val typefaceCache =
@@ -55,6 +114,88 @@ index b9754b86b5e1..2c03c2df7b5c 100644
          <item name="android:textColor">?android:attr/textColorPrimary</item>
          <item name="android:fontFamily">@*android:string/config_bodyFontFamily</item>
          <item name="android:paddingBottom">-16dp</item>
+diff --git a/packages/SystemUI/res/drawable/angel_switch_thumb.xml b/packages/SystemUI/res/drawable/angel_switch_thumb.xml
+new file mode 100644
+index 000000000000..9c711acfdc02
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/angel_switch_thumb.xml
+@@ -0,0 +1,40 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_enabled="false">
++        <layer-list>
++            <item android:left="@dimen/angel_switch_side_off" android:right="@dimen/angel_switch_side_off" android:top="@dimen/angel_switch_top" android:bottom="@dimen/angel_switch_top">
++                <shape android:shape="rectangle">
++                    <size android:width="@dimen/angel_switch_thumb_off" android:height="@dimen/angel_switch_thumb_height"/>
++                    <corners android:radius="@dimen/angel_switch_thumb_corner"/>
++                    <solid android:color="@color/materialColorOutlineVariant"/>
++                </shape>
++            </item>
++        </layer-list>
++    </item>
++    <item android:state_checked="true">
++        <layer-list>
++            <item android:left="@dimen/angel_switch_side_on" android:right="@dimen/angel_switch_side_on" android:top="@dimen/angel_switch_top" android:bottom="@dimen/angel_switch_top">
++                <shape android:shape="rectangle">
++                    <size android:width="@dimen/angel_switch_thumb_on" android:height="@dimen/angel_switch_thumb_height"/>
++                    <corners android:radius="@dimen/angel_switch_thumb_corner"/>
++                    <solid android:color="@color/angel_switch_on_thumb"/>
++                </shape>
++            </item>
++        </layer-list>
++    </item>
++    <item>
++        <layer-list>
++            <item android:left="@dimen/angel_switch_side_off" android:right="@dimen/angel_switch_side_off" android:top="@dimen/angel_switch_top" android:bottom="@dimen/angel_switch_top">
++                <shape android:shape="rectangle">
++                    <size android:width="@dimen/angel_switch_thumb_off" android:height="@dimen/angel_switch_thumb_height"/>
++                    <corners android:radius="@dimen/angel_switch_thumb_corner"/>
++                    <solid android:color="@color/angel_switch_off_thumb"/>
++                </shape>
++            </item>
++        </layer-list>
++    </item>
++</selector>
+diff --git a/packages/SystemUI/res/drawable/angel_switch_track.xml b/packages/SystemUI/res/drawable/angel_switch_track.xml
+new file mode 100644
+index 000000000000..14ccdab68c95
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/angel_switch_track.xml
+@@ -0,0 +1,30 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_enabled="false">
++        <shape android:shape="rectangle">
++            <size android:width="@dimen/angel_switch_width" android:height="28dp"/>
++            <corners android:radius="@dimen/angel_switch_corner"/>
++            <solid android:color="@android:color/transparent"/>
++            <stroke android:width="1.5dp" android:color="@color/materialColorOutlineVariant"/>
++        </shape>
++    </item>
++    <item android:state_checked="true">
++        <shape android:shape="rectangle">
++            <size android:width="@dimen/angel_switch_width" android:height="28dp"/>
++            <corners android:radius="@dimen/angel_switch_corner"/>
++            <solid android:color="@color/angel_switch_on"/>
++        </shape>
++    </item>
++    <item>
++        <shape android:shape="rectangle">
++            <size android:width="@dimen/angel_switch_width" android:height="28dp"/>
++            <corners android:radius="@dimen/angel_switch_corner"/>
++            <solid android:color="@color/angel_switch_off"/>
++            <stroke android:width="1.5dp" android:color="@color/angel_switch_off_rim"/>
++        </shape>
++    </item>
++</selector>
 diff --git a/packages/SystemUI/res/drawable/qs_media_art_background.xml b/packages/SystemUI/res/drawable/qs_media_art_background.xml
 index e59f82b77908..9f7bed6e8ac2 100644
 --- a/packages/SystemUI/res/drawable/qs_media_art_background.xml
@@ -100,19 +241,310 @@ index 4ba45c47f7fd..b837fa584bf1 100644
 -    <corners android:radius="@dimen/notification_corner_radius"/>
 +    <corners android:radius="@dimen/angel_media_corner_radius"/>
  </shape>
+diff --git a/packages/SystemUI/res/layout/bluetooth_tile_details.xml b/packages/SystemUI/res/layout/bluetooth_tile_details.xml
+index 912a24741fab..628a95b784dc 100644
+--- a/packages/SystemUI/res/layout/bluetooth_tile_details.xml
++++ b/packages/SystemUI/res/layout/bluetooth_tile_details.xml
+@@ -90,7 +90,7 @@
+                     android:focusable="true"
+                     android:clickable="true"
+                     android:contentDescription="@string/turn_on_bluetooth"
+-                    android:theme="@style/Theme.Material3.DynamicColors.DayNight"
++                    android:theme="@style/Theme.Angel.Switch"
+                     style="@style/SettingslibSwitchStyle.Expressive"
+                     tools:ignore="UseSwitchCompatOrMaterialXml" />
+             </LinearLayout>
+@@ -137,7 +137,7 @@
+                     android:focusable="true"
+                     android:clickable="true"
+                     android:contentDescription="@string/turn_on_bluetooth_auto_tomorrow"
+-                    android:theme="@style/Theme.Material3.DynamicColors.DayNight"
++                    android:theme="@style/Theme.Angel.Switch"
+                     style="@style/SettingslibSwitchStyle.Expressive"
+                     tools:ignore="UseSwitchCompatOrMaterialXml" />
+             </LinearLayout>
+diff --git a/packages/SystemUI/res/layout/bluetooth_tile_dialog.xml b/packages/SystemUI/res/layout/bluetooth_tile_dialog.xml
+index 2fd7cfc5ec71..718b4b771bcd 100644
+--- a/packages/SystemUI/res/layout/bluetooth_tile_dialog.xml
++++ b/packages/SystemUI/res/layout/bluetooth_tile_dialog.xml
+@@ -33,7 +33,9 @@
+         android:gravity="center_vertical|center_horizontal"
+         android:text="@string/quick_settings_bluetooth_label"
+         android:textAppearance="@style/TextAppearance.BluetoothTileDialog"
+-        android:textSize="24sp"
++        android:fontFamily="@string/angel_menu_font"
++        android:textStyle="normal"
++        android:textSize="30sp"
+         app:layout_constraintEnd_toEndOf="parent"
+         app:layout_constraintStart_toStartOf="parent"
+         app:layout_constraintBottom_toTopOf="@id/bluetooth_tile_dialog_subtitle"
+@@ -121,7 +123,7 @@
+                 android:paddingEnd="40dp"
+                 android:contentDescription="@string/turn_on_bluetooth"
+                 android:switchMinWidth="@dimen/settingslib_switch_track_width"
+-                android:theme="@style/Theme.Material3.DynamicColors.DayNight"
++                android:theme="@style/Theme.Angel.Switch"
+                 app:layout_constraintEnd_toEndOf="parent"
+                 app:layout_constraintStart_toEndOf="@+id/bluetooth_toggle_title"
+                 app:layout_constraintTop_toTopOf="parent" />
+@@ -161,7 +163,7 @@
+                 android:paddingEnd="40dp"
+                 android:contentDescription="@string/turn_on_bluetooth_auto_tomorrow"
+                 android:switchMinWidth="@dimen/settingslib_switch_track_width"
+-                android:theme="@style/Theme.Material3.DynamicColors.DayNight"
++                android:theme="@style/Theme.Angel.Switch"
+                 app:layout_constraintEnd_toEndOf="parent"
+                 app:layout_constraintStart_toEndOf="@+id/bluetooth_auto_on_toggle_title"
+                 app:layout_constraintTop_toBottomOf="@+id/bluetooth_toggle" />
+diff --git a/packages/SystemUI/res/layout/bundled_notification_info.xml b/packages/SystemUI/res/layout/bundled_notification_info.xml
+index e793594a0d6e..20d5ec968272 100644
+--- a/packages/SystemUI/res/layout/bundled_notification_info.xml
++++ b/packages/SystemUI/res/layout/bundled_notification_info.xml
+@@ -181,7 +181,7 @@
+                         android:lineSpacingExtra="4sp" />
+                 </LinearLayout>
+             <com.google.android.material.materialswitch.MaterialSwitch
+-                    android:theme="@style/Theme.Material3.DynamicColors.DayNight"
++                    android:theme="@style/Theme.Angel.Switch"
+                     android:id="@+id/feature_toggle"
+                     android:filterTouchesWhenObscured="false"
+                     android:clickable="true"
+diff --git a/packages/SystemUI/res/layout/internet_connectivity_details.xml b/packages/SystemUI/res/layout/internet_connectivity_details.xml
+index b9dee3d1994d..0d3497ce9b29 100644
+--- a/packages/SystemUI/res/layout/internet_connectivity_details.xml
++++ b/packages/SystemUI/res/layout/internet_connectivity_details.xml
+@@ -149,7 +149,7 @@
+                                 android:scaleY="0.77"
+                                 android:layout_gravity="center_vertical"
+                                 android:focusable="false"
+-                                android:theme="@style/Theme.Material3.DynamicColors.DayNight"
++                                android:theme="@style/Theme.Angel.Switch"
+                                 style="@style/SettingslibSwitchStyle.Expressive"
+                                 tools:ignore="UseSwitchCompatOrMaterialXml" />
+                         </FrameLayout>
+@@ -260,7 +260,7 @@
+                             android:scaleY="0.77"
+                             android:layout_gravity="center_vertical"
+                             android:focusable="false"
+-                            android:theme="@style/Theme.Material3.DynamicColors.DayNight"
++                            android:theme="@style/Theme.Angel.Switch"
+                             style="@style/SettingslibSwitchStyle.Expressive"
+                             tools:ignore="UseSwitchCompatOrMaterialXml" />
+                     </FrameLayout>
+diff --git a/packages/SystemUI/res/layout/internet_connectivity_dialog.xml b/packages/SystemUI/res/layout/internet_connectivity_dialog.xml
+index 990ff912d748..e35c82d70768 100644
+--- a/packages/SystemUI/res/layout/internet_connectivity_dialog.xml
++++ b/packages/SystemUI/res/layout/internet_connectivity_dialog.xml
+@@ -40,7 +40,8 @@
+             android:layout_width="wrap_content"
+             android:layout_height="wrap_content"
+             android:textAppearance="@style/TextAppearance.InternetDialog"
+-            android:textSize="24sp"/>
++            android:fontFamily="@string/angel_menu_font"
++            android:textSize="30sp"/>
+ 
+         <TextView
+             android:id="@+id/internet_dialog_subtitle"
+@@ -184,7 +185,7 @@
+                             android:layout_gravity="center"
+                             android:layout_width="wrap_content"
+                             android:layout_height="match_parent"
+-                            android:theme="@style/Theme.Material3.DynamicColors.DayNight"/>
++                            android:theme="@style/Theme.Angel.Switch"/>
+                     </FrameLayout>
+ 
+                 </LinearLayout>
+@@ -238,7 +239,7 @@
+                             android:layout_gravity="center"
+                             android:layout_width="wrap_content"
+                             android:layout_height="match_parent"
+-                            android:theme="@style/Theme.Material3.DynamicColors.DayNight"/>
++                            android:theme="@style/Theme.Angel.Switch"/>
+                     </FrameLayout>
+ 
+                 </LinearLayout>
+diff --git a/packages/SystemUI/res/layout/notif_half_shelf.xml b/packages/SystemUI/res/layout/notif_half_shelf.xml
+index 63d894ca562f..a8f66b62e918 100644
+--- a/packages/SystemUI/res/layout/notif_half_shelf.xml
++++ b/packages/SystemUI/res/layout/notif_half_shelf.xml
+@@ -73,7 +73,7 @@
+                 />
+ 
+                 <com.google.android.material.materialswitch.MaterialSwitch
+-                    android:theme="@style/Theme.Material3.DynamicColors.DayNight"
++                    android:theme="@style/Theme.Angel.Switch"
+                     android:id="@+id/material_toggle"
+                     android:filterTouchesWhenObscured="false"
+                     android:clickable="true"
+diff --git a/packages/SystemUI/res/layout/notif_half_shelf_row.xml b/packages/SystemUI/res/layout/notif_half_shelf_row.xml
+index a211e1534d74..c686e965223d 100644
+--- a/packages/SystemUI/res/layout/notif_half_shelf_row.xml
++++ b/packages/SystemUI/res/layout/notif_half_shelf_row.xml
+@@ -81,7 +81,7 @@
+         </RelativeLayout>
+ 
+         <com.google.android.material.materialswitch.MaterialSwitch
+-            android:theme="@style/Theme.Material3.DynamicColors.DayNight"
++            android:theme="@style/Theme.Angel.Switch"
+             android:id="@+id/material_toggle"
+             android:filterTouchesWhenObscured="false"
+             android:clickable="true"
+diff --git a/packages/SystemUI/res/layout/window_magnification_settings_view.xml b/packages/SystemUI/res/layout/window_magnification_settings_view.xml
+index dc47de5aaabc..dd241cb60c1e 100644
+--- a/packages/SystemUI/res/layout/window_magnification_settings_view.xml
++++ b/packages/SystemUI/res/layout/window_magnification_settings_view.xml
+@@ -142,7 +142,7 @@
+                     android:layout_height="wrap_content"
+                     android:clickable="true"
+                     android:focusable="true"
+-                    android:theme="@style/Theme.Material3.DynamicColors.DayNight"
++                    android:theme="@style/Theme.Angel.Switch"
+                     style="@style/SettingslibSwitchStyle.Expressive" />
+ 
+             </LinearLayout>
+@@ -174,7 +174,7 @@
+                     android:layout_height="wrap_content"
+                     android:clickable="true"
+                     android:focusable="true"
+-                    android:theme="@style/Theme.Material3.DynamicColors.DayNight"
++                    android:theme="@style/Theme.Angel.Switch"
+                     style="@style/SettingslibSwitchStyle.Expressive" />
+ 
+             </LinearLayout>
+@@ -206,7 +206,7 @@
+                     android:layout_height="wrap_content"
+                     android:clickable="true"
+                     android:focusable="true"
+-                    android:theme="@style/Theme.Material3.DynamicColors.DayNight"
++                    android:theme="@style/Theme.Angel.Switch"
+                     style="@style/SettingslibSwitchStyle.Expressive" />
+ 
+             </LinearLayout>
+diff --git a/packages/SystemUI/res/values/colors.xml b/packages/SystemUI/res/values/colors.xml
+index 49e2bebedcdc..92bd9b295c0f 100644
+--- a/packages/SystemUI/res/values/colors.xml
++++ b/packages/SystemUI/res/values/colors.xml
+@@ -295,4 +295,11 @@
+         <item>#1AA64A</item>
+         <item>#D37B00</item>
+     </array>
++
++    <!-- Switches of the menus, dressed by UltraTheme -->
++    <color name="angel_switch_on">@color/materialColorPrimary</color>
++    <color name="angel_switch_on_thumb">@color/materialColorOnPrimary</color>
++    <color name="angel_switch_off">@android:color/transparent</color>
++    <color name="angel_switch_off_rim">@color/materialColorOutline</color>
++    <color name="angel_switch_off_thumb">@color/materialColorOutline</color>
+ </resources>
+diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
+index 140bb805af52..e1574f0af390 100644
+--- a/packages/SystemUI/res/values/config.xml
++++ b/packages/SystemUI/res/values/config.xml
+@@ -1255,4 +1255,7 @@
+     Indicates whether to use the Alerts channel for storage notifications.
+     -->
+     <bool name="config_storageNotificationsUseAlertsChannel">false</bool>
++
++    <!-- Font of the titles of the menus, chosen in UltraTheme -->
++    <string name="angel_menu_font" translatable="false">angel-alegreya</string>
+ </resources>
 diff --git a/packages/SystemUI/res/values/dimens.xml b/packages/SystemUI/res/values/dimens.xml
-index 937b1a03c4d0..669a847c294a 100644
+index 937b1a03c4d0..112f334a4c3c 100644
 --- a/packages/SystemUI/res/values/dimens.xml
 +++ b/packages/SystemUI/res/values/dimens.xml
-@@ -1334,6 +1334,8 @@
+@@ -1334,6 +1334,19 @@
      <!-- Size of media cards in the QSPanel carousel -->
      <dimen name="qs_media_padding">16dp</dimen>
      <dimen name="qs_media_album_radius">14dp</dimen>
-+    <!-- Corners of the media player, chosen in Angel Studio -->
++    <!-- Corners of the media player, chosen in UltraTheme -->
 +    <dimen name="angel_media_corner_radius">28dp</dimen>
++    <!-- Buttons and switches of the menus, chosen there too -->
++    <dimen name="angel_menu_corner">14dp</dimen>
++    <dimen name="angel_switch_corner">8dp</dimen>
++    <dimen name="angel_switch_thumb_corner">4dp</dimen>
++    <dimen name="angel_switch_width">50dp</dimen>
++    <dimen name="angel_switch_thumb_on">18dp</dimen>
++    <dimen name="angel_switch_thumb_off">8dp</dimen>
++    <dimen name="angel_switch_thumb_height">18dp</dimen>
++    <dimen name="angel_switch_side_on">4dp</dimen>
++    <dimen name="angel_switch_side_off">9dp</dimen>
++    <dimen name="angel_switch_top">5dp</dimen>
      <dimen name="qs_media_info_margin">12dp</dimen>
      <dimen name="qs_media_info_spacing">8dp</dimen>
      <dimen name="qs_media_icon_offset">4dp</dimen>
+diff --git a/packages/SystemUI/res/values/styles.xml b/packages/SystemUI/res/values/styles.xml
+index cd3198c8edf3..c66fe0b00d88 100644
+--- a/packages/SystemUI/res/values/styles.xml
++++ b/packages/SystemUI/res/values/styles.xml
+@@ -593,7 +593,7 @@
+     <style name="Theme.SystemUI.DayNightDialog" parent="@android:style/Theme.DeviceDefault.Light.Dialog"/>
+ 
+     <style name="Theme.SystemUI.Dialog" parent="@style/Theme.SystemUI.DayNightDialog">
+-        <item name="android:buttonCornerRadius">28dp</item>
++        <item name="android:buttonCornerRadius">@dimen/angel_menu_corner</item>
+         <item name="android:buttonBarPositiveButtonStyle">@style/Widget.Dialog.Button</item>
+         <item name="android:buttonBarNegativeButtonStyle">@style/Widget.Dialog.Button.BorderButton</item>
+         <item name="android:buttonBarNeutralButtonStyle">@style/Widget.Dialog.Button.BorderButton</item>
+@@ -1325,7 +1325,7 @@
+     <style name="TextAppearance.Dialog.Title" parent="@android:style/TextAppearance.DeviceDefault.Large">
+         <item name="android:textColor">@color/materialColorOnSurface</item>
+         <item name="android:textSize">@dimen/dialog_title_text_size</item>
+-        <item name="android:fontFamily">@*android:string/config_headlineFontFamily</item>
++        <item name="android:fontFamily">@string/angel_menu_font</item>
+         <item name="android:lineHeight">32sp</item>
+         <item name="android:gravity">center</item>
+         <item name="android:textAlignment">center</item>
+@@ -1359,7 +1359,7 @@
+     <style name="Widget" />
+     <style name="Widget.Dialog" />
+     <style name="Widget.Dialog.Button">
+-        <item name="android:buttonCornerRadius">28dp</item>
++        <item name="android:buttonCornerRadius">@dimen/angel_menu_corner</item>
+         <item name="android:background">@drawable/qs_dialog_btn_filled</item>
+         <item name="android:textColor">@color/qs_dialog_btn_filled_text_color</item>
+         <item name="android:textSize">14sp</item>
+@@ -1398,6 +1398,19 @@
+         <item name="android:maxHeight">4dp</item>
+     </style>
+ 
++    <!-- Switches of The Angel OS: a frame that fills with paint -->
++    <style name="Widget.Angel.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
++        <item name="android:thumb">@drawable/angel_switch_thumb</item>
++        <item name="thumbTint">@null</item>
++        <item name="track">@drawable/angel_switch_track</item>
++        <item name="trackTint">@null</item>
++        <item name="trackDecoration">@null</item>
++    </style>
++
++    <style name="Theme.Angel.Switch" parent="Theme.Material3.DynamicColors.DayNight">
++        <item name="materialSwitchStyle">@style/Widget.Angel.Switch</item>
++    </style>
++
+     <!-- Internet Dialog -->
+     <style name="InternetDialog">
+         <item name="android:layout_width">wrap_content</item>
+diff --git a/packages/SystemUI/src/com/android/systemui/back/domain/interactor/BackActionInteractor.kt b/packages/SystemUI/src/com/android/systemui/back/domain/interactor/BackActionInteractor.kt
+index b8135343b243..6979285e02ad 100644
+--- a/packages/SystemUI/src/com/android/systemui/back/domain/interactor/BackActionInteractor.kt
++++ b/packages/SystemUI/src/com/android/systemui/back/domain/interactor/BackActionInteractor.kt
+@@ -23,6 +23,7 @@ import android.window.OnBackInvokedDispatcher
+ import android.window.WindowOnBackInvokedDispatcher
+ import com.android.app.tracing.coroutines.launchTraced as launch
+ import com.android.systemui.CoreStartable
++import com.android.systemui.angel.AngelPanel
+ import com.android.systemui.Flags.predictiveBackAnimateShade
+ import com.android.systemui.dagger.SysUISingleton
+ import com.android.systemui.dagger.qualifiers.Application
+@@ -120,6 +121,9 @@ constructor(
+             qsController.closeQsCustomizer()
+             return true
+         }
++        if (qsController.expanded && shouldBackBeHandled() && AngelPanel.goBack()) {
++            return true
++        }
+         if (qsController.expanded) {
+             shadeBackActionInteractor.animateCollapseQs(false)
+             return true
 diff --git a/packages/SystemUI/src/com/android/systemui/charging/WiredChargingRippleController.kt b/packages/SystemUI/src/com/android/systemui/charging/WiredChargingRippleController.kt
 index f45f3e08372f..84396ef4a9bc 100644
 --- a/packages/SystemUI/src/com/android/systemui/charging/WiredChargingRippleController.kt
@@ -327,21 +759,31 @@ index 8a083c19ad3a..9a0a6499c6d9 100644
          // Reduce the default touch slop to ensure that we can intercept the gesture
          // before the app starts to react to it.
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
-index 7e5adc5b30bf..7895c578f571 100644
+index 7e5adc5b30bf..5de1b721d25f 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 +++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
-@@ -112,6 +112,10 @@ import com.android.compose.modifiers.height
+@@ -112,6 +112,12 @@ import com.android.compose.modifiers.height
  import com.android.compose.modifiers.padding
  import com.android.compose.modifiers.thenIf
  import com.android.compose.theme.PlatformTheme
 +import com.android.systemui.angel.AngelCompactControls
 +import com.android.systemui.angel.AngelControlCenter
 +import com.android.systemui.angel.AngelFooter
++import com.android.systemui.angel.AngelPanel
 +import com.android.systemui.angel.isAngelControlCenterEnabled
++import com.android.systemui.angel.isAngelGrid
  import com.android.systemui.Dumpable
  import com.android.systemui.Flags
  import com.android.systemui.Flags.notificationShadeBlur
-@@ -778,12 +782,17 @@ constructor(
+@@ -244,6 +250,7 @@ constructor(
+             object : CanScrollQs {
+                 override fun forward(): Boolean {
+                     return (scrollState.canScrollForward && viewModel.isQsFullyExpanded) ||
++                        (AngelPanel.turnsPages && viewModel.isQsFullyExpanded) ||
+                         isCustomizing
+                 }
+ 
+@@ -778,12 +785,17 @@ constructor(
                                  )
                                  .padding(horizontal = qsHorizontalMargin())
                      ) {
@@ -365,7 +807,23 @@ index 7e5adc5b30bf..7895c578f571 100644
                      }
                  }
              }
-@@ -901,17 +910,22 @@ constructor(
+@@ -841,8 +853,14 @@ constructor(
+                                 .sysuiResTag(ResIdTags.qsScroll)
+                     ) {
+                         val containerViewModel = viewModel.containerViewModel
++                        // The grid puts its buttons where the clock would be.
++                        val grid = isAngelGrid()
+                         Spacer(
+-                            modifier = Modifier.height { qqsPadding + qsExtraPadding.roundToPx() }
++                            modifier =
++                                Modifier.height {
++                                    if (grid) 4.dp.roundToPx()
++                                    else qqsPadding + qsExtraPadding.roundToPx()
++                                }
+                         )
+                         val BrightnessSlider: @Composable () -> Unit = {
+                             Element(Elements.BrightnessSlider, modifier = modifier) {
+@@ -901,17 +919,22 @@ constructor(
                                          end = qsHorizontalMargin(),
                                      )
                          ) {
@@ -399,7 +857,7 @@ index 7e5adc5b30bf..7895c578f571 100644
                          }
                      }
                  }
-@@ -920,7 +934,11 @@ constructor(
+@@ -920,7 +943,11 @@ constructor(
                          Elements.FooterActions,
                          Modifier.sysuiResTag(ResIdTags.qsFooterActions),
                      ) {
@@ -412,6 +870,17 @@ index 7e5adc5b30bf..7895c578f571 100644
                      }
                  }
              }
+@@ -1519,7 +1546,9 @@ private object ResIdTags {
+     const val qsFooterActions = "qs_footer_actions"
+ }
+ 
+-@Composable private fun qsHorizontalMargin() = dimensionResource(id = R.dimen.qs_horizontal_margin)
++@Composable
++private fun qsHorizontalMargin() =
++    dimensionResource(id = R.dimen.notification_shade_content_margin_horizontal)
+ 
+ @Composable
+ private fun interactionsConfig() =
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/EditMode.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/EditMode.kt
 index e990d9d110d5..e9712cb82a58 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/EditMode.kt
@@ -438,10 +907,47 @@ index e990d9d110d5..e9712cb82a58 100644
          gridLayout.EditTileGrid(
              tiles,
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt b/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
-index 15bb93fade32..c0ceba9b2824 100644
+index 15bb93fade32..1b18824c851e 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
 +++ b/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
-@@ -427,6 +427,8 @@ constructor(
+@@ -50,6 +50,7 @@ import com.android.keyguard.AlphaOptimizedLinearLayout
+ import com.android.systemui.Dumpable
+ import com.android.systemui.Flags.notificationShadeBlur
+ import com.android.systemui.animation.ShadeInterpolation
++import com.android.systemui.angel.AngelPanel
+ import com.android.systemui.battery.BatteryMeterView.MODE_ESTIMATE
+ import com.android.systemui.dagger.SysUISingleton
+ import com.android.systemui.demomode.DemoMode
+@@ -85,6 +86,7 @@ import com.android.systemui.statusbar.policy.NextAlarmController
+ import com.android.systemui.statusbar.policy.VariableDateView
+ import com.android.systemui.statusbar.policy.VariableDateViewController
+ import com.android.systemui.util.ViewController
++import org.theangelos.ui.settings.AngelStyles
+ import dagger.Lazy
+ import java.io.PrintWriter
+ import javax.inject.Inject
+@@ -345,6 +347,11 @@ constructor(
+             nextAlarmIntent = nextAlarm?.showIntent
+         }
+ 
++    private val styleListener = Runnable {
++        loadConstraints()
++        lastInsets?.let { updateConstraintsForInsets(header, it) }
++    }
++
+     override fun onInit() {
+         variableDateViewControllerFactory.create(date as VariableDateView).init()
+ 
+@@ -415,6 +422,8 @@ constructor(
+     }
+ 
+     override fun onViewAttached() {
++        AngelStyles.addListener(context, styleListener)
++        AngelPanel.arrangeHeader(context, header.getConstraintSet(QS_HEADER_CONSTRAINT))
+         privacyIconsController.chipVisibilityListener = chipVisibilityListener
+         updateVisibility()
+         updateTransition()
+@@ -427,6 +436,8 @@ constructor(
              v.pivotX = newPivot
              v.pivotY = v.height.toFloat() / 2
          }
@@ -450,6 +956,22 @@ index 15bb93fade32..c0ceba9b2824 100644
          clock.setOnClickListener { launchClockActivity() }
  
          dumpManager.registerDumpable(this)
+@@ -440,6 +451,7 @@ constructor(
+     }
+ 
+     override fun onViewDetached() {
++        AngelStyles.removeListener(styleListener)
+         clock.setOnClickListener(null)
+         privacyIconsController.chipVisibilityListener = null
+         dumpManager.unregisterDumpable(this::class.java.simpleName)
+@@ -490,6 +502,7 @@ constructor(
+         header
+             .getConstraintSet(QS_HEADER_CONSTRAINT)
+             .load(context, resources.getXml(R.xml.qs_header))
++        AngelPanel.arrangeHeader(context, header.getConstraintSet(QS_HEADER_CONSTRAINT))
+         header
+             .getConstraintSet(LARGE_SCREEN_HEADER_CONSTRAINT)
+             .load(context, resources.getXml(R.xml.large_screen_shade_header))
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt b/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt
 index 50356e51033d..c214e07a9bf3 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt

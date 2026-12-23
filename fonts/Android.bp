@@ -72,6 +72,13 @@ prebuilt_font {
 }
 
 prebuilt_font {
+    name: "Angel-Inter.ttf",
+    src: "Inter.ttf",
+    filename: "Inter.ttf",
+    product_specific: true,
+}
+
+prebuilt_font {
     name: "Angel-Outfit.ttf",
     src: "Outfit.ttf",
     filename: "Outfit.ttf",

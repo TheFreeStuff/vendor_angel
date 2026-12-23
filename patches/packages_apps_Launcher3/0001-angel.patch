@@ -18,14 +18,14 @@ index 0000000..ea2759a
 +        android:pathData="M12,2C7,2 4,5.6 4,10V21C4,21.6 4.4,22 5,22H19C19.6,22 20,21.6 20,21V10C20,5.6 17,2 12,2ZM12,6.5C15,6.5 17,8.6 17,11.3C17,13.2 15.7,14 14.4,14H13.4C12.6,14 12.2,14.9 12.7,15.5C13.4,16.4 12.9,17.5 11.7,17.5C9,17.4 7,15 7,12C7,9 9.200,6.500 12,6.500ZM9.500,12.200A1,1 0 1,0 9.500,10.200A1,1 0 1,0 9.500,12.200ZM11.600,9.800A1,1 0 1,0 11.600,7.800A1,1 0 1,0 11.600,9.800ZM14.400,11.200A1,1 0 1,0 14.400,9.200A1,1 0 1,0 14.400,11.200Z" />
 +</vector>
 diff --git a/res/values/strings.xml b/res/values/strings.xml
-index f709a69..9a998f2 100644
+index f709a69..e042717 100644
 --- a/res/values/strings.xml
 +++ b/res/values/strings.xml
 @@ -386,6 +386,7 @@
  
      <!-- Strings for the customization mode -->
      <!-- Text for wallpaper change button [CHAR LIMIT=30]-->
-+    <string name="angel_studio_button_text" translatable="false">Angel Studio</string>
++    <string name="angel_studio_button_text" translatable="false">UltraTheme</string>
      <string name="styles_wallpaper_button_text">Wallpaper &amp; style</string>
      <!-- Text for edit home screen button [CHAR LIMIT=30]-->
      <string name="edit_home_screen">Edit Home Screen</string>
@@ -157,7 +157,7 @@ index e0bad1c..ce8d91d 100644
      <!-- Google, Gmail, Maps, YouTube, Drive, YouTube Music, Play Movies, Duo, Photos -->
 diff --git a/src/com/android/launcher3/AngelHome.kt b/src/com/android/launcher3/AngelHome.kt
 new file mode 100644
-index 0000000..c6012a6
+index 0000000..0cf1c1d
 --- /dev/null
 +++ b/src/com/android/launcher3/AngelHome.kt
 @@ -0,0 +1,44 @@
@@ -175,7 +175,7 @@ index 0000000..c6012a6
 +import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 +import com.android.launcher3.util.SafeCloseable
 +
-+/** What the launcher takes from Angel Studio, which writes each choice as a percentage. */
++/** What the launcher takes from UltraTheme, which writes each choice as a percentage. */
 +object AngelHome {
 +    const val ICONS = "angel_home_icons"
 +    const val NAMES = "angel_home_names"
