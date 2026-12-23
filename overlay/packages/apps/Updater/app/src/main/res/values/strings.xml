@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The Angel OS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- A list of releases, written by tools/release.py -->
+    <string name="updater_server_url" translatable="false">https://raw.githubusercontent.com/TheFreeStuff/manifest/angel-17/updates/{device}.json</string>
+    <string name="brand_name" translatable="false">The Angel OS</string>
+    <string name="header_build_version" translatable="false">The Angel OS (LineageOS %1$s)</string>
+    <string name="header_download_url" translatable="false">github.com/TheFreeStuff</string>
+    <string name="menu_changelog_url" translatable="false">https://github.com/TheFreeStuff/manifest/commits/angel-17</string>
+    <string name="report_issue_url" translatable="false">https://github.com/TheFreeStuff/manifest/issues</string>
+    <string name="blocked_update_info_url" translatable="false">https://github.com/TheFreeStuff/manifest</string>
+    <string name="list_build_version">The Angel OS %1$s</string>
+    <string name="list_build_version_date">The Angel OS %1$s - %2$s</string>
+</resources>

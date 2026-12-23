@@ -43,6 +43,18 @@ index 379a414206da..c25d66624108 100644
              }
          return FlexClockController(
              FlexClockContext(
+diff --git a/packages/SystemUI/res-keyguard/values/styles.xml b/packages/SystemUI/res-keyguard/values/styles.xml
+index b9754b86b5e1..2c03c2df7b5c 100644
+--- a/packages/SystemUI/res-keyguard/values/styles.xml
++++ b/packages/SystemUI/res-keyguard/values/styles.xml
+@@ -69,6 +69,7 @@
+         <item name="android:gravity">center_horizontal|center_vertical</item>
+         <item name="android:background">@null</item>
+         <item name="android:textSize">32dp</item>
++        <item name="android:fontFeatureSettings">lnum</item>
+         <item name="android:textColor">?android:attr/textColorPrimary</item>
+         <item name="android:fontFamily">@*android:string/config_bodyFontFamily</item>
+         <item name="android:paddingBottom">-16dp</item>
 diff --git a/packages/SystemUI/res/drawable/qs_media_art_background.xml b/packages/SystemUI/res/drawable/qs_media_art_background.xml
 index e59f82b77908..9f7bed6e8ac2 100644
 --- a/packages/SystemUI/res/drawable/qs_media_art_background.xml

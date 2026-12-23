@@ -15,15 +15,25 @@ Licensed under Apache-2.0.
 
 | Folder | Contents |
 |---|---|
-| `art/` | The painter: turns a picture into oil strokes. Used by everything below. Needs numpy and Pillow. |
+| `art/` | The painter: turns a picture into oil strokes. Used by everything below. Needs numpy and Pillow. `living.py` takes the pupils out of La Lisa for the live wallpaper of Angel Studio. |
 | `bootanimation/` | `generate.py` paints the portrait stroke by stroke. |
 | `wallpapers/` | Output of `art/wallpapers.py`. |
 | `fonts/` | Typefaces offered by Angel Studio, all under the SIL Open Font License. |
 | `overlay/` | Branding of LineageOS apps. |
 | `patches/` | Changes to LineageOS projects, one folder per project. |
-| `tools/` | Signing keys and builds. |
+| `tools/` | Signing keys, builds and releases. |
 
 `vendorsetup.sh` applies the patches whenever `build/envsetup.sh` is sourced. After `repo sync` puts a project back to its original state, sourcing it again is enough.
+
+## Releases
+
+The Updater app reads `updates/<device>.json` in the [manifest](https://github.com/TheFreeStuff/manifest) repository. After uploading a zip somewhere with a direct https link:
+
+```bash
+vendor/angel/tools/release.py TheAngelOS-….zip https://…/TheAngelOS-….zip path/to/manifest/updates/sapphire.json
+```
+
+Phones see the update once that change is pushed. They only install it if it is signed with the same keys.
 
 ## Mascot
 
