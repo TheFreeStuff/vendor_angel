@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Takes the pupils out of the paintings of La Lisa, for the wallpaper that moves its eyes.
 
-usage: living.py <res/drawable-nodpi of UltraTheme>
+usage: living.py <res/drawable-nodpi of Angel Studio>
 
 Writes living_<name>.webp: only the box around both eyes, EYES in LivingPainting.kt.
 """

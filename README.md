@@ -15,10 +15,10 @@ Licensed under Apache-2.0.
 
 | Folder | Contents |
 |---|---|
-| `art/` | The painter: turns a picture into oil strokes. Used by everything below. Needs numpy and Pillow. `living.py` takes the pupils out of La Lisa for the live wallpaper of UltraTheme. |
+| `art/` | The painter: turns a picture into oil strokes. Used by everything below. Needs numpy and Pillow. `living.py` takes the pupils out of La Lisa for the live wallpaper of Angel Studio. `glass.py` draws the wallpapers of the iOS UltraTheme. |
 | `bootanimation/` | `generate.py` paints the portrait stroke by stroke. |
 | `wallpapers/` | Output of `art/wallpapers.py`. |
-| `fonts/` | Typefaces offered by UltraTheme, all under the SIL Open Font License. |
+| `fonts/` | Typefaces offered by Angel Studio, all under the SIL Open Font License. |
 | `overlay/` | Branding of LineageOS apps. |
 | `patches/` | Changes to LineageOS projects, one folder per project. |
 | `tools/` | Signing keys, builds and releases. |
