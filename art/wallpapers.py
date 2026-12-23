@@ -120,6 +120,18 @@ def sitter(img, mood):
     return out, face, mask, (x, y)
 
 
+def save_outline(name, mask, at, folder):
+    """The figure alone, in the alpha channel, so that the clock can stand behind it."""
+    alpha = Image.new("L", (W, H))
+    alpha.paste(mask, at)
+    # The brush leaves a firmer edge than the mask it was seated with.
+    alpha = alpha.point(lambda v: max(0, min(255, int((v - 128) * 2.2 + 128)))).resize((W // 2, H // 2), Image.BOX)
+    outline = Image.new("RGBA", alpha.size)
+    outline.putalpha(alpha)
+    (pathlib.Path(folder) / "depth").mkdir(exist_ok=True)
+    outline.save(pathlib.Path(folder) / "depth" / f"{name}.webp", lossless=True, method=6)
+
+
 def work(job):
     name, mood, seed, seated, folder = job
     # The river goes to one side of the sitter, or it would come out of the head.
@@ -134,6 +146,7 @@ def work(job):
         ImageDraw.Draw(focus).ellipse([at[0] + 280, at[1] + 330, at[0] + 850, at[1] + 1020], fill=190)
         f = np.asarray(focus.filter(ImageFilter.GaussianBlur(45)), np.float32)[..., None] / 255
         canvas = canvas * (1 - f) + detail * f
+        save_outline(name, mask, at, folder)
     out = Image.fromarray((painter.lit(canvas, relief, 0.028) * 255).astype(np.uint8))
     out.save(pathlib.Path(folder) / f"{name}.webp", quality=88, method=4)
     return name

@@ -33,6 +33,9 @@ TARGET_BOOTANIMATION := vendor/angel/bootanimation/bootanimation.zip
 # Paintings. The first is the wallpaper of a new installation; Angel Studio offers them all.
 PRODUCT_COPY_FILES += \
     $(foreach f,$(wildcard vendor/angel/wallpapers/*.webp),$(f):$(TARGET_COPY_OUT_PRODUCT)/media/angel/wallpapers/$(notdir $(f)))
+# Outlines of the figures in them, which the clock of the lock screen stands behind.
+PRODUCT_COPY_FILES += \
+    $(foreach f,$(wildcard vendor/angel/wallpapers/depth/*.webp),$(f):$(TARGET_COPY_OUT_PRODUCT)/media/angel/depth/$(notdir $(f)))
 # Relief for painted app icons, read by the launcher.
 PRODUCT_COPY_FILES += \
     vendor/angel/media/oil.webp:$(TARGET_COPY_OUT_PRODUCT)/media/angel/oil.webp
