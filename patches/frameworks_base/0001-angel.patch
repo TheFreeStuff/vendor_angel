@@ -43,6 +43,107 @@ index 379a414206da..c25d66624108 100644
              }
          return FlexClockController(
              FlexClockContext(
+diff --git a/packages/SystemUI/res/drawable/qs_media_art_background.xml b/packages/SystemUI/res/drawable/qs_media_art_background.xml
+index e59f82b77908..9f7bed6e8ac2 100644
+--- a/packages/SystemUI/res/drawable/qs_media_art_background.xml
++++ b/packages/SystemUI/res/drawable/qs_media_art_background.xml
+@@ -17,5 +17,5 @@
+ <shape xmlns:android="http://schemas.android.com/apk/res/android"
+     android:shape="rectangle">
+     <solid android:color="#FF000000" />
+-    <corners android:radius="@dimen/notification_corner_radius"/>
++    <corners android:radius="@dimen/angel_media_corner_radius"/>
+ </shape>
+diff --git a/packages/SystemUI/res/drawable/qs_media_background.xml b/packages/SystemUI/res/drawable/qs_media_background.xml
+index 830c882e1010..87f9591477a2 100644
+--- a/packages/SystemUI/res/drawable/qs_media_background.xml
++++ b/packages/SystemUI/res/drawable/qs_media_background.xml
+@@ -17,4 +17,4 @@
+ <com.android.systemui.media.controls.ui.drawable.IlluminationDrawable
+     xmlns:systemui="http://schemas.android.com/apk/res-auto"
+     systemui:highlight="15"
+-    systemui:cornerRadius="@dimen/notification_corner_radius" />
+\ No newline at end of file
++    systemui:cornerRadius="@dimen/angel_media_corner_radius" />
+\ No newline at end of file
+diff --git a/packages/SystemUI/res/drawable/qs_media_outline_album_bg.xml b/packages/SystemUI/res/drawable/qs_media_outline_album_bg.xml
+index ecd3876356bc..8febe9f21c8a 100644
+--- a/packages/SystemUI/res/drawable/qs_media_outline_album_bg.xml
++++ b/packages/SystemUI/res/drawable/qs_media_outline_album_bg.xml
+@@ -17,5 +17,5 @@
+ <shape xmlns:android="http://schemas.android.com/apk/res/android"
+     android:shape="rectangle">
+     <solid android:color="#FFFFFFFF" />
+-    <corners android:radius="@dimen/notification_corner_radius"/>
++    <corners android:radius="@dimen/angel_media_corner_radius"/>
+ </shape>
+diff --git a/packages/SystemUI/res/drawable/qs_media_outline_layout_bg.xml b/packages/SystemUI/res/drawable/qs_media_outline_layout_bg.xml
+index 4ba45c47f7fd..b837fa584bf1 100644
+--- a/packages/SystemUI/res/drawable/qs_media_outline_layout_bg.xml
++++ b/packages/SystemUI/res/drawable/qs_media_outline_layout_bg.xml
+@@ -17,5 +17,5 @@
+ <shape xmlns:android="http://schemas.android.com/apk/res/android"
+     android:shape="rectangle">
+     <solid android:color="#00000000" />
+-    <corners android:radius="@dimen/notification_corner_radius"/>
++    <corners android:radius="@dimen/angel_media_corner_radius"/>
+ </shape>
+diff --git a/packages/SystemUI/res/values/dimens.xml b/packages/SystemUI/res/values/dimens.xml
+index 937b1a03c4d0..669a847c294a 100644
+--- a/packages/SystemUI/res/values/dimens.xml
++++ b/packages/SystemUI/res/values/dimens.xml
+@@ -1334,6 +1334,8 @@
+     <!-- Size of media cards in the QSPanel carousel -->
+     <dimen name="qs_media_padding">16dp</dimen>
+     <dimen name="qs_media_album_radius">14dp</dimen>
++    <!-- Corners of the media player, chosen in Angel Studio -->
++    <dimen name="angel_media_corner_radius">28dp</dimen>
+     <dimen name="qs_media_info_margin">12dp</dimen>
+     <dimen name="qs_media_info_spacing">8dp</dimen>
+     <dimen name="qs_media_icon_offset">4dp</dimen>
+diff --git a/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaControlPanel.java b/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaControlPanel.java
+index b5763f1a01eb..8b6a99ec0703 100644
+--- a/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaControlPanel.java
++++ b/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaControlPanel.java
+@@ -1379,7 +1379,7 @@ public class MediaControlPanel {
+                     @Override
+                     protected float getCurrentTopCornerRadius() {
+                         return mContext.getResources().getDimension(
+-                                R.dimen.notification_corner_radius);
++                                R.dimen.angel_media_corner_radius);
+                     }
+ 
+                     @Override
+diff --git a/packages/SystemUI/src/com/android/systemui/media/remedia/ui/compose/Media.kt b/packages/SystemUI/src/com/android/systemui/media/remedia/ui/compose/Media.kt
+index e794506f7928..798732b0fd8d 100644
+--- a/packages/SystemUI/src/com/android/systemui/media/remedia/ui/compose/Media.kt
++++ b/packages/SystemUI/src/com/android/systemui/media/remedia/ui/compose/Media.kt
+@@ -159,6 +159,7 @@ import com.android.compose.gesture.overscrollToDismiss
+ import com.android.compose.modifiers.height
+ import com.android.compose.modifiers.thenIf
+ import com.android.compose.ui.graphics.painter.rememberDrawablePainter
++import com.android.systemui.angel.angelMediaShape
+ import com.android.systemui.animation.Expandable
+ import com.android.systemui.common.shared.model.Icon
+ import com.android.systemui.common.shared.model.asImageBitmap
+@@ -311,7 +312,7 @@ private fun CardCarouselContent(
+         remember(behavior.isCarouselScrollFalseTouch) { mutableStateOf(false) }
+     val isSwipingEnabled = behavior.isCarouselScrollingEnabled && !isFalseTouchDetected
+ 
+-    val roundedCornerShape = remember { RoundedCornerShape(32.dp) }
++    val roundedCornerShape = angelMediaShape()
+ 
+     Box(
+         modifier =
+@@ -442,7 +443,7 @@ private fun Card(
+                 modifier =
+                     Modifier.matchParentSize()
+                         .sysuiResTag(MediaRes.BACKGROUND)
+-                        .clip(RoundedCornerShape(32.dp)),
++                        .clip(angelMediaShape()),
+             )
+         }
+ 
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 index 7e5adc5b30bf..7895c578f571 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
@@ -129,6 +230,44 @@ index 7e5adc5b30bf..7895c578f571 100644
                      }
                  }
              }
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/EditMode.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/EditMode.kt
+index e990d9d110d5..e9712cb82a58 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/EditMode.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/EditMode.kt
+@@ -23,6 +23,8 @@ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.getValue
+ import androidx.compose.ui.Modifier
+ import androidx.lifecycle.compose.collectAsStateWithLifecycle
++import com.android.systemui.angel.AngelEditMode
++import com.android.systemui.angel.isAngelControlCenterEnabled
+ import com.android.systemui.qs.panels.ui.viewmodel.EditModeViewModel
+ 
+ @Composable
+@@ -34,6 +36,11 @@ fun EditMode(viewModel: EditModeViewModel, modifier: Modifier = Modifier) {
+ 
+     DisposableEffect(Unit) { onDispose { viewModel.stopEditing() } }
+ 
++    if (isAngelControlCenterEnabled()) {
++        AngelEditMode(viewModel, tiles, modifier)
++        return
++    }
++
+     Column(modifier) {
+         gridLayout.EditTileGrid(
+             tiles,
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt b/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
+index 15bb93fade32..c0ceba9b2824 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
++++ b/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
+@@ -427,6 +427,8 @@ constructor(
+             v.pivotX = newPivot
+             v.pivotY = v.height.toFloat() / 2
+         }
++        // The padding of the status bar clock is not for this one.
++        clock.setShouldApplyPadding(false)
+         clock.setOnClickListener { launchClockActivity() }
+ 
+         dumpManager.registerDumpable(this)
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt b/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt
 index 50356e51033d..c214e07a9bf3 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt
@@ -172,6 +311,27 @@ index 50356e51033d..c214e07a9bf3 100644
          updateTransactionApplier(viewRootImpl)
          val builder =
              SyncRtSurfaceTransactionApplier.SurfaceParams.Builder(viewRootImpl.surfaceControl)
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt
+index 7366cbce9081..d1d0ce95969c 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt
+@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
+ import androidx.compose.ui.text.TextStyle
+ import androidx.compose.ui.unit.TextUnit
+ import androidx.compose.ui.unit.sp
++import com.android.systemui.angel.AngelLook
+ import com.android.systemui.common.shared.model.ContentDescription
+ import com.android.systemui.dagger.qualifiers.Application
+ import com.android.systemui.lifecycle.HydratedActivatable
+@@ -273,7 +274,7 @@ sealed class BatteryViewModel(
+          * icon properly scales when the font size changes (consistent with other status bar icons)
+          */
+         fun getStatusBarBatteryHeight(context: Context): TextUnit {
+-            return (13 * getScaleFactor(context)).sp
++            return (13 * getScaleFactor(context) * AngelLook.batteryScale(context)).sp
+         }
+ 
+         /**
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java b/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
 index 0922292e6fe5..9bd339aa72f3 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
@@ -269,10 +429,10 @@ index 3b5a8e93db81..ebb3880a20af 100644
                      viewModel = viewModel,
 diff --git a/services/core/java/com/android/server/graphics/fonts/AngelSystemFont.java b/services/core/java/com/android/server/graphics/fonts/AngelSystemFont.java
 new file mode 100644
-index 000000000000..f95390da055d
+index 000000000000..fb4dbef47f4b
 --- /dev/null
 +++ b/services/core/java/com/android/server/graphics/fonts/AngelSystemFont.java
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,86 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -288,7 +448,6 @@ index 000000000000..f95390da055d
 +import android.os.SystemProperties;
 +import android.os.UserHandle;
 +import android.provider.Settings;
-+import android.text.TextUtils;
 +import android.util.Slog;
 +
 +import com.android.internal.os.BackgroundThread;
@@ -341,11 +500,11 @@ index 000000000000..f95390da055d
 +                new ContentObserver(BackgroundThread.getHandler()) {
 +                    @Override
 +                    public void onChange(boolean selfChange) {
-+                        final String setting =
++                        final String font =
 +                                Settings.Secure.getStringForUser(
 +                                        resolver, SETTING, UserHandle.USER_SYSTEM);
-+                        final String font = TextUtils.emptyIfNull(setting);
-+                        if (font.equals(SystemProperties.get(PROPERTY))) return;
++                        // Until the user chooses, the font that comes with the system stays.
++                        if (font == null || font.equals(SystemProperties.get(PROPERTY))) return;
 +                        try {
 +                            SystemProperties.set(PROPERTY, font);
 +                        } catch (RuntimeException e) {

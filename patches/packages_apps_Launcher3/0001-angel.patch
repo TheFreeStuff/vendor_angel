@@ -1,8 +1,29 @@
+diff --git a/res/xml/default_workspace_3x6.xml b/res/xml/default_workspace_3x6.xml
+index 1c586ca..4aed5fe 100644
+--- a/res/xml/default_workspace_3x6.xml
++++ b/res/xml/default_workspace_3x6.xml
+@@ -53,13 +53,13 @@
+ 
+     <!-- Screen 0 -->
+     <appwidget
+-        launcher:packageName="com.android.deskclock"
+-        launcher:className="com.android.alarmclock.DigitalAppWidgetProvider"
++        launcher:packageName="org.theangelos.studio"
++        launcher:className="org.theangelos.studio.PortraitWidget"
+         launcher:screen="0"
+         launcher:x="0"
+         launcher:y="1"
+         launcher:spanX="3"
+-        launcher:spanY="1" />
++        launcher:spanY="2" />
+ 
+     <resolve
+         launcher:screen="0"
 diff --git a/res/xml/default_workspace_4x5.xml b/res/xml/default_workspace_4x5.xml
-index 40c0344..2924938 100644
+index 40c0344..68ea928 100644
 --- a/res/xml/default_workspace_4x5.xml
 +++ b/res/xml/default_workspace_4x5.xml
-@@ -69,8 +69,8 @@
+@@ -69,13 +69,13 @@
          launcher:spanY="1" />
  
      <appwidget
@@ -13,11 +34,17 @@ index 40c0344..2924938 100644
          launcher:screen="0"
          launcher:x="0"
          launcher:y="1"
+         launcher:spanX="4"
+-        launcher:spanY="1" />
++        launcher:spanY="2" />
+ 
+     <!-- Google folder -->
+     <!-- Google, Gmail, Maps, YouTube, Drive, YouTube Music, Play Movies, Duo, Photos -->
 diff --git a/res/xml/default_workspace_5x5.xml b/res/xml/default_workspace_5x5.xml
-index 3dc72e6..e9b03b8 100644
+index 3dc72e6..5b68a21 100644
 --- a/res/xml/default_workspace_5x5.xml
 +++ b/res/xml/default_workspace_5x5.xml
-@@ -77,8 +77,8 @@
+@@ -77,13 +77,13 @@
          launcher:spanY="1" />
  
      <appwidget
@@ -28,11 +55,17 @@ index 3dc72e6..e9b03b8 100644
          launcher:screen="0"
          launcher:x="0"
          launcher:y="1"
+         launcher:spanX="5"
+-        launcher:spanY="1" />
++        launcher:spanY="2" />
+ 
+     <!-- Google Folder -->
+     <!-- Google, Gmail, Maps, YouTube, Drive, YouTube Music, Play Movies, Duo, Photos -->
 diff --git a/res/xml/default_workspace_5x6.xml b/res/xml/default_workspace_5x6.xml
-index 915a448..9dfa6ce 100644
+index 915a448..10ef147 100644
 --- a/res/xml/default_workspace_5x6.xml
 +++ b/res/xml/default_workspace_5x6.xml
-@@ -77,8 +77,8 @@
+@@ -77,13 +77,13 @@
          launcher:spanY="1" />
  
      <appwidget
@@ -43,11 +76,17 @@ index 915a448..9dfa6ce 100644
          launcher:screen="0"
          launcher:x="0"
          launcher:y="1"
+         launcher:spanX="5"
+-        launcher:spanY="1" />
++        launcher:spanY="2" />
+ 
+     <!-- Google Folder -->
+     <!-- Google, Gmail, Maps, YouTube, Drive, YouTube Music, Play Movies, Duo, Photos -->
 diff --git a/res/xml/default_workspace_5x7.xml b/res/xml/default_workspace_5x7.xml
-index 428ea4c..6726f3e 100644
+index 428ea4c..3b44df1 100644
 --- a/res/xml/default_workspace_5x7.xml
 +++ b/res/xml/default_workspace_5x7.xml
-@@ -77,8 +77,8 @@
+@@ -77,13 +77,13 @@
          launcher:spanY="1" />
  
      <appwidget
@@ -58,11 +97,17 @@ index 428ea4c..6726f3e 100644
          launcher:screen="0"
          launcher:x="0"
          launcher:y="1"
+         launcher:spanX="5"
+-        launcher:spanY="1" />
++        launcher:spanY="2" />
+ 
+     <!-- Google Folder -->
+     <!-- Google, Gmail, Maps, YouTube, Drive, YouTube Music, Play Movies, Duo, Photos -->
 diff --git a/res/xml/default_workspace_6x6.xml b/res/xml/default_workspace_6x6.xml
-index e0bad1c..401a292 100644
+index e0bad1c..ce8d91d 100644
 --- a/res/xml/default_workspace_6x6.xml
 +++ b/res/xml/default_workspace_6x6.xml
-@@ -77,8 +77,8 @@
+@@ -77,13 +77,13 @@
          launcher:spanY="1" />
  
      <appwidget
@@ -73,3 +118,9 @@ index e0bad1c..401a292 100644
          launcher:screen="0"
          launcher:x="0"
          launcher:y="1"
+         launcher:spanX="5"
+-        launcher:spanY="1" />
++        launcher:spanY="2" />
+ 
+     <!-- Google Folder -->
+     <!-- Google, Gmail, Maps, YouTube, Drive, YouTube Music, Play Movies, Duo, Photos -->
