@@ -1,0 +1,75 @@
+diff --git a/res/xml/default_workspace_4x5.xml b/res/xml/default_workspace_4x5.xml
+index 40c0344..2924938 100644
+--- a/res/xml/default_workspace_4x5.xml
++++ b/res/xml/default_workspace_4x5.xml
+@@ -69,8 +69,8 @@
+         launcher:spanY="1" />
+ 
+     <appwidget
+-        launcher:packageName="com.android.deskclock"
+-        launcher:className="com.android.alarmclock.DigitalAppWidgetProvider"
++        launcher:packageName="org.theangelos.studio"
++        launcher:className="org.theangelos.studio.PortraitWidget"
+         launcher:screen="0"
+         launcher:x="0"
+         launcher:y="1"
+diff --git a/res/xml/default_workspace_5x5.xml b/res/xml/default_workspace_5x5.xml
+index 3dc72e6..e9b03b8 100644
+--- a/res/xml/default_workspace_5x5.xml
++++ b/res/xml/default_workspace_5x5.xml
+@@ -77,8 +77,8 @@
+         launcher:spanY="1" />
+ 
+     <appwidget
+-        launcher:packageName="com.android.deskclock"
+-        launcher:className="com.android.alarmclock.DigitalAppWidgetProvider"
++        launcher:packageName="org.theangelos.studio"
++        launcher:className="org.theangelos.studio.PortraitWidget"
+         launcher:screen="0"
+         launcher:x="0"
+         launcher:y="1"
+diff --git a/res/xml/default_workspace_5x6.xml b/res/xml/default_workspace_5x6.xml
+index 915a448..9dfa6ce 100644
+--- a/res/xml/default_workspace_5x6.xml
++++ b/res/xml/default_workspace_5x6.xml
+@@ -77,8 +77,8 @@
+         launcher:spanY="1" />
+ 
+     <appwidget
+-        launcher:packageName="com.android.deskclock"
+-        launcher:className="com.android.alarmclock.DigitalAppWidgetProvider"
++        launcher:packageName="org.theangelos.studio"
++        launcher:className="org.theangelos.studio.PortraitWidget"
+         launcher:screen="0"
+         launcher:x="0"
+         launcher:y="1"
+diff --git a/res/xml/default_workspace_5x7.xml b/res/xml/default_workspace_5x7.xml
+index 428ea4c..6726f3e 100644
+--- a/res/xml/default_workspace_5x7.xml
++++ b/res/xml/default_workspace_5x7.xml
+@@ -77,8 +77,8 @@
+         launcher:spanY="1" />
+ 
+     <appwidget
+-        launcher:packageName="com.android.deskclock"
+-        launcher:className="com.android.alarmclock.DigitalAppWidgetProvider"
++        launcher:packageName="org.theangelos.studio"
++        launcher:className="org.theangelos.studio.PortraitWidget"
+         launcher:screen="0"
+         launcher:x="0"
+         launcher:y="1"
+diff --git a/res/xml/default_workspace_6x6.xml b/res/xml/default_workspace_6x6.xml
+index e0bad1c..401a292 100644
+--- a/res/xml/default_workspace_6x6.xml
++++ b/res/xml/default_workspace_6x6.xml
+@@ -77,8 +77,8 @@
+         launcher:spanY="1" />
+ 
+     <appwidget
+-        launcher:packageName="com.android.deskclock"
+-        launcher:className="com.android.alarmclock.DigitalAppWidgetProvider"
++        launcher:packageName="org.theangelos.studio"
++        launcher:className="org.theangelos.studio.PortraitWidget"
+         launcher:screen="0"
+         launcher:x="0"
+         launcher:y="1"

@@ -24,6 +24,10 @@ PRODUCT_PRODUCT_PROPERTIES += \
 
 PRODUCT_PACKAGE_OVERLAYS += vendor/angel/overlay
 
+# The font of the first boot, before Angel Studio has a say.
+PRODUCT_PRODUCT_PROPERTIES += \
+    persist.sys.angel.font=angel-alegreya-sans
+
 TARGET_BOOTANIMATION := vendor/angel/bootanimation/bootanimation.zip
 
 # Paintings. The first is the wallpaper of a new installation; Angel Studio offers them all.

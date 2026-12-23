@@ -1,0 +1,91 @@
+diff --git a/res/xml/my_device_info.xml b/res/xml/my_device_info.xml
+index 9148a9d23f1..ec976c64b56 100644
+--- a/res/xml/my_device_info.xml
++++ b/res/xml/my_device_info.xml
+@@ -145,6 +145,15 @@
+             android:fragment="com.android.settings.deviceinfo.firmwareversion.FirmwareVersionSettings"
+             settings:controller="com.android.settings.deviceinfo.firmwareversion.FirmwareVersionPreferenceController"/>
+ 
++        <!-- The Angel OS version -->
++        <Preference
++            android:key="angel_os_version"
++            android:order="41"
++            android:title="The Angel OS"
++            android:summary="@string/summary_placeholder"
++            settings:enableCopying="true"
++            settings:controller="com.android.settings.deviceinfo.firmwareversion.AngelVersionPreferenceController"/>
++
+         <!-- Lineage version -->
+         <Preference
+             android:key="lineage_os_version"
+diff --git a/src/com/android/settings/deviceinfo/firmwareversion/AngelVersionPreferenceController.java b/src/com/android/settings/deviceinfo/firmwareversion/AngelVersionPreferenceController.java
+new file mode 100644
+index 00000000000..eea434dfc31
+--- /dev/null
++++ b/src/com/android/settings/deviceinfo/firmwareversion/AngelVersionPreferenceController.java
+@@ -0,0 +1,65 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.deviceinfo.firmwareversion;
++
++import android.content.ActivityNotFoundException;
++import android.content.Context;
++import android.content.Intent;
++import android.os.SystemClock;
++import android.os.SystemProperties;
++import android.text.TextUtils;
++import android.util.Log;
++
++import androidx.preference.Preference;
++
++import com.android.settings.core.BasePreferenceController;
++
++/** The version of The Angel OS. Three quick taps introduce the resident critic. */
++public class AngelVersionPreferenceController extends BasePreferenceController {
++    private static final String TAG = "AngelVersion";
++    private static final int TAPS = 3;
++    private static final long TAP_WINDOW_MILLIS = 700;
++
++    private int mTaps;
++    private long mFirstTap;
++
++    public AngelVersionPreferenceController(Context context, String key) {
++        super(context, key);
++    }
++
++    @Override
++    public int getAvailabilityStatus() {
++        return TextUtils.isEmpty(SystemProperties.get("ro.angel.version"))
++                ? UNSUPPORTED_ON_DEVICE : AVAILABLE;
++    }
++
++    @Override
++    public CharSequence getSummary() {
++        return SystemProperties.get("ro.angel.version") + " "
++                + SystemProperties.get("ro.angel.stage");
++    }
++
++    @Override
++    public boolean handlePreferenceTreeClick(Preference preference) {
++        if (!TextUtils.equals(preference.getKey(), getPreferenceKey())) {
++            return false;
++        }
++        final long now = SystemClock.uptimeMillis();
++        if (now - mFirstTap > TAP_WINDOW_MILLIS) {
++            mFirstTap = now;
++            mTaps = 0;
++        }
++        if (++mTaps == TAPS) {
++            try {
++                mContext.startActivity(new Intent("org.theangelos.studio.action.PORTRAIT")
++                        .setPackage("org.theangelos.studio"));
++            } catch (ActivityNotFoundException e) {
++                Log.w(TAG, "The portrait is not on display", e);
++            }
++        }
++        return true;
++    }
++}

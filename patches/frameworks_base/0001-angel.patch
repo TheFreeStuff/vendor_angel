@@ -1,0 +1,397 @@
+diff --git a/packages/SystemUI/Android.bp b/packages/SystemUI/Android.bp
+index 9382f88c38ef..e56425c13870 100644
+--- a/packages/SystemUI/Android.bp
++++ b/packages/SystemUI/Android.bp
+@@ -480,12 +480,14 @@ android_library {
+         "src/**/I*.aidl",
+         "compose/features/src/**/*.kt",
+         "compose/facade/enabled/src/**/*.kt",
++        ":AngelSystemUI-srcs",
+     ] + select(product_variable("debuggable"), {
+         true: [":DebugJavaFiles"],
+         false: [":ReleaseJavaFiles"],
+     }),
+     defaults: ["SystemUI-srcs-defaults"],
+     static_libs: [
++        "AngelUi",
+         "//frameworks/libs/systemui:compilelib",
+         "com.android.systemui.bundle.phone_api",
+         "SystemUI-res",
+diff --git a/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/DefaultClockProvider.kt b/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/DefaultClockProvider.kt
+index 379a414206da..c25d66624108 100644
+--- a/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/DefaultClockProvider.kt
++++ b/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/DefaultClockProvider.kt
+@@ -17,6 +17,7 @@ import android.content.Context
+ import android.content.res.Resources
+ import android.graphics.Typeface
+ import android.os.Vibrator
++import android.provider.Settings
+ import android.view.LayoutInflater
+ import com.android.systemui.customization.R
+ import com.android.systemui.customization.clocks.ClockContextImpl
+@@ -71,9 +72,12 @@ constructor(
+         val buffers = messageBuffers ?: ClockMessageBuffers(ClockLogger.DEFAULT_MESSAGE_BUFFER)
+         val fontAxes = getDefaultAxes(settings).merge(settings.axes)
+         val clockSettings = settings.copy(axes = ClockAxisStyle(fontAxes))
++        // Angel Studio writes the family the user chose for the lock screen.
++        val family = Settings.Secure.getString(ctx.contentResolver, "angel_lock_font")
++        val typeface = family?.let { Typeface.create(it, Typeface.NORMAL) } ?: FLEX_TYPEFACE
+         val typefaceCache =
+             TypefaceCache<Unit>(buffers.infraMessageBuffer, NUM_CLOCK_FONT_ANIMATION_STEPS) {
+-                FLEX_TYPEFACE
++                typeface
+             }
+         return FlexClockController(
+             FlexClockContext(
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+index 7e5adc5b30bf..7895c578f571 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+@@ -112,6 +112,10 @@ import com.android.compose.modifiers.height
+ import com.android.compose.modifiers.padding
+ import com.android.compose.modifiers.thenIf
+ import com.android.compose.theme.PlatformTheme
++import com.android.systemui.angel.AngelCompactControls
++import com.android.systemui.angel.AngelControlCenter
++import com.android.systemui.angel.AngelFooter
++import com.android.systemui.angel.isAngelControlCenterEnabled
+ import com.android.systemui.Dumpable
+ import com.android.systemui.Flags
+ import com.android.systemui.Flags.notificationShadeBlur
+@@ -778,12 +782,17 @@ constructor(
+                                 )
+                                 .padding(horizontal = qsHorizontalMargin())
+                     ) {
+-                        QuickQuickSettingsLayout(
+-                            brightness = BrightnessSlider,
+-                            tiles = Tiles,
+-                            media = Media,
+-                            mediaInRow = viewModel.qqsMediaInRow,
+-                        )
++                        if (isAngelControlCenterEnabled()) {
++                            GridAnchor()
++                            AngelCompactControls(viewModel, isListening, Media)
++                        } else {
++                            QuickQuickSettingsLayout(
++                                brightness = BrightnessSlider,
++                                tiles = Tiles,
++                                media = Media,
++                                mediaInRow = viewModel.qqsMediaInRow,
++                            )
++                        }
+                     }
+                 }
+             }
+@@ -901,17 +910,22 @@ constructor(
+                                         end = qsHorizontalMargin(),
+                                     )
+                         ) {
+-                            QuickSettingsLayout(
+-                                brightness =
+-                                    if (viewModel.isBrightnessSliderVisible) {
+-                                        BrightnessSlider
+-                                    } else {
+-                                        {}
+-                                    },
+-                                tiles = TileGrid,
+-                                media = Media,
+-                                mediaInRow = viewModel.qsMediaInRow,
+-                            )
++                            if (isAngelControlCenterEnabled()) {
++                                GridAnchor()
++                                AngelControlCenter(viewModel, isListening, Media)
++                            } else {
++                                QuickSettingsLayout(
++                                    brightness =
++                                        if (viewModel.isBrightnessSliderVisible) {
++                                            BrightnessSlider
++                                        } else {
++                                            {}
++                                        },
++                                    tiles = TileGrid,
++                                    media = Media,
++                                    mediaInRow = viewModel.qsMediaInRow,
++                                )
++                            }
+                         }
+                     }
+                 }
+@@ -920,7 +934,11 @@ constructor(
+                         Elements.FooterActions,
+                         Modifier.sysuiResTag(ResIdTags.qsFooterActions),
+                     ) {
+-                        FooterActions(viewModel = viewModel.footerActionsViewModel)
++                        if (isAngelControlCenterEnabled()) {
++                            AngelFooter(viewModel)
++                        } else {
++                            FooterActions(viewModel = viewModel.footerActionsViewModel)
++                        }
+                     }
+                 }
+             }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt b/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt
+index 50356e51033d..c214e07a9bf3 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt
+@@ -36,6 +36,7 @@ import android.view.ViewRootImpl
+ import androidx.annotation.VisibleForTesting
+ import com.android.systemui.Dumpable
+ import com.android.systemui.Flags
++import com.android.systemui.angel.AngelLook
+ import com.android.systemui.dagger.SysUISingleton
+ import com.android.systemui.dagger.qualifiers.Main
+ import com.android.systemui.dump.DumpManager
+@@ -122,6 +123,7 @@ constructor(
+      * early-wakeup flag in SurfaceFlinger.
+      */
+     fun prepareBlur(radius: Int) {
++        @Suppress("NAME_SHADOWING") val radius = AngelLook.blurRadius(radius)
+         if (!shouldBlur(radius) || earlyWakeupEnabled) return
+ 
+         if (lastAppliedBlur == 0 && radius != 0) {
+@@ -133,14 +135,20 @@ constructor(
+      * Applies background blurs to a {@link ViewRootImpl}.
+      *
+      * @param viewRootImpl The window root.
+-     * @param radius blur radius in pixels.
++     * @param radius blur radius in pixels, before applying the strength the user chose.
+      * @param opaque if surface is opaque, regardless or having blurs or no.
+      * @param scale blur scale effect relative to 1.0
+      */
+-    fun applyBlur(viewRootImpl: ViewRootImpl?, radius: Int, opaque: Boolean, scale: Float = 1.0f) {
++    fun applyBlur(
++        viewRootImpl: ViewRootImpl?,
++        radius: Int,
++        opaque: Boolean,
++        scale: Float = 1.0f,
++    ) {
+         if (viewRootImpl == null || !viewRootImpl.surfaceControl.isValid) {
+             return
+         }
++        @Suppress("NAME_SHADOWING") val radius = AngelLook.blurRadius(radius)
+         updateTransactionApplier(viewRootImpl)
+         val builder =
+             SyncRtSurfaceTransactionApplier.SurfaceParams.Builder(viewRootImpl.surfaceControl)
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java b/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
+index 0922292e6fe5..9bd339aa72f3 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
+@@ -26,6 +26,7 @@ import android.content.res.Configuration;
+ import android.content.res.TypedArray;
+ import android.database.ContentObserver;
+ import android.graphics.Rect;
++import android.graphics.Typeface;
+ import android.icu.lang.UCharacter;
+ import android.icu.text.DateTimePatternGenerator;
+ import android.os.Bundle;
+@@ -48,6 +49,7 @@ import com.android.settingslib.Utils;
+ import com.android.settingslib.applications.InterestingConfigChanges;
+ import com.android.systemui.Dependency;
+ import com.android.systemui.FontSizeUtils;
++import com.android.systemui.angel.AngelLook;
+ import com.android.systemui.broadcast.BroadcastDispatcher;
+ import com.android.systemui.demomode.DemoModeCommandReceiver;
+ import com.android.systemui.plugins.DarkIconDispatcher;
+@@ -60,6 +62,8 @@ import com.android.systemui.tuner.TunerService.Tunable;
+ 
+ import lineageos.providers.LineageSettings;
+ 
++import org.theangelos.ui.settings.AngelStyles;
++
+ import java.text.SimpleDateFormat;
+ import java.util.ArrayList;
+ import java.util.Calendar;
+@@ -113,6 +117,11 @@ public class Clock extends TextView implements
+ 
+     private final BroadcastDispatcher mBroadcastDispatcher;
+ 
++    // The font this view would have without the user's choice. It has no initializer because the
++    // constructor of TextView already sets it.
++    private Typeface mStockTypeface;
++    private final Runnable mStyleListener = () -> setTypeface(mStockTypeface);
++
+     private final UserTracker.Callback mUserChangedCallback =
+             new UserTracker.Callback() {
+                 @Override
+@@ -158,6 +167,12 @@ public class Clock extends TextView implements
+         setIncludeFontPadding(false);
+     }
+ 
++    @Override
++    public void setTypeface(Typeface typeface) {
++        mStockTypeface = typeface;
++        super.setTypeface(AngelLook.clockTypeface(getContext(), typeface));
++    }
++
+     @Override
+     public Parcelable onSaveInstanceState() {
+         Bundle bundle = new Bundle();
+@@ -212,6 +227,8 @@ public class Clock extends TextView implements
+                     false, mContentObserver);
+             mUserTracker.addCallback(mUserChangedCallback, mContext.getMainExecutor());
+             mCurrentUserId = mUserTracker.getUserId();
++            AngelStyles.addListener(mContext, mStyleListener);
++            mStyleListener.run();
+         }
+ 
+         // The time zone may have changed while the receiver wasn't registered, so update the Time
+@@ -241,6 +258,7 @@ public class Clock extends TextView implements
+             mContext.getContentResolver().unregisterContentObserver(mContentObserver);
+             Dependency.get(TunerService.class).removeTunable(this);
+             mUserTracker.removeCallback(mUserChangedCallback);
++            AngelStyles.removeListener(mStyleListener);
+         }
+     }
+ 
+diff --git a/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt b/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt
+index 3b5a8e93db81..ebb3880a20af 100644
+--- a/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt
+@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.DpSize
+ import androidx.compose.ui.unit.dp
+ import androidx.lifecycle.compose.collectAsStateWithLifecycle
+ import com.android.compose.theme.PlatformTheme
++import com.android.systemui.angel.AngelVolumeDialogSlider
++import com.android.systemui.angel.isAngelControlCenterEnabled
+ import com.android.systemui.common.ui.compose.Icon
+ import com.android.systemui.haptics.slider.SliderHapticFeedbackFilter
+ import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
+@@ -76,6 +78,10 @@ constructor(
+             }
+         val sliderComposeView: ComposeView = view.requireViewById(sliderComposeViewId)
+         sliderComposeView.setContent {
++            if (isVolumeDialogVertical && isAngelControlCenterEnabled()) {
++                AngelVolumeDialogSlider(viewModel, overscrollViewModel)
++                return@setContent
++            }
+             PlatformTheme {
+                 VolumeDialogSlider(
+                     viewModel = viewModel,
+diff --git a/services/core/java/com/android/server/graphics/fonts/AngelSystemFont.java b/services/core/java/com/android/server/graphics/fonts/AngelSystemFont.java
+new file mode 100644
+index 000000000000..f95390da055d
+--- /dev/null
++++ b/services/core/java/com/android/server/graphics/fonts/AngelSystemFont.java
+@@ -0,0 +1,87 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.server.graphics.fonts;
++
++import android.annotation.NonNull;
++import android.content.ContentResolver;
++import android.content.Context;
++import android.database.ContentObserver;
++import android.graphics.Typeface;
++import android.os.SystemProperties;
++import android.os.UserHandle;
++import android.provider.Settings;
++import android.text.TextUtils;
++import android.util.Slog;
++
++import com.android.internal.os.BackgroundThread;
++
++import java.util.Map;
++
++/**
++ * Gives every app the typeface chosen by the user, whichever interface family it asks for.
++ *
++ * <p>The choice lives in a setting, mirrored in a property because fonts load before settings do.
++ */
++final class AngelSystemFont {
++    private static final String TAG = "AngelSystemFont";
++    private static final String SETTING = "angel_system_font";
++    private static final String PROPERTY = "persist.sys.angel.font";
++
++    /** Serif, monospace and the like mean something to whoever asks for them, so they stay. */
++    private static final String[] INTERFACE_FAMILIES = {
++        "sans-serif", "google-sans", "gsf-", "roboto", "variable-", "system-ui"
++    };
++
++    private AngelSystemFont() {}
++
++    static void apply(@NonNull Map<String, Typeface> typefaces) {
++        final Typeface chosen = typefaces.get(SystemProperties.get(PROPERTY));
++        if (chosen == null) return;
++        try {
++            for (Map.Entry<String, Typeface> entry : typefaces.entrySet()) {
++                if (!isInterfaceFamily(entry.getKey())) continue;
++                final Typeface original = entry.getValue();
++                entry.setValue(
++                        Typeface.create(chosen, original.getWeight(), original.isItalic()));
++            }
++        } catch (RuntimeException e) {
++            Slog.e(TAG, "Keeping the original fonts", e);
++        }
++    }
++
++    private static boolean isInterfaceFamily(String name) {
++        for (String prefix : INTERFACE_FAMILIES) {
++            if (name.startsWith(prefix)) return true;
++        }
++        return false;
++    }
++
++    /** Follows the setting. Apps started after a change already get the new font. */
++    static void observe(@NonNull Context context, @NonNull Runnable onChanged) {
++        final ContentResolver resolver = context.getContentResolver();
++        final ContentObserver observer =
++                new ContentObserver(BackgroundThread.getHandler()) {
++                    @Override
++                    public void onChange(boolean selfChange) {
++                        final String setting =
++                                Settings.Secure.getStringForUser(
++                                        resolver, SETTING, UserHandle.USER_SYSTEM);
++                        final String font = TextUtils.emptyIfNull(setting);
++                        if (font.equals(SystemProperties.get(PROPERTY))) return;
++                        try {
++                            SystemProperties.set(PROPERTY, font);
++                        } catch (RuntimeException e) {
++                            Slog.e(TAG, "Could not remember the font", e);
++                            return;
++                        }
++                        onChanged.run();
++                    }
++                };
++        resolver.registerContentObserver(
++                Settings.Secure.getUriFor(SETTING), false, observer, UserHandle.USER_SYSTEM);
++        BackgroundThread.getHandler().post(() -> observer.onChange(true));
++    }
++}
+diff --git a/services/core/java/com/android/server/graphics/fonts/FontManagerService.java b/services/core/java/com/android/server/graphics/fonts/FontManagerService.java
+index 14821cf03ad5..d5845d25d587 100644
+--- a/services/core/java/com/android/server/graphics/fonts/FontManagerService.java
++++ b/services/core/java/com/android/server/graphics/fonts/FontManagerService.java
+@@ -193,6 +193,9 @@ public final class FontManagerService extends IFontManager.Stub {
+                 // Wait for FontManagerService to start since it will be needed after this point.
+                 mServiceStarted.join();
+             }
++            if (phase == SystemService.PHASE_BOOT_COMPLETED) {
++                AngelSystemFont.observe(getContext(), mService::reloadFontMap);
++            }
+         }
+     }
+ 
+@@ -288,6 +291,12 @@ public final class FontManagerService extends IFontManager.Stub {
+         }
+     }
+ 
++    private void reloadFontMap() {
++        synchronized (mUpdatableFontDirLock) {
++            updateSerializedFontMap();
++        }
++    }
++
+     private void setSystemFontMap() {
+         try {
+             Typeface.setSystemFontMap(getCurrentFontMap());
+@@ -466,6 +475,7 @@ public final class FontManagerService extends IFontManager.Stub {
+                     SystemFonts.buildSystemFallback(fontConfig, bufferCache);
+             final Map<String, Typeface> typefaceMap =
+                     SystemFonts.buildSystemTypefaces(fontConfig, fallback);
++            AngelSystemFont.apply(typefaceMap);
+             return Typeface.serializeFontMap(typefaceMap);
+         } catch (IOException | ErrnoException e) {
+             Slog.w(TAG, "Failed to serialize updatable font map. "

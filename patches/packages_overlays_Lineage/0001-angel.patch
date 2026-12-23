@@ -1,0 +1,77 @@
+diff --git a/fonts/etc/fonts_customization.xml b/fonts/etc/fonts_customization.xml
+index 90d6444..f61a793 100644
+--- a/fonts/etc/fonts_customization.xml
++++ b/fonts/etc/fonts_customization.xml
+@@ -486,4 +486,72 @@
+             <axis tag="wght" stylevalue="700"/>
+         </font>
+     </family>
++    <!-- The Angel OS. Families for Angel Studio, installed by vendor/angel/fonts. -->
++    <family customizationType="new-named-family" name="angel-alegreya-sans">
++        <font style="normal" weight="400">AlegreyaSans-Regular.ttf</font>
++        <font style="italic" weight="400">AlegreyaSans-Italic.ttf</font>
++        <font style="normal" weight="500">AlegreyaSans-Medium.ttf</font>
++        <font style="normal" weight="700">AlegreyaSans-Bold.ttf</font>
++    </family>
++    <family customizationType="new-named-family" name="angel-alegreya">
++        <font style="normal" weight="400">Alegreya.ttf
++            <axis tag="wght" stylevalue="400"/>
++        </font>
++        <font style="normal" weight="500">Alegreya.ttf
++            <axis tag="wght" stylevalue="500"/>
++        </font>
++        <font style="normal" weight="700">Alegreya.ttf
++            <axis tag="wght" stylevalue="700"/>
++        </font>
++    </family>
++    <family customizationType="new-named-family" name="angel-caveat">
++        <font style="normal" weight="400">Caveat.ttf
++            <axis tag="wght" stylevalue="400"/>
++        </font>
++        <font style="normal" weight="500">Caveat.ttf
++            <axis tag="wght" stylevalue="500"/>
++        </font>
++        <font style="normal" weight="700">Caveat.ttf
++            <axis tag="wght" stylevalue="700"/>
++        </font>
++    </family>
++    <family customizationType="new-named-family" name="angel-poster">
++        <font style="normal" weight="400">BigShoulders.ttf
++            <axis tag="wght" stylevalue="400"/>
++        </font>
++        <font style="normal" weight="500">BigShoulders.ttf
++            <axis tag="wght" stylevalue="500"/>
++        </font>
++        <font style="normal" weight="700">BigShoulders.ttf
++            <axis tag="wght" stylevalue="700"/>
++        </font>
++    </family>
++    <family customizationType="new-named-family" name="angel-pixel">
++        <font style="normal" weight="400">PixelifySans.ttf
++            <axis tag="wght" stylevalue="400"/>
++        </font>
++        <font style="normal" weight="500">PixelifySans.ttf
++            <axis tag="wght" stylevalue="500"/>
++        </font>
++        <font style="normal" weight="700">PixelifySans.ttf
++            <axis tag="wght" stylevalue="700"/>
++        </font>
++    </family>
++    <family customizationType="new-named-family" name="angel-outfit">
++        <font style="normal" weight="400">Outfit.ttf
++            <axis tag="wght" stylevalue="400"/>
++        </font>
++        <font style="normal" weight="500">Outfit.ttf
++            <axis tag="wght" stylevalue="500"/>
++        </font>
++        <font style="normal" weight="700">Outfit.ttf
++            <axis tag="wght" stylevalue="700"/>
++        </font>
++    </family>
++    <family customizationType="new-named-family" name="angel-fell">
++        <font style="normal" weight="400">IMFellEnglish.ttf</font>
++    </family>
++    <family customizationType="new-named-family" name="angel-fraktur">
++        <font style="normal" weight="700">UnifrakturCook.ttf</font>
++    </family>
+ </fonts-modification>

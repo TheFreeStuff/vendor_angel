@@ -1,0 +1,197 @@
+diff --git a/iconloaderlib/src/com/android/launcher3/icons/AngelIconPainter.kt b/iconloaderlib/src/com/android/launcher3/icons/AngelIconPainter.kt
+new file mode 100644
+index 0000000..90e9b38
+--- /dev/null
++++ b/iconloaderlib/src/com/android/launcher3/icons/AngelIconPainter.kt
+@@ -0,0 +1,162 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.launcher3.icons
++
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.BitmapFactory
++import android.graphics.BitmapShader
++import android.graphics.Canvas
++import android.graphics.Matrix
++import android.graphics.Paint
++import android.graphics.PorterDuff
++import android.graphics.PorterDuffXfermode
++import android.graphics.Shader
++import android.provider.Settings
++import kotlin.random.Random
++
++/**
++ * Paints app icons in oil when the user asks Angel Studio for it. A Kuwahara filter flattens the
++ * picture into patches with crisp edges, as a brush would. Old varnish then warms and calms the
++ * colors, so that icons by different authors look like one set, and a relief of strokes goes on top.
++ */
++object AngelIconPainter {
++    /** From 0, which leaves icons alone, to 100. */
++    private const val KEY_STRENGTH = "angel_icon_oil"
++    private const val RELIEF = "/product/media/angel/oil.webp"
++
++    private val relief: Bitmap? by lazy { BitmapFactory.decodeFile(RELIEF) }
++
++    @JvmStatic
++    fun strength(context: Context): Int =
++        try {
++            Settings.Secure.getInt(context.contentResolver, KEY_STRENGTH, 0).coerceIn(0, 100)
++        } catch (e: RuntimeException) {
++            // Some users of this library may not read settings. They get plain icons.
++            0
++        }
++
++    fun paint(context: Context, icon: Bitmap): Bitmap {
++        val strength = strength(context) / 100f
++        if (strength == 0f || icon.width < 16) return icon
++        val hardware = icon.config == Bitmap.Config.HARDWARE
++        val work =
++            if (!hardware && icon.isMutable) icon
++            else icon.copy(Bitmap.Config.ARGB_8888, true) ?: return icon
++        kuwahara(work, (work.width / 46).coerceIn(2, 7), strength)
++        relief?.let { texture ->
++            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
++            paint.shader =
++                BitmapShader(texture, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
++                    // One tile per icon, starting anywhere so that no two look stamped.
++                    val scale = work.width * 1.3f / texture.width
++                    setLocalMatrix(
++                        Matrix().apply {
++                            setScale(scale, scale)
++                            postTranslate(
++                                Random.nextInt(work.width).toFloat(),
++                                Random.nextInt(work.width).toFloat(),
++                            )
++                        }
++                    )
++                }
++            paint.alpha = (strength * 380).toInt().coerceAtMost(255)
++            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
++            Canvas(work).drawPaint(paint)
++        }
++        return if (hardware) work.copy(Bitmap.Config.HARDWARE, false) ?: work else work
++    }
++
++    /**
++     * Replaces each pixel with the mean of the calmest of the four squares it is a corner of, and
++     * varnishes the result.
++     */
++    private fun kuwahara(bitmap: Bitmap, radius: Int, strength: Float) {
++        val w = bitmap.width
++        val h = bitmap.height
++        val pixels = IntArray(w * h)
++        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
++
++        // Summed areas of alpha, of each channel times alpha, and of brightness and its square.
++        val stride = w + 1
++        val sums = Array(6) { LongArray(stride * (h + 1)) }
++        val row = LongArray(6)
++        for (y in 0 until h) {
++            row.fill(0)
++            for (x in 0 until w) {
++                val p = pixels[y * w + x]
++                val a = p ushr 24
++                val r = p shr 16 and 0xFF
++                val g = p shr 8 and 0xFF
++                val b = p and 0xFF
++                val light = (r * 3 + g * 6 + b) / 10
++                row[0] += a.toLong()
++                row[1] += (r * a).toLong()
++                row[2] += (g * a).toLong()
++                row[3] += (b * a).toLong()
++                row[4] += (light * a).toLong()
++                row[5] += (light * light * a).toLong()
++                val at = (y + 1) * stride + x + 1
++                for (i in 0 until 6) sums[i][at] = sums[i][at - stride] + row[i]
++            }
++        }
++
++        val flatness = (strength * 1.3f).coerceAtMost(1f)
++        val varnish = (strength * 1.4f).coerceAtMost(1f)
++        val out = IntArray(w * h)
++        for (y in 0 until h) {
++            for (x in 0 until w) {
++                val p = pixels[y * w + x]
++                val alpha = p ushr 24
++                if (alpha == 0) continue
++                var calmest = Double.MAX_VALUE
++                var color = p
++                for (corner in 0 until 4) {
++                    val left = if (corner and 1 == 0) x - radius else x
++                    val top = if (corner and 2 == 0) y - radius else y
++                    val x0 = left.coerceAtLeast(0)
++                    val y0 = top.coerceAtLeast(0)
++                    val x1 = (left + radius + 1).coerceAtMost(w)
++                    val y1 = (top + radius + 1).coerceAtMost(h)
++                    fun sum(i: Int): Long {
++                        val s = sums[i]
++                        return s[y1 * stride + x1] - s[y0 * stride + x1] - s[y1 * stride + x0] +
++                            s[y0 * stride + x0]
++                    }
++                    val weight = sum(0)
++                    if (weight == 0L) continue
++                    val mean = sum(4).toDouble() / weight
++                    val variance = sum(5).toDouble() / weight - mean * mean
++                    if (variance < calmest) {
++                        calmest = variance
++                        color =
++                            ((sum(1) / weight).toInt() shl 16) or
++                                ((sum(2) / weight).toInt() shl 8) or
++                                (sum(3) / weight).toInt()
++                    }
++                }
++                fun flat(shift: Int): Float {
++                    val from = p shr shift and 0xFF
++                    return from + ((color shr shift and 0xFF) - from) * flatness
++                }
++                val r = flat(16)
++                val g = flat(8)
++                val b = flat(0)
++                val light = r * 0.3f + g * 0.59f + b * 0.11f
++                fun coat(channel: Float, tint: Float, haze: Float): Int {
++                    val aged = (light + (channel - light) * 0.74f) * tint + haze
++                    return (channel + (aged - channel) * varnish).toInt().coerceIn(0, 255)
++                }
++                out[y * w + x] =
++                    (alpha shl 24) or
++                        (coat(r, 0.985f, 6f) shl 16) or
++                        (coat(g, 0.93f, 5f) shl 8) or
++                        coat(b, 0.79f, 2f)
++            }
++        }
++        bitmap.setPixels(out, 0, w, 0, 0, w, h)
++    }
++}
+diff --git a/iconloaderlib/src/com/android/launcher3/icons/BaseIconFactory.kt b/iconloaderlib/src/com/android/launcher3/icons/BaseIconFactory.kt
+index 1692e49..6780126 100644
+--- a/iconloaderlib/src/com/android/launcher3/icons/BaseIconFactory.kt
++++ b/iconloaderlib/src/com/android/launcher3/icons/BaseIconFactory.kt
+@@ -179,7 +179,8 @@ constructor(
+         if (options.wrapNonAdaptiveIcon) tempIcon = wrapToAdaptiveIcon(tempIcon, options)
+ 
+         val drawFullBleed = options.drawFullBleed ?: drawFullBleedIcons
+-        val bitmap = drawableToBitmap(tempIcon, drawFullBleed, options)
++        val bitmap =
++            AngelIconPainter.paint(context, drawableToBitmap(tempIcon, drawFullBleed, options))
+         icon.bounds = oldBounds
+ 
+         val color = options.extractedColor ?: findDominantColorByHue(bitmap)
+diff --git a/iconloaderlib/src/com/android/launcher3/icons/IconProvider.java b/iconloaderlib/src/com/android/launcher3/icons/IconProvider.java
+index c79bedd..6ea2fda 100644
+--- a/iconloaderlib/src/com/android/launcher3/icons/IconProvider.java
++++ b/iconloaderlib/src/com/android/launcher3/icons/IconProvider.java
+@@ -267,7 +267,9 @@ public class IconProvider {
+      */
+     public void updateSystemState() {
+         mSystemState = mSystemState.withLocaleAndSdk(
+-                mContext.getResources().getConfiguration().getLocales().toLanguageTags(),
++                mContext.getResources().getConfiguration().getLocales().toLanguageTags()
++                        // Cached icons are painted again when the user changes their finish.
++                        + ";oil=" + AngelIconPainter.strength(mContext),
+                 Build.VERSION.SDK_INT);
+     }
+ 
