@@ -1,0 +1,93 @@
+// Copyright (C) 2026 The Angel OS Project
+// SPDX-License-Identifier: Apache-2.0
+
+// The fonts are under the SIL Open Font License; each OFL-*.txt has its notice.
+package {
+    default_applicable_licenses: [
+        "Android-Apache-2.0",
+        "vendor_angel_fonts_license",
+    ],
+}
+
+license {
+    name: "vendor_angel_fonts_license",
+    license_kinds: ["SPDX-license-identifier-OFL"],
+    license_text: ["OFL-*.txt"],
+}
+
+prebuilt_font {
+    name: "Angel-Alegreya.ttf",
+    src: "Alegreya.ttf",
+    filename: "Alegreya.ttf",
+    product_specific: true,
+}
+
+prebuilt_font {
+    name: "Angel-AlegreyaSans-Bold.ttf",
+    src: "AlegreyaSans-Bold.ttf",
+    filename: "AlegreyaSans-Bold.ttf",
+    product_specific: true,
+}
+
+prebuilt_font {
+    name: "Angel-AlegreyaSans-Italic.ttf",
+    src: "AlegreyaSans-Italic.ttf",
+    filename: "AlegreyaSans-Italic.ttf",
+    product_specific: true,
+}
+
+prebuilt_font {
+    name: "Angel-AlegreyaSans-Medium.ttf",
+    src: "AlegreyaSans-Medium.ttf",
+    filename: "AlegreyaSans-Medium.ttf",
+    product_specific: true,
+}
+
+prebuilt_font {
+    name: "Angel-AlegreyaSans-Regular.ttf",
+    src: "AlegreyaSans-Regular.ttf",
+    filename: "AlegreyaSans-Regular.ttf",
+    product_specific: true,
+}
+
+prebuilt_font {
+    name: "Angel-BigShoulders.ttf",
+    src: "BigShoulders.ttf",
+    filename: "BigShoulders.ttf",
+    product_specific: true,
+}
+
+prebuilt_font {
+    name: "Angel-Caveat.ttf",
+    src: "Caveat.ttf",
+    filename: "Caveat.ttf",
+    product_specific: true,
+}
+
+prebuilt_font {
+    name: "Angel-IMFellEnglish.ttf",
+    src: "IMFellEnglish.ttf",
+    filename: "IMFellEnglish.ttf",
+    product_specific: true,
+}
+
+prebuilt_font {
+    name: "Angel-Outfit.ttf",
+    src: "Outfit.ttf",
+    filename: "Outfit.ttf",
+    product_specific: true,
+}
+
+prebuilt_font {
+    name: "Angel-PixelifySans.ttf",
+    src: "PixelifySans.ttf",
+    filename: "PixelifySans.ttf",
+    product_specific: true,
+}
+
+prebuilt_font {
+    name: "Angel-UnifrakturCook.ttf",
+    src: "UnifrakturCook.ttf",
+    filename: "UnifrakturCook.ttf",
+    product_specific: true,
+}
