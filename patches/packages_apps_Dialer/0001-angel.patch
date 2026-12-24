@@ -732,10 +732,10 @@ index 6dbbbad5f..bbc692825 100644
          new ContactsAdapter(
 diff --git a/java/com/android/dialer/dialpadview/AngelKeys.java b/java/com/android/dialer/dialpadview/AngelKeys.java
 new file mode 100644
-index 000000000..037369c27
+index 000000000..f8bbf058f
 --- /dev/null
 +++ b/java/com/android/dialer/dialpadview/AngelKeys.java
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,199 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -843,7 +843,9 @@ index 000000000..037369c27
 +          id == R.id.deleteButton ? (dark ? 0xFF8E8E93 : 0xFF8A8A8E) : 0xFF0A84FF));
 +    }
 +    View end = view.findViewById(R.id.end_call_space);
-+    end.getLayoutParams().height = AngelCall.dp(context, call ? 132 : 104);
++    end.getLayoutParams().height = AngelCall.dp(context, call ? 132 : 94);
++    // The green button is one row more, as far from the last keys as they are from each other.
++    if (!call) ((LinearLayout) view.findViewById(R.id.dialpad)).setGravity(Gravity.BOTTOM);
 +  }
 +
 +  /** The keypad takes the whole page, with the number near the top. */
@@ -1554,10 +1556,10 @@ index 10e3f99f1..664c872a7 100644
  
 diff --git a/java/com/android/incallui/AngelCall.java b/java/com/android/incallui/AngelCall.java
 new file mode 100644
-index 000000000..a132e174b
+index 000000000..92920016f
 --- /dev/null
 +++ b/java/com/android/incallui/AngelCall.java
-@@ -0,0 +1,290 @@
+@@ -0,0 +1,291 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1843,7 +1845,8 @@ index 000000000..a132e174b
 +    // It is animated and drawn again later: what does not change is that it has no ink.
 +    secondary.setImageAlpha(0);
 +    // It is moved and shown again by the gestures of the page.
-+    secondary.setClipBounds(new android.graphics.Rect());
++    // An empty place would be taken as no limit at all, so it is one out of it.
++    secondary.setClipBounds(new android.graphics.Rect(-2, -2, -1, -1));
 +    secondary.setBackground(null);
 +    secondary.setTranslationY(dp(root.getContext(), 400));
 +  }

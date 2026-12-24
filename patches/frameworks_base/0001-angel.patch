@@ -750,10 +750,10 @@ index 000000000000..25ee42fa99d1
 +}
 diff --git a/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelRows.kt b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelRows.kt
 new file mode 100644
-index 000000000000..856815017873
+index 000000000000..3159d711988c
 --- /dev/null
 +++ b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelRows.kt
-@@ -0,0 +1,526 @@
+@@ -0,0 +1,545 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -830,7 +830,9 @@ index 000000000000..856815017873
 +            }
 +            return
 +        }
-+        if (state == 0 || preference == null) return
++        if (preference == null) return
++        dressBar(holder, preference)
++        if (state == 0) return
 +        // Pages with a drawing or a layout of their own are left alone, besides their ground.
 +        val end = holder.findViewById(android.R.id.widget_frame) as? ViewGroup
 +        val icon = holder.findViewById(android.R.id.icon) as? ImageView
@@ -853,6 +855,23 @@ index 000000000000..856815017873
 +
 +        val opens = preference.isSelectable && toggle == null && (preference.fragment != null || preference.intent != null)
 +        row.foreground = if (opens || value != null) End(context, value, opens) else null
++    }
++
++    /** The bars of the storage and the battery: flat, without the dot at the end. */
++    private fun dressBar(holder: PreferenceViewHolder, preference: Preference) {
++        val bar =
++            holder.findViewById(android.R.id.progress)
++                as? com.google.android.material.progressindicator.LinearProgressIndicator ?: return
++        // In the list each thing only says how much it takes.
++        if (preference.javaClass.simpleName == "StorageItemPreference") {
++            bar.visibility = View.GONE
++            return
++        }
++        val context = bar.context
++        bar.trackThickness = context.dp(20f)
++        bar.trackCornerRadius = context.dp(5f)
++        bar.trackStopIndicatorSize = 0
++        bar.indicatorTrackGapSize = 0
 +    }
 +
 +    /** What the row is set to, if it fits at its end next to the title. Else it stays underneath. */
@@ -1688,6 +1707,34 @@ index f0d509d786e0..70bcf709cd1a 100644
                  .padding(end = paddingEnd),
          verticalAlignment = Alignment.CenterVertically,
      ) {
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/preference/IntroPreference.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/preference/IntroPreference.kt
+index e6d76722e885..d8d9d432cfef 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/preference/IntroPreference.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/preference/IntroPreference.kt
+@@ -37,10 +37,12 @@ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.RectangleShape
+ import androidx.compose.ui.graphics.vector.ImageVector
+ import androidx.compose.ui.tooling.preview.Preview
+ import com.android.settingslib.spa.framework.theme.SettingsDimension
+ import com.android.settingslib.spa.framework.theme.SettingsSpace
++import com.android.settingslib.spa.framework.theme.isAngelIos
+ 
+ @Composable
+ fun IntroPreference(
+@@ -106,7 +108,9 @@ private fun IntroIcon(imageVector: ImageVector?) {
+ @Composable
+ private fun IntroAppIcon(appIcon: @Composable () -> Unit) {
+     Box(
+-        modifier = Modifier.size(SettingsDimension.itemIconContainerSize).clip(CircleShape),
++        modifier =
++            Modifier.size(SettingsDimension.itemIconContainerSize)
++                .clip(if (isAngelIos) RectangleShape else CircleShape),
+         contentAlignment = Alignment.Center,
+     ) {
+         appIcon()
 diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/scaffold/Actions.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/scaffold/Actions.kt
 index c51c52f4b09a..667a550d6900 100644
 --- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/scaffold/Actions.kt

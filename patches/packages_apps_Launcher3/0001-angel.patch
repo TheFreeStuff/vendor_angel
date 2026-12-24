@@ -377,7 +377,7 @@ index ea1949b..5b2fc3b 100644
                  animController -> getStateManager().setCurrentUserControlledAnimation(
                          animController)));
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
-index e927d90..845de38 100644
+index e927d90..9acc26f 100644
 --- a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
 +++ b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
 @@ -28,7 +28,9 @@ import com.android.internal.jank.Cuj;
@@ -402,6 +402,16 @@ index e927d90..845de38 100644
          if (mCurrentAnimation != null) {
              AllAppsTransitionController allAppsController = mLauncher.getAllAppsController();
              if (ev.getY() >= allAppsController.getShiftRange() * allAppsController.getProgress()
+@@ -94,6 +101,9 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
+     protected LauncherState getTargetState(LauncherState fromState, boolean isDragTowardPositive) {
+         if (fromState == ALL_APPS && !isDragTowardPositive) {
+             return NORMAL;
++        } else if (fromState == NORMAL && AngelIos.isOn(mLauncher)) {
++            // Also when the touch arrives while the previous gesture is still settling.
++            return fromState;
+         } else if (fromState == NORMAL && shouldOpenAllApps(isDragTowardPositive)) {
+             return ALL_APPS;
+         }
 diff --git a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt b/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
 index b138570..12cd881 100644
 --- a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
@@ -1532,7 +1542,7 @@ index 029a2aa..7f7940c 100644
          inlineQsb = closestProfile.inlineQsb;
  
 diff --git a/src/com/android/launcher3/Launcher.java b/src/com/android/launcher3/Launcher.java
-index 9d3341a..ffa7474 100644
+index 9d3341a..aa97740 100644
 --- a/src/com/android/launcher3/Launcher.java
 +++ b/src/com/android/launcher3/Launcher.java
 @@ -159,6 +159,10 @@ import com.android.launcher3.accessibility.LauncherAccessibilityDelegate;
@@ -1622,7 +1632,37 @@ index 9d3341a..ffa7474 100644
              handleGestureContract(intent);
          } else if (Intent.ACTION_ALL_APPS.equals(intent.getAction())) {
              showAllAppsFromIntent(alreadyOnHome);
-@@ -1579,6 +1618,11 @@ public class Launcher extends StatefulActivity<LauncherState>
+@@ -1489,7 +1528,21 @@ public class Launcher extends StatefulActivity<LauncherState>
+         toggleAllApps(/* alreadyOnHome= */ true, focusSearch);
+     }
+ 
++    private boolean showAngelLibrary(boolean toggle) {
++        if (mAngelLibrary == null) return false;
++        AbstractFloatingView.closeAllOpenViews(this);
++        mAngelToday.close(true);
++        getStateManager().goToState(NORMAL);
++        if (toggle && mAngelLibrary.isOpen()) {
++            mAngelLibrary.close(true);
++        } else {
++            mAngelLibrary.open();
++        }
++        return true;
++    }
++
+     private void toggleAllApps(boolean alreadyOnHome, boolean focusSearch) {
++        if (showAngelLibrary(true)) return;
+         if (getStateManager().isInStableState(ALL_APPS)) {
+             getStateManager().goToState(NORMAL, alreadyOnHome);
+         } else {
+@@ -1517,6 +1570,7 @@ public class Launcher extends StatefulActivity<LauncherState>
+     }
+ 
+     private void showAllAppsWithSelectedTabFromIntent(boolean alreadyOnHome, int tab) {
++        if (showAngelLibrary(false)) return;
+         AbstractFloatingView.closeAllOpenViews(this);
+         getStateManager().goToState(ALL_APPS, alreadyOnHome);
+         if (mAppsView.isSearching()) {
+@@ -1579,6 +1633,11 @@ public class Launcher extends StatefulActivity<LauncherState>
      @Override
      public void onDestroy() {
          super.onDestroy();
@@ -1634,7 +1674,7 @@ index 9d3341a..ffa7474 100644
          ACTIVITY_TRACKER.onContextDestroyed(this);
  
          if (mNaturalScrollingChangedSafeCloseable != null) {
-@@ -1966,6 +2010,9 @@ public class Launcher extends StatefulActivity<LauncherState>
+@@ -1966,6 +2025,9 @@ public class Launcher extends StatefulActivity<LauncherState>
  
      @Override
      public RunnableList startActivitySafely(View v, Intent intent, ItemInfo item) {
@@ -1644,7 +1684,7 @@ index 9d3341a..ffa7474 100644
          if (!hasBeenResumed()) {
              RunnableList result = new RunnableList();
              // Workaround an issue where the WM launch animation is clobbered when finishing the
-@@ -2420,6 +2467,10 @@ public class Launcher extends StatefulActivity<LauncherState>
+@@ -2420,6 +2482,10 @@ public class Launcher extends StatefulActivity<LauncherState>
       * Shows the default options popup
       */
      public void showDefaultOptions(float x, float y) {
@@ -1655,7 +1695,7 @@ index 9d3341a..ffa7474 100644
          Rect pos = new Rect();
          pos.offsetTo((int) x, (int) y);
          pos.inset(-20, -20);
-@@ -2454,6 +2505,22 @@ public class Launcher extends StatefulActivity<LauncherState>
+@@ -2454,6 +2520,22 @@ public class Launcher extends StatefulActivity<LauncherState>
          }
      }
  
@@ -5609,10 +5649,10 @@ index 0000000..6401bc3
 +}
 diff --git a/src/com/android/launcher3/angel/AngelLibrary.kt b/src/com/android/launcher3/angel/AngelLibrary.kt
 new file mode 100644
-index 0000000..e98dafe
+index 0000000..84d2861
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelLibrary.kt
-@@ -0,0 +1,752 @@
+@@ -0,0 +1,760 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -5860,6 +5900,14 @@ index 0000000..e98dafe
 +
 +    val isOpen
 +        get() = progress > 0f
++
++    /** For who asks for every app with a key or a shortcut. */
++    fun open() {
++        if (isOpen) return
++        spring.cancel()
++        prepare()
++        spring.animateToFinalPosition(1f)
++    }
 +
 +    fun close(animate: Boolean) {
 +        if (!isOpen) return
@@ -8918,10 +8966,10 @@ index 0000000..92b1406
 +}
 diff --git a/src/com/android/launcher3/angel/AngelWidgets.kt b/src/com/android/launcher3/angel/AngelWidgets.kt
 new file mode 100644
-index 0000000..68c02aa
+index 0000000..8a7af5e
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelWidgets.kt
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,235 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -8977,6 +9025,8 @@ index 0000000..68c02aa
 +            .filter {
 +                it.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 &&
 +                    it.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER == 0 &&
++                    // Nobody knows there an app called System UI.
++                    it.provider.packageName != "com.android.systemui" &&
 +                    // It belongs to the other theme.
 +                    !it.provider.className.endsWith(".PortraitWidget")
 +            }
