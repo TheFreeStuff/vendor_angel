@@ -1,0 +1,1184 @@
+diff --git a/res/values-es/angel_strings.xml b/res/values-es/angel_strings.xml
+new file mode 100644
+index 000000000..ceb508785
+--- /dev/null
++++ b/res/values-es/angel_strings.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="angel_message">mensaje</string>
++    <string name="angel_call">llamar</string>
++    <string name="angel_video">vídeo</string>
++    <string name="angel_mail">correo</string>
++    <string name="angel_add_photo">Añadir foto</string>
++    <string name="angel_edit_photo">Editar foto</string>
++    <string name="angel_search">Buscar</string>
++    <string name="angel_new_contact">Nuevo contacto</string>
++</resources>
+diff --git a/res/values/angel_ids.xml b/res/values/angel_ids.xml
+new file mode 100644
+index 000000000..cc1cd1de0
+--- /dev/null
++++ b/res/values/angel_ids.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <item name="angel_card" type="id" />
++</resources>
+diff --git a/res/values/angel_strings.xml b/res/values/angel_strings.xml
+new file mode 100644
+index 000000000..f3cac0549
+--- /dev/null
++++ b/res/values/angel_strings.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="angel_message">message</string>
++    <string name="angel_call">call</string>
++    <string name="angel_video">video</string>
++    <string name="angel_mail">mail</string>
++    <string name="angel_add_photo">Add Photo</string>
++    <string name="angel_edit_photo">Edit Photo</string>
++    <string name="angel_search">Search</string>
++    <string name="angel_new_contact">New Contact</string>
++</resources>
+diff --git a/src/com/android/contacts/AngelPeople.java b/src/com/android/contacts/AngelPeople.java
+new file mode 100644
+index 000000000..7a72ecb33
+--- /dev/null
++++ b/src/com/android/contacts/AngelPeople.java
+@@ -0,0 +1,473 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.contacts;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.Intent;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Typeface;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.InsetDrawable;
++import android.net.Uri;
++import android.provider.Settings;
++import android.text.TextUtils;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.ImageButton;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import androidx.appcompat.widget.Toolbar;
++import androidx.cardview.widget.CardView;
++
++import com.android.contacts.model.Contact;
++import com.android.contacts.model.RawContact;
++import com.android.contacts.model.dataitem.DataItem;
++import com.android.contacts.model.dataitem.EmailDataItem;
++import com.android.contacts.model.dataitem.PhoneDataItem;
++import com.android.contacts.util.ImplicitIntentsUtil;
++
++/** The contacts with the iOS theme. */
++public final class AngelPeople {
++    /** The grey blue of a poster that nobody has made. */
++    public static final int POSTER = 0xFF69758C;
++    private static final int SKY = 0xFF9AA3B5;
++    private static final String ACTIONS = "angel_actions";
++
++    private AngelPeople() {}
++
++    public static boolean isOn(Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
++    }
++
++    private static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    public static int blue(Context context) {
++        return isDark(context) ? 0xFF0A84FF : 0xFF007AFF;
++    }
++
++    public static int dp(Context context, float value) {
++        return Math.round(value * context.getResources().getDisplayMetrics().density);
++    }
++
++    private static GradientDrawable round(Context context) {
++        final boolean dark = isDark(context);
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setShape(GradientDrawable.OVAL);
++        shape.setColor(dark ? 0xFF1F1F22 : 0xFFF7F7F9);
++        shape.setStroke(Math.max(1, dp(context, 0.7f)), dark ? 0x30FFFFFF : 0x14000000);
++        return shape;
++    }
++
++    /** The page of the list: the name in the middle and round buttons at the sides. */
++    public static void dressPage(Activity activity, Toolbar bar, View place, View add) {
++        if (!isOn(activity)) return;
++        final int ground = isDark(activity) ? Color.BLACK : Color.WHITE;
++        final int ink = isDark(activity) ? Color.WHITE : Color.BLACK;
++        activity.getWindow().setStatusBarColor(ground);
++        activity.getWindow().setNavigationBarColor(ground);
++        activity.getWindow().setNavigationBarContrastEnforced(false);
++        activity.getWindow().getDecorView().getWindowInsetsController().setSystemBarsAppearance(
++                isDark(activity) ? 0
++                        : android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
++                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
++        final View frame = activity.findViewById(R.id.toolbar_frame);
++        frame.setBackgroundColor(ground);
++        activity.findViewById(R.id.content_frame).setBackgroundColor(ground);
++        final View parent = (View) frame.getParent();
++        parent.setElevation(0);
++        parent.setOutlineProvider(null);
++
++        final ImageButton plus = new ImageButton(activity);
++        plus.setImageResource(R.drawable.quantum_ic_add_vd_theme_24);
++        plus.setImageTintList(ColorStateList.valueOf(ink));
++        plus.setBackground(round(activity));
++        plus.setContentDescription(add.getContentDescription());
++        plus.setOnClickListener(v -> add.performClick());
++        final int side = dp(activity, 40);
++        final Toolbar.LayoutParams at =
++                new Toolbar.LayoutParams(side, side, Gravity.END | Gravity.CENTER_VERTICAL);
++        at.setMarginEnd(dp(activity, 12));
++        bar.addView(plus, at);
++        place.setTranslationX(activity.getResources().getDisplayMetrics().widthPixels);
++
++        final ViewGroup room = activity.findViewById(R.id.content_frame);
++        final TextView find = new Search(activity);
++        final Letters letters = new Letters(activity);
++        final android.widget.FrameLayout over = new android.widget.FrameLayout(activity);
++        final android.widget.FrameLayout.LayoutParams low =
++                new android.widget.FrameLayout.LayoutParams(-1, dp(activity, 48), Gravity.BOTTOM);
++        low.setMargins(dp(activity, 20), 0, dp(activity, 20), dp(activity, 28));
++        over.addView(find, low);
++        over.addView(letters, new android.widget.FrameLayout.LayoutParams(
++                dp(activity, 20), -1, Gravity.END));
++        ((ViewGroup) activity.getWindow().getDecorView().findViewById(android.R.id.content))
++                .addView(over, new ViewGroup.LayoutParams(-1, -1));
++
++        bar.getViewTreeObserver().addOnPreDrawListener(() -> {
++            TextView title = null;
++            for (int i = 0; i < bar.getChildCount(); i++) {
++                final View child = bar.getChildAt(i);
++                if (child == plus) continue;
++                if (child instanceof TextView && title == null) title = (TextView) child;
++                if (child instanceof ImageButton && child.getTag() == null) {
++                    // The button at the left, that opens the lists.
++                    child.setTag(ACTIONS);
++                    final int in = dp(activity, 8);
++                    child.setBackground(new InsetDrawable(round(activity), in, in, in, in));
++                    // The disc brings its own margins, which would move the sign.
++                    child.setPadding(0, 0, 0, 0);
++                    ((ImageButton) child).setScaleType(ImageView.ScaleType.CENTER);
++                    child.setTranslationX(dp(activity, 8));
++                    ((ImageButton) child).setImageTintList(ColorStateList.valueOf(ink));
++                }
++            }
++            // The search is at the foot, so the glass of the bar is not needed.
++            View glass = null;
++            for (int i = 0; i < bar.getChildCount(); i++) {
++                if (!(bar.getChildAt(i) instanceof androidx.appcompat.widget.ActionMenuView)) {
++                    continue;
++                }
++                final ViewGroup menu = (ViewGroup) bar.getChildAt(i);
++                for (int j = 0; j < menu.getChildCount(); j++) {
++                    if (menu.getChildAt(j).getId() == R.id.menu_search) glass = menu.getChildAt(j);
++                }
++            }
++            if (glass != null && glass.getVisibility() == View.VISIBLE) {
++                glass.setVisibility(View.GONE);
++                final View button = glass;
++                find.setOnClickListener(v -> button.performClick());
++            }
++            final boolean calm = title != null && title.getVisibility() == View.VISIBLE
++                    && title.length() > 0 && place.getVisibility() == View.VISIBLE;
++            final int seen = calm ? View.VISIBLE : View.GONE;
++            if (plus.getVisibility() != seen) plus.setVisibility(seen);
++            if (over.getVisibility() != seen) over.setVisibility(seen);
++            if (calm) letters.follow(room);
++            if (title == null) return true;
++            if (title.getTypeface() == null || title.getTypeface().getWeight() != 600) {
++                title.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++                title.setTextColor(ink);
++            }
++            final float to = bar.getWidth() / 2f - (title.getLeft() + title.getWidth() / 2f);
++            if (Math.abs(to - title.getTranslationX()) > 1) title.setTranslationX(to);
++            return true;
++        });
++    }
++
++    /** The capsule that opens the search. */
++    private static final class Search extends TextView {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++
++        Search(Context context) {
++            super(context);
++            final boolean dark = isDark(context);
++            final GradientDrawable pill = new GradientDrawable();
++            pill.setColor(dark ? 0xF01F1F22 : 0xF5F4F4F6);
++            pill.setCornerRadius(dp(context, 24));
++            pill.setStroke(Math.max(1, dp(context, 0.7f)), dark ? 0x30FFFFFF : 0x14000000);
++            setBackground(pill);
++            setText(R.string.angel_search);
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++            setTextColor(dark ? 0xFF98989F : 0xFF85858B);
++            setGravity(Gravity.CENTER_VERTICAL);
++            setPadding(dp(context, 44), 0, dp(context, 16), 0);
++            setElevation(dp(context, 2));
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            super.onDraw(canvas);
++            final float d = getResources().getDisplayMetrics().density;
++            final float y = getHeight() / 2f;
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++            mPaint.setStrokeWidth(2 * d);
++            mPaint.setColor(isDark(getContext()) ? Color.WHITE : Color.BLACK);
++            canvas.drawCircle(24 * d, y - 1.5f * d, 6.2f * d, mPaint);
++            canvas.drawLine(28.6f * d, y + 3.1f * d, 33 * d, y + 7.5f * d, mPaint);
++        }
++    }
++
++    /** The letters at the side, that take the list to theirs. */
++    private static final class Letters extends View {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private android.widget.ListView mList;
++        private Object[] mSections = new Object[0];
++        private int mLast = -1;
++
++        Letters(Context context) {
++            super(context);
++            mPaint.setTextAlign(Paint.Align.CENTER);
++            mPaint.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++            mPaint.setColor(blue(context));
++        }
++
++        void follow(View room) {
++            final View list = room.findViewById(android.R.id.list);
++            Object[] sections = null;
++            if (list instanceof android.widget.ListView) {
++                mList = (android.widget.ListView) list;
++                mList.setVerticalScrollBarEnabled(false);
++                mList.setFastScrollEnabled(false);
++                final android.widget.SectionIndexer indexer = indexer();
++                if (indexer != null) sections = indexer.getSections();
++            }
++            if (sections == null) sections = new Object[0];
++            if (java.util.Arrays.equals(sections, mSections)) return;
++            mSections = sections;
++            invalidate();
++        }
++
++        private android.widget.SectionIndexer indexer() {
++            android.widget.ListAdapter from = mList == null ? null : mList.getAdapter();
++            if (from instanceof android.widget.HeaderViewListAdapter) {
++                from = ((android.widget.HeaderViewListAdapter) from).getWrappedAdapter();
++            }
++            return from instanceof android.widget.SectionIndexer
++                    ? (android.widget.SectionIndexer) from : null;
++        }
++
++        private float step() {
++            final float d = getResources().getDisplayMetrics().density;
++            return Math.min(14 * d, getHeight() * 0.7f / Math.max(1, mSections.length));
++        }
++
++        private float start() {
++            return (getHeight() - step() * mSections.length) / 2;
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            // With so few there is nothing to jump over.
++            if (mSections.length < 5) return;
++            final float step = step();
++            mPaint.setTextSize(step * 0.8f);
++            for (int i = 0; i < mSections.length; i++) {
++                canvas.drawText(String.valueOf(mSections[i]), getWidth() / 2f,
++                        start() + step * (i + 0.8f), mPaint);
++            }
++        }
++
++        @Override
++        public boolean onTouchEvent(android.view.MotionEvent event) {
++            if (mSections.length < 5 || indexer() == null) return false;
++            final int action = event.getActionMasked();
++            if (action == android.view.MotionEvent.ACTION_DOWN
++                    && (event.getY() < start() || event.getY() > getHeight() - start())) {
++                return false;
++            }
++            if (action == android.view.MotionEvent.ACTION_UP
++                    || action == android.view.MotionEvent.ACTION_CANCEL) {
++                mLast = -1;
++                return true;
++            }
++            final int at = Math.max(0, Math.min(mSections.length - 1,
++                    (int) ((event.getY() - start()) / step())));
++            if (at != mLast) {
++                mLast = at;
++                mList.setSelectionFromTop(indexer().getPositionForSection(at)
++                        + mList.getHeaderViewsCount(), 0);
++                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
++            }
++            return true;
++        }
++    }
++
++    /** The first letters of a name, in a disc over a ground that fades. */
++    private static final class Poster extends android.graphics.drawable.Drawable {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final String mLetters;
++
++        Poster(String name) {
++            final StringBuilder letters = new StringBuilder();
++            for (String word : name.trim().split("\\s+")) {
++                if (word.isEmpty() || letters.length() > 3) continue;
++                if (!Character.isLetter(word.codePointAt(0))) continue;
++                if (letters.codePointCount(0, letters.length()) < 2) {
++                    letters.appendCodePoint(Character.toUpperCase(word.codePointAt(0)));
++                }
++            }
++            mLetters = letters.toString();
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            final android.graphics.Rect box = getBounds();
++            mPaint.setShader(new android.graphics.LinearGradient(0, box.top, 0, box.bottom,
++                    SKY, POSTER, android.graphics.Shader.TileMode.CLAMP));
++            canvas.drawRect(box, mPaint);
++            final float x = box.exactCenterX();
++            final float y = box.top + box.height() * 0.42f;
++            final float r = box.width() * 0.17f;
++            mPaint.setShader(new android.graphics.LinearGradient(0, y - r, 0, y + r,
++                    0xFFB4BBC9, 0xFF858DA0, android.graphics.Shader.TileMode.CLAMP));
++            canvas.drawCircle(x, y, r, mPaint);
++            mPaint.setShader(null);
++            mPaint.setColor(Color.WHITE);
++            if (mLetters.isEmpty()) {
++                canvas.save();
++                final android.graphics.Path disc = new android.graphics.Path();
++                disc.addCircle(x, y, r, android.graphics.Path.Direction.CW);
++                canvas.clipPath(disc);
++                canvas.drawCircle(x, y - r * 0.2f, r * 0.38f, mPaint);
++                canvas.drawOval(x - r * 0.72f, y + r * 0.32f, x + r * 0.72f, y + r * 1.6f, mPaint);
++                canvas.restore();
++                return;
++            }
++            mPaint.setTextAlign(Paint.Align.CENTER);
++            mPaint.setTypeface(Typeface.create("sans-serif-rounded", Typeface.BOLD));
++            mPaint.setTextSize(r * 0.86f);
++            canvas.drawText(mLetters, x, y - (mPaint.ascent() + mPaint.descent()) / 2, mPaint);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(android.graphics.ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return android.graphics.PixelFormat.OPAQUE;
++        }
++    }
++
++    /** Whoever has no photo gets the poster that iOS makes. */
++    public static void dressPhoto(ImageView photo, Contact contact) {
++        if (!isOn(photo.getContext()) || contact.getPhotoBinaryData() != null) return;
++        final String name = contact.getDisplayName();
++        // In front, because the page paints the background with the colour of the photo.
++        photo.setForeground(new Poster(name == null ? "" : name));
++        photo.setImageAlpha(0);
++    }
++
++    /** The letter over its names. */
++    public static void dressLetter(TextView letter) {
++        final Context context = letter.getContext();
++        if (!isOn(context)) return;
++        letter.setTextColor(isDark(context) ? 0xFF8E8E93 : 0xFF86868B);
++        letter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
++        letter.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++        letter.setGravity(Gravity.START | Gravity.BOTTOM);
++    }
++
++    /** The thin line under a name. */
++    public static void line(Canvas canvas, View row, int from, int to, Paint paint) {
++        paint.setColor(isDark(row.getContext()) ? 0xFF2F2F32 : 0xFFD6D6DA);
++        canvas.drawRect(from, row.getHeight() - Math.max(1, dp(row.getContext(), 0.5f)), to,
++                row.getHeight(), paint);
++    }
++
++    /** The card of somebody: the name in the middle, four buttons and the rest in groups. */
++    public static void dressCard(Activity activity, Contact contact) {
++        if (!isOn(activity)) return;
++        final boolean dark = isDark(activity);
++        final int ground = dark ? Color.BLACK : 0xFFF2F2F7;
++        final int plate = dark ? 0xFF1C1C1E : Color.WHITE;
++        final View page = activity.findViewById(R.id.content_scroller);
++        final ViewGroup cards = activity.findViewById(R.id.card_container);
++        final TextView name = activity.findViewById(R.id.large_title);
++        if (page == null || cards == null || name == null) return;
++        activity.getWindow().setNavigationBarColor(ground);
++        activity.getWindow().setNavigationBarContrastEnforced(false);
++        // The poster goes on under the clock.
++        activity.getWindow().setStatusBarColor(Color.TRANSPARENT);
++        activity.getWindow().setStatusBarContrastEnforced(false);
++        page.setBackgroundColor(ground);
++        activity.findViewById(R.id.toolbar_parent)
++                .setBackgroundColor(contact.getPhotoBinaryData() != null ? ground : SKY);
++        name.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
++        name.setTypeface(Typeface.create(Typeface.DEFAULT, 700, false));
++        for (int i = 0; i < cards.getChildCount(); i++) {
++            if (!(cards.getChildAt(i) instanceof CardView)) continue;
++            final CardView card = (CardView) cards.getChildAt(i);
++            card.setCardBackgroundColor(plate);
++            card.setCardElevation(0);
++            card.setRadius(dp(activity, 26));
++        }
++
++        String phone = null;
++        String mail = null;
++        for (RawContact raw : contact.getRawContacts()) {
++            for (DataItem item : raw.getDataItems()) {
++                if (item instanceof PhoneDataItem && (phone == null || item.isSuperPrimary())) {
++                    phone = ((PhoneDataItem) item).getNumber();
++                }
++                if (item instanceof EmailDataItem && (mail == null || item.isSuperPrimary())) {
++                    mail = ((EmailDataItem) item).getAddress();
++                }
++            }
++        }
++        final View old = cards.findViewWithTag(ACTIONS);
++        if (old != null) cards.removeView(old);
++        final LinearLayout row = new LinearLayout(activity);
++        row.setTag(ACTIONS);
++        final int side = dp(activity, 12);
++        row.setPadding(side, dp(activity, 8), side, dp(activity, 12));
++        final boolean calls = !TextUtils.isEmpty(phone);
++        final boolean writes = !TextUtils.isEmpty(mail);
++        button(row, plate, R.drawable.quantum_ic_message_vd_theme_24, R.string.angel_message,
++                calls ? new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", phone, null))
++                        : null);
++        button(row, plate, R.drawable.quantum_ic_phone_vd_theme_24, R.string.angel_call,
++                calls ? CallUtil.getCallIntent(phone) : null);
++        final boolean seen = calls && (CallUtil.getVideoCallingAvailability(activity)
++                & CallUtil.VIDEO_CALLING_ENABLED) != 0;
++        button(row, plate, R.drawable.quantum_ic_videocam_vd_theme_24, R.string.angel_video,
++                seen ? CallUtil.getVideoCallIntent(phone, null) : null);
++        button(row, plate, R.drawable.quantum_ic_email_vd_theme_24, R.string.angel_mail,
++                writes ? new Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", mail, null))
++                        : null);
++        cards.addView(row, 0, new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
++    }
++
++    private static void button(LinearLayout row, int plate, int icon, int words, Intent go) {
++        final Context context = row.getContext();
++        final LinearLayout button = new LinearLayout(context);
++        button.setOrientation(LinearLayout.VERTICAL);
++        button.setGravity(Gravity.CENTER);
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setColor(plate);
++        shape.setCornerRadius(dp(context, 20));
++        button.setBackground(shape);
++        final int color = go == null ? 0xFF6E6E73 : blue(context);
++        final ImageView image = new ImageView(context);
++        image.setImageResource(icon);
++        image.setImageTintList(ColorStateList.valueOf(color));
++        button.addView(image, new LinearLayout.LayoutParams(dp(context, 26), dp(context, 26)));
++        final TextView text = new TextView(context);
++        text.setText(words);
++        text.setTextColor(color);
++        text.setSingleLine();
++        text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
++        text.setPadding(0, dp(context, 3), 0, 0);
++        text.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
++        button.addView(text, new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
++        if (go != null) {
++            button.setOnClickListener(
++                    v -> ImplicitIntentsUtil.startActivityOutsideApp(context, go));
++        }
++        final LinearLayout.LayoutParams at =
++                new LinearLayout.LayoutParams(0, dp(context, 62), 1);
++        at.setMarginStart(dp(context, 4));
++        at.setMarginEnd(dp(context, 4));
++        row.addView(button, at);
++    }
++}
+diff --git a/src/com/android/contacts/activities/ContactEditorActivity.java b/src/com/android/contacts/activities/ContactEditorActivity.java
+index a27e7e76e..9f1363bfd 100644
+--- a/src/com/android/contacts/activities/ContactEditorActivity.java
++++ b/src/com/android/contacts/activities/ContactEditorActivity.java
+@@ -320,6 +320,7 @@ public class ContactEditorActivity extends AppCompatContactsActivity
+             mActionBarTitleResId = R.string.contact_editor_title_new_contact;
+         }
+         mToolbar.setTitle(mActionBarTitleResId);
++        com.android.contacts.editor.AngelCard.dressBar(this, mToolbar);
+         // Set activity title for Talkback
+         setTitle(mActionBarTitleResId);
+ 
+diff --git a/src/com/android/contacts/activities/PeopleActivity.java b/src/com/android/contacts/activities/PeopleActivity.java
+index 62dc48ef4..2f0124a43 100644
+--- a/src/com/android/contacts/activities/PeopleActivity.java
++++ b/src/com/android/contacts/activities/PeopleActivity.java
+@@ -552,6 +552,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
+         });
+         mFloatingActionButtonController = new FloatingActionButtonController(this,
+                 mFloatingActionButtonContainer, floatingActionButton);
++        com.android.contacts.AngelPeople.dressPage(this, mToolbar,
++                mFloatingActionButtonContainer, floatingActionButton);
+ 
+         invalidateOptionsMenuIfNeeded();
+ 
+diff --git a/src/com/android/contacts/editor/AngelCard.java b/src/com/android/contacts/editor/AngelCard.java
+new file mode 100644
+index 000000000..917add08f
+--- /dev/null
++++ b/src/com/android/contacts/editor/AngelCard.java
+@@ -0,0 +1,418 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.contacts.editor;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.ColorFilter;
++import android.graphics.LinearGradient;
++import android.graphics.Outline;
++import android.graphics.Paint;
++import android.graphics.PixelFormat;
++import android.graphics.Shader;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.ViewOutlineProvider;
++import android.widget.EditText;
++import android.widget.ImageButton;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.Spinner;
++import android.widget.TextView;
++
++import androidx.appcompat.widget.Toolbar;
++
++import com.android.contacts.AngelPeople;
++import com.android.contacts.R;
++
++/** Who is written down: a round photo, and each kind of thing in a card. */
++public final class AngelCard {
++    private static final int PHOTO = 150;
++
++    private AngelCard() {}
++
++    static boolean isOn(Context context) {
++        return AngelPeople.isOn(context);
++    }
++
++    private static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static int dp(Context context, float value) {
++        return AngelPeople.dp(context, value);
++    }
++
++    private static int ink(Context context) {
++        return isDark(context) ? Color.WHITE : Color.BLACK;
++    }
++
++    private static int ground(Context context) {
++        return isDark(context) ? Color.BLACK : 0xFFF2F2F7;
++    }
++
++    /** The fields come and go while it is used, so the page is looked at before each frame. */
++    static void dress(RawContactEditorView page) {
++        final Context context = page.getContext();
++        if (!isOn(context)) return;
++        page.setPadding(0, 0, 0, dp(context, 60));
++        page.setBackgroundColor(ground(context));
++        final PhotoEditorView photo = page.findViewById(R.id.photo_editor);
++        final TextView add = new TextView(context);
++        add.setText(R.string.angel_add_photo);
++        add.setTextColor(ink(context));
++        add.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
++        add.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++        add.setGravity(Gravity.CENTER);
++        add.setPadding(dp(context, 16), 0, dp(context, 16), 0);
++        add.setBackground(plate(isDark(context) ? 0xFF2C2C2E : 0xFFE3E3E8, dp(context, 17)));
++        add.setOnClickListener(photo::onClick);
++        final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, dp(context, 34));
++        lp.gravity = Gravity.CENTER_HORIZONTAL;
++        lp.topMargin = dp(context, 12);
++        lp.bottomMargin = dp(context, 4);
++        page.addView(add, 1, lp);
++
++        final View account = page.findViewById(R.id.account_header_container);
++        final View more = page.findViewById(R.id.more_fields);
++        final ViewGroup sections = page.findViewById(R.id.kind_section_views);
++        card(more);
++        final TextView words = (TextView) ((ViewGroup) more).getChildAt(0);
++        words.setPaddingRelative(dp(context, 16), 0, dp(context, 16), 0);
++        words.setMinHeight(dp(context, 50));
++        words.setTextColor(AngelPeople.blue(context));
++        words.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++
++        page.getViewTreeObserver().addOnPreDrawListener(() -> {
++            final int seen = photo.isWritablePhotoSet()
++                    ? R.string.angel_edit_photo : R.string.angel_add_photo;
++            if (!context.getText(seen).toString().contentEquals(add.getText())) add.setText(seen);
++            // Where it is saved only matters if there is something to choose.
++            final View choose = page.findViewById(R.id.account_expander_icon);
++            if (choose.getVisibility() != View.VISIBLE
++                    && account.getVisibility() != View.GONE) {
++                account.setVisibility(View.GONE);
++            }
++            for (int i = 0; i < sections.getChildCount(); i++) section(sections.getChildAt(i));
++            return true;
++        });
++    }
++
++    private static GradientDrawable plate(int color, float radius) {
++        final GradientDrawable plate = new GradientDrawable();
++        plate.setColor(color);
++        plate.setCornerRadius(radius);
++        return plate;
++    }
++
++    private static void card(View view) {
++        final Context context = view.getContext();
++        view.setBackground(plate(isDark(context) ? 0xFF1C1C1E : Color.WHITE, dp(context, 26)));
++        view.setClipToOutline(true);
++        final ViewGroup.MarginLayoutParams lp =
++                (ViewGroup.MarginLayoutParams) view.getLayoutParams();
++        lp.setMargins(dp(context, 16), dp(context, 18), dp(context, 16), 0);
++        view.setLayoutParams(lp);
++    }
++
++    private static void section(View section) {
++        if (section.getTag(R.id.angel_card) == null) {
++            section.setTag(R.id.angel_card, true);
++            card(section);
++            final View icon = section.findViewById(R.id.kind_icon);
++            if (icon != null) icon.setVisibility(View.GONE);
++        }
++        final ViewGroup editors = section.findViewById(R.id.kind_editors);
++        if (editors == null) return;
++        View before = null;
++        for (int i = 0; i < editors.getChildCount(); i++) {
++            final View editor = editors.getChildAt(i);
++            if (editor.getVisibility() == View.GONE) continue;
++            label(editor);
++            before = fields(editor, before);
++        }
++    }
++
++    /** The label goes before what it says, in blue. */
++    private static void label(View editor) {
++        if (editor.getTag(R.id.angel_card) != null) return;
++        editor.setTag(R.id.angel_card, true);
++        final Context context = editor.getContext();
++        final View values = editor.findViewById(R.id.editors);
++        if (!(editor instanceof LabeledEditorView) || values == null) return;
++        final Spinner label = ((LabeledEditorView) editor).getLabel();
++        if (label == null || label.getParent() != values.getParent()
++                || !(label.getParent() instanceof LinearLayout)
++                || label.getVisibility() != View.VISIBLE) {
++            return;
++        }
++        final LinearLayout both = (LinearLayout) label.getParent();
++        both.removeView(label);
++        both.setOrientation(LinearLayout.HORIZONTAL);
++        both.setGravity(Gravity.CENTER_VERTICAL);
++        label.setBackground(null);
++        label.setPadding(dp(context, 16), 0, 0, 0);
++        both.addView(label, 0, new LinearLayout.LayoutParams(dp(context, 112), dp(context, 50)));
++        values.setLayoutParams(
++                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
++    }
++
++    /** Every place to write in {@code view}, with a line between one and the next. */
++    private static View fields(View view, View before) {
++        if (view.getVisibility() == View.GONE) return before;
++        if (view instanceof EditText) {
++            final EditText field = (EditText) view;
++            final Context context = view.getContext();
++            if (field.getTag(R.id.angel_card) == null) {
++                field.setTag(R.id.angel_card, true);
++                field.setBackground(null);
++                // Or the page would turn the thin line into a bright one.
++                field.setForceDarkAllowed(false);
++                final Drawable caret = field.getTextCursorDrawable();
++                if (caret != null) {
++                    final Drawable own = caret.mutate();
++                    own.setTint(AngelPeople.blue(context));
++                    field.setTextCursorDrawable(own);
++                }
++                field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++                field.setTextColor(ink(context));
++                field.setPadding(dp(context, 16), dp(context, 12), dp(context, 8),
++                        dp(context, 12));
++                field.setMinHeight(dp(context, 50));
++            }
++            final boolean line = before != null;
++            if (line != (field.getForeground() != null)) {
++                field.setForeground(line ? new Line(context) : null);
++            }
++            return field;
++        }
++        if (view instanceof Spinner && ((Spinner) view).getSelectedView() instanceof TextView) {
++            final TextView chosen = (TextView) ((Spinner) view).getSelectedView();
++            final int blue = AngelPeople.blue(view.getContext());
++            if (chosen.getCurrentTextColor() != blue) {
++                chosen.setTextColor(blue);
++                chosen.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
++            }
++            return before;
++        }
++        if (view instanceof ViewGroup) {
++            final ViewGroup group = (ViewGroup) view;
++            for (int i = 0; i < group.getChildCount(); i++) {
++                before = fields(group.getChildAt(i), before);
++            }
++        }
++        return before;
++    }
++
++    private static final class Line extends Drawable {
++        private final Paint mPaint = new Paint();
++        private final int mStart;
++
++        Line(Context context) {
++            mStart = dp(context, 16);
++            mPaint.setColor(isDark(context) ? 0xFF38383A : 0xFFE0E0E4);
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            canvas.drawRect(mStart, getBounds().top, getBounds().right, getBounds().top + 1,
++                    mPaint);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    // The photo
++
++    /** Makes it a disc in the middle, or gives back false without the theme. */
++    static boolean round(PhotoEditorView photo) {
++        final Context context = photo.getContext();
++        if (!isOn(context)) return false;
++        final ViewGroup.LayoutParams lp = photo.getLayoutParams();
++        final int side = dp(context, PHOTO);
++        if (lp.width != side || lp.height != side) {
++            lp.width = side;
++            lp.height = side;
++            if (lp instanceof LinearLayout.LayoutParams) {
++                ((LinearLayout.LayoutParams) lp).gravity = Gravity.CENTER_HORIZONTAL;
++                ((LinearLayout.LayoutParams) lp).topMargin = dp(context, 10);
++            }
++            photo.setLayoutParams(lp);
++        }
++        photo.setOutlineProvider(new ViewOutlineProvider() {
++            @Override
++            public void getOutline(View view, Outline outline) {
++                outline.setOval(0, 0, view.getWidth(), view.getHeight());
++            }
++        });
++        photo.setClipToOutline(true);
++        photo.findViewById(R.id.photo_icon).setAlpha(0);
++        photo.findViewById(R.id.photo_icon_overlay).setAlpha(0);
++        return true;
++    }
++
++    /** The shape of somebody, for whoever has no photo. */
++    static boolean nobody(ImageView photo) {
++        if (!isOn(photo.getContext())) return false;
++        // That view only takes pictures.
++        final int side = dp(photo.getContext(), PHOTO);
++        final android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(
++                side, side, android.graphics.Bitmap.Config.ARGB_8888);
++        final Nobody shape = new Nobody();
++        shape.setBounds(0, 0, side, side);
++        shape.draw(new Canvas(out));
++        photo.setImageBitmap(out);
++        photo.setColorFilter(null);
++        return true;
++    }
++
++    private static final class Nobody extends Drawable {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++
++        @Override
++        public void draw(Canvas canvas) {
++            final float x = getBounds().exactCenterX();
++            final float y = getBounds().exactCenterY();
++            final float r = getBounds().width() / 2f;
++            mPaint.setShader(new LinearGradient(0, y - r, 0, y + r, 0xFFB4BBC9, 0xFF858DA0,
++                    Shader.TileMode.CLAMP));
++            canvas.drawRect(getBounds(), mPaint);
++            mPaint.setShader(null);
++            mPaint.setColor(Color.WHITE);
++            canvas.drawCircle(x, y - r * 0.2f, r * 0.38f, mPaint);
++            canvas.drawOval(x - r * 0.72f, y + r * 0.32f, x + r * 0.72f, y + r * 1.6f, mPaint);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return PixelFormat.OPAQUE;
++        }
++    }
++
++    // The bar
++
++    /** A cross at the left, a tick at the right and the name between them. */
++    public static void dressBar(Activity activity, Toolbar bar) {
++        if (!isOn(activity)) return;
++        final int ground = ground(activity);
++        final int ink = ink(activity);
++        bar.setBackgroundColor(ground);
++        bar.setElevation(0);
++        activity.findViewById(R.id.fragment_container).setBackgroundColor(ground);
++        activity.getWindow().setStatusBarColor(ground);
++        activity.getWindow().setNavigationBarColor(ground);
++        activity.getWindow().setNavigationBarContrastEnforced(false);
++        bar.getViewTreeObserver().addOnPreDrawListener(() -> {
++            for (int i = 0; i < bar.getChildCount(); i++) {
++                final View child = bar.getChildAt(i);
++                if (child instanceof ImageButton && child.getTag() == null) {
++                    child.setTag(true);
++                    disc(child, isDark(activity) ? 0xFF1F1F22 : Color.WHITE);
++                    child.setTranslationX(dp(activity, 8));
++                    ((ImageButton) child).setScaleType(ImageView.ScaleType.CENTER);
++                    ((ImageButton) child).setImageTintList(ColorStateList.valueOf(ink));
++                } else if (child instanceof TextView) {
++                    final TextView title = (TextView) child;
++                    if (activity.getText(R.string.contact_editor_title_new_contact).toString()
++                            .contentEquals(title.getText())) {
++                        title.setText(R.string.angel_new_contact);
++                    }
++                    if (title.getTypeface() == null || title.getTypeface().getWeight() != 600) {
++                        title.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++                        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++                        title.setTextColor(ink);
++                    }
++                    final float to = bar.getWidth() / 2f - title.getLeft() - title.getWidth() / 2f;
++                    if (Math.abs(to - title.getTranslationX()) > 1) title.setTranslationX(to);
++                }
++            }
++            final TextView save = bar.findViewById(R.id.editor_menu_save_button);
++            if (save != null && save.getTag() == null) {
++                save.setTag(true);
++                save.setContentDescription(save.getText());
++                save.setText("");
++                save.setMinWidth(0);
++                save.setMinimumWidth(0);
++                disc(save, AngelPeople.blue(activity));
++                final ViewGroup.LayoutParams lp = save.getLayoutParams();
++                lp.width = dp(activity, 56);
++                lp.height = dp(activity, 56);
++                save.setLayoutParams(lp);
++                save.setForeground(new Tick(dp(activity, 1)));
++            }
++            return true;
++        });
++    }
++
++    private static void disc(View view, int color) {
++        final Context context = view.getContext();
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setShape(GradientDrawable.OVAL);
++        shape.setColor(color);
++        final int in = dp(context, 7);
++        view.setBackground(
++                new android.graphics.drawable.InsetDrawable(shape, in, in, in, in));
++        view.setPadding(0, 0, 0, 0);
++    }
++
++    private static final class Tick extends Drawable {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final float mDp;
++
++        Tick(float dp) {
++            mDp = dp;
++            mPaint.setColor(Color.WHITE);
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeWidth(2.2f * dp);
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            final float x = getBounds().exactCenterX();
++            final float y = getBounds().exactCenterY();
++            canvas.drawLine(x - 7 * mDp, y + 0.5f * mDp, x - 2 * mDp, y + 5.5f * mDp, mPaint);
++            canvas.drawLine(x - 2 * mDp, y + 5.5f * mDp, x + 7 * mDp, y - 5 * mDp, mPaint);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return PixelFormat.TRANSLUCENT;
++        }
++    }
++}
+diff --git a/src/com/android/contacts/editor/PhotoEditorView.java b/src/com/android/contacts/editor/PhotoEditorView.java
+index 09a15b09d..2e39db132 100644
+--- a/src/com/android/contacts/editor/PhotoEditorView.java
++++ b/src/com/android/contacts/editor/PhotoEditorView.java
+@@ -145,6 +145,7 @@ public class PhotoEditorView extends RelativeLayout implements View.OnClickListe
+     }
+ 
+     private void adjustDimensions() {
++        if (AngelCard.round(this)) return;
+         // Follow the same logic as MultiShrinkScroll.initialize
+         SchedulingUtils.doOnPreDraw(this, /* drawNextFrame =*/ false, new Runnable() {
+             @Override
+@@ -185,6 +186,7 @@ public class PhotoEditorView extends RelativeLayout implements View.OnClickListe
+     private void setDefaultPhoto(MaterialPalette materialPalette) {
+         mIsNonDefaultPhotoBound = false;
+         updatePhotoDescription();
++        if (AngelCard.nobody(mPhotoImageView)) return;
+         EditorUiUtils.setDefaultPhoto(mPhotoImageView, getResources(), materialPalette);
+     }
+ 
+diff --git a/src/com/android/contacts/editor/RawContactEditorView.java b/src/com/android/contacts/editor/RawContactEditorView.java
+index 755800aa5..0232243db 100644
+--- a/src/com/android/contacts/editor/RawContactEditorView.java
++++ b/src/com/android/contacts/editor/RawContactEditorView.java
+@@ -267,6 +267,7 @@ public class RawContactEditorView extends LinearLayout implements View.OnClickLi
+         mLegacyKindSectionViews = (LinearLayout) findViewById(R.id.legacy_section_views);
+         mMoreFields = findViewById(R.id.more_fields);
+         mMoreFields.setOnClickListener(this);
++        AngelCard.dress(this);
+     }
+ 
+     @Override
+diff --git a/src/com/android/contacts/list/ContactListItemView.java b/src/com/android/contacts/list/ContactListItemView.java
+index aafe5b188..1a725748b 100644
+--- a/src/com/android/contacts/list/ContactListItemView.java
++++ b/src/com/android/contacts/list/ContactListItemView.java
+@@ -257,6 +257,19 @@ public class ContactListItemView extends ViewGroup
+     private CharSequence mUnknownNameText;
+     private int mPosition;
+ 
++    // With the iOS theme the letter is over the names and not beside them.
++    private final boolean mAngel = com.android.contacts.AngelPeople.isOn(getContext());
++    private final android.graphics.Paint mAngelPaint = new android.graphics.Paint();
++
++    private int angelHead() {
++        return mAngel && mHeaderView != null && mHeaderView.getVisibility() == VISIBLE
++                ? com.android.contacts.AngelPeople.dp(getContext(), 38) : 0;
++    }
++
++    private int besideWidth() {
++        return mAngel ? 0 : mHeaderWidth;
++    }
++
+     public ContactListItemView(Context context) {
+         super(context);
+ 
+@@ -454,7 +467,7 @@ public class ContactListItemView extends ViewGroup
+         }
+ 
+         if (mIsSectionHeaderEnabled) {
+-            effectiveWidth -= mHeaderWidth;
++            effectiveWidth -= besideWidth();
+         }
+ 
+         if (mSupportVideoCallIcon) {
+@@ -598,10 +611,11 @@ public class ContactListItemView extends ViewGroup
+         if (mHeaderView != null && mHeaderView.getVisibility() == VISIBLE) {
+             mHeaderView.measure(
+                     MeasureSpec.makeMeasureSpec(mHeaderWidth, MeasureSpec.EXACTLY),
+-                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
++                    mAngel ? MeasureSpec.makeMeasureSpec(angelHead(), MeasureSpec.EXACTLY)
++                            : MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+         }
+ 
+-        setMeasuredDimension(specWidth, height);
++        setMeasuredDimension(specWidth, height + angelHead());
+     }
+ 
+     @Override
+@@ -610,7 +624,7 @@ public class ContactListItemView extends ViewGroup
+         final int width = right - left;
+ 
+         // Determine the vertical bounds by laying out the header first.
+-        int topBound = 0;
++        int topBound = angelHead();
+         int bottomBound = height;
+         int leftBound = getPaddingLeft();
+         int rightBound = width - getPaddingRight();
+@@ -619,7 +633,12 @@ public class ContactListItemView extends ViewGroup
+ 
+         // Put the section header on the left side of the contact view.
+         if (mIsSectionHeaderEnabled) {
+-            if (mHeaderView != null) {
++            if (mAngel && mHeaderView != null) {
++                final int from = isLayoutRtl
++                        ? rightBound - mGapBetweenIndexerAndImage - mHeaderWidth
++                        : leftBound + mGapBetweenIndexerAndImage;
++                mHeaderView.layout(from, 0, from + mHeaderWidth, topBound);
++            } else if (mHeaderView != null) {
+                 int headerHeight = mHeaderView.getMeasuredHeight();
+                 int headerTopBound = (bottomBound + topBound - headerHeight) / 2 + mTextOffsetTop;
+ 
+@@ -630,9 +649,9 @@ public class ContactListItemView extends ViewGroup
+                         headerTopBound + headerHeight);
+             }
+             if (isLayoutRtl) {
+-                rightBound -= mHeaderWidth;
++                rightBound -= besideWidth();
+             } else {
+-                leftBound += mHeaderWidth;
++                leftBound += besideWidth();
+             }
+         }
+ 
+@@ -967,6 +986,10 @@ public class ContactListItemView extends ViewGroup
+ 
+     @Override
+     public void dispatchDraw(Canvas canvas) {
++        if (mAngel && mNameTextView != null) {
++            com.android.contacts.AngelPeople.line(
++                    canvas, this, mNameTextView.getLeft(), mRightOffset, mAngelPaint);
++        }
+         if (mActivatedStateSupported && isActivated()) {
+             mActivatedBackgroundDrawable.draw(canvas);
+         }
+@@ -1010,6 +1033,7 @@ public class ContactListItemView extends ViewGroup
+         headerTextView.setTextAppearance(getContext(), R.style.SectionHeaderStyle);
+         headerTextView.setGravity(Gravity.CENTER_HORIZONTAL);
+         updateHeaderText(headerTextView, title);
++        com.android.contacts.AngelPeople.dressLetter(headerTextView);
+         addView(headerTextView);
+     }
+ 
+diff --git a/src/com/android/contacts/list/DefaultContactBrowseListFragment.java b/src/com/android/contacts/list/DefaultContactBrowseListFragment.java
+index e8d16612f..b37bbe42d 100644
+--- a/src/com/android/contacts/list/DefaultContactBrowseListFragment.java
++++ b/src/com/android/contacts/list/DefaultContactBrowseListFragment.java
+@@ -424,7 +424,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
+     protected ContactListAdapter createListAdapter() {
+         DefaultContactListAdapter adapter = new DefaultContactListAdapter(getContext());
+         adapter.setSectionHeaderDisplayEnabled(isSectionHeaderDisplayEnabled());
+-        adapter.setDisplayPhotos(true);
++        adapter.setDisplayPhotos(!com.android.contacts.AngelPeople.isOn(getContext()));
+         adapter.setPhotoPosition(
+                 ContactListItemView.getDefaultPhotoPosition(/* opposite= */ false));
+         return adapter;
+diff --git a/src/com/android/contacts/quickcontact/QuickContactActivity.java b/src/com/android/contacts/quickcontact/QuickContactActivity.java
+index eeaf1154b..54bda1da4 100644
+--- a/src/com/android/contacts/quickcontact/QuickContactActivity.java
++++ b/src/com/android/contacts/quickcontact/QuickContactActivity.java
+@@ -929,6 +929,8 @@ public class QuickContactActivity extends ContactsActivity {
+                             ContentUris.withAppendedId(RawContacts.CONTENT_URI, rawContactId));
+         }
+         mExtraMode = getIntent().getIntExtra(QuickContact.EXTRA_MODE, QuickContact.MODE_LARGE);
++        // There a card is a page, whoever opens it.
++        if (com.android.contacts.AngelPeople.isOn(this)) mExtraMode = MODE_FULLY_EXPANDED;
+         if (isMultiWindowOnPhone()) {
+             mExtraMode = QuickContact.MODE_LARGE;
+         }
+@@ -1043,6 +1045,8 @@ public class QuickContactActivity extends ContactsActivity {
+ 
+         mPhotoView.setIsBusiness(mContactData.isDisplayNameFromOrganization());
+         mPhotoSetter.setupContactPhoto(data, mPhotoView);
++        com.android.contacts.AngelPeople.dressPhoto(mPhotoView, data);
++        com.android.contacts.AngelPeople.dressCard(this, data);
+         extractAndApplyTintFromPhotoViewAsynchronously();
+         final String displayName = ContactDisplayUtils.getDisplayName(this, data).toString();
+         setHeaderNameText(
+@@ -2281,6 +2285,10 @@ public class QuickContactActivity extends ContactsActivity {
+                     }
+                 }
+                 if (imageViewDrawable instanceof LetterTileDrawable) {
++                    if (com.android.contacts.AngelPeople.isOn(QuickContactActivity.this)) {
++                        return new MaterialPalette(com.android.contacts.AngelPeople.POSTER,
++                                com.android.contacts.AngelPeople.POSTER);
++                    }
+                     final int primaryColor = ((LetterTileDrawable) imageViewDrawable).getColor();
+                     return mMaterialColorMapUtils.calculatePrimaryAndSecondaryColor(primaryColor);
+                 }
+@@ -2315,9 +2323,11 @@ public class QuickContactActivity extends ContactsActivity {
+         mStatusBarColor = palette.mSecondaryColor;
+         updateStatusBarColor();
+ 
+-        mColorFilter = new PorterDuffColorFilter(mColorFilterColor, PorterDuff.Mode.SRC_ATOP);
+-        mContactCard.setColorAndFilter(mColorFilterColor, mColorFilter);
+-        mAboutCard.setColorAndFilter(mColorFilterColor, mColorFilter);
++        final int ink = com.android.contacts.AngelPeople.isOn(this)
++                ? com.android.contacts.AngelPeople.blue(this) : mColorFilterColor;
++        mColorFilter = new PorterDuffColorFilter(ink, PorterDuff.Mode.SRC_ATOP);
++        mContactCard.setColorAndFilter(ink, mColorFilter);
++        mAboutCard.setColorAndFilter(ink, mColorFilter);
+     }
+ 
+     private void updateStatusBarColor() {
+diff --git a/src/com/android/contacts/widget/MultiShrinkScroller.java b/src/com/android/contacts/widget/MultiShrinkScroller.java
+index 3a9ba3fc8..c5620c924 100644
+--- a/src/com/android/contacts/widget/MultiShrinkScroller.java
++++ b/src/com/android/contacts/widget/MultiShrinkScroller.java
+@@ -1059,7 +1059,9 @@ public class MultiShrinkScroller extends FrameLayout {
+         if (getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) {
+             mTitleAndPhoneticNameView.setPivotX(mTitleAndPhoneticNameView.getWidth());
+         } else {
+-            mTitleAndPhoneticNameView.setPivotX(0);
++            mTitleAndPhoneticNameView.setPivotX(
++                    com.android.contacts.AngelPeople.isOn(getContext())
++                            ? mTitleAndPhoneticNameView.getWidth() / 2f : 0);
+         }
+         mTitleAndPhoneticNameView.setPivotY(mMaximumHeaderTextSize / 2);
+ 

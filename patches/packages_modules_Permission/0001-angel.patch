@@ -1,0 +1,127 @@
+diff --git a/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/AngelAsk.java b/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/AngelAsk.java
+new file mode 100644
+index 0000000000..f48c2c6b4d
+--- /dev/null
++++ b/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/AngelAsk.java
+@@ -0,0 +1,109 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.permissioncontroller.permission.ui.handheld;
++
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Color;
++import android.graphics.Typeface;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.RippleDrawable;
++import android.provider.Settings;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.Button;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import com.android.permissioncontroller.R;
++
++/** The question of a permission while the iOS theme is worn: the same alert as everywhere. */
++final class AngelAsk {
++    private AngelAsk() {}
++
++    private static int dp(Context context, float value) {
++        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
++                context.getResources().getDisplayMetrics()));
++    }
++
++    static void dress(ViewGroup root) {
++        final Context context = root.getContext();
++        if (Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) != 1) {
++            return;
++        }
++        final boolean dark = (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++        final int ink = dark ? Color.WHITE : Color.BLACK;
++        final LinearLayout single = root.requireViewById(R.id.grant_singleton);
++        single.setGravity(Gravity.CENTER);
++        final View card = root.requireViewById(R.id.grant_dialog);
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setColor(dark ? 0xFF242426 : 0xFFFAFAFC);
++        shape.setCornerRadius(dp(context, 34));
++        shape.setStroke(Math.max(1, dp(context, 0.5f)), dark ? 0x24FFFFFF : 0x66FFFFFF);
++        card.setBackground(shape);
++        final ViewGroup.LayoutParams wide = card.getLayoutParams();
++        wide.width = dp(context, 310);
++        card.setLayoutParams(wide);
++        card.setMinimumWidth(0);
++
++        // Neither the drawing nor the centred words: only what is asked.
++        final View icon = root.findViewById(R.id.permission_icon);
++        if (icon != null) {
++            icon.getLayoutParams().height = 0;
++            icon.setPadding(0, 0, 0, 0);
++            ((ViewGroup.MarginLayoutParams) icon.getLayoutParams()).setMargins(0, 0, 0, 0);
++        }
++        left(root.findViewById(R.id.permission_message), ink, 17, 600);
++        left(root.findViewById(R.id.detail_message),
++                dark ? 0xCCFFFFFF : 0xCC000000, 15, 400);
++        buttons(root, dark, ink);
++    }
++
++    private static void left(TextView text, int color, int size, int weight) {
++        if (text == null) return;
++        text.setTextColor(color);
++        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
++        text.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++        text.setGravity(Gravity.START);
++        text.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
++    }
++
++    private static void buttons(ViewGroup group, boolean dark, int ink) {
++        final Context context = group.getContext();
++        for (int i = 0; i < group.getChildCount(); i++) {
++            final View child = group.getChildAt(i);
++            if (child instanceof ViewGroup) buttons((ViewGroup) child, dark, ink);
++            if (!(child instanceof Button)
++                    || child instanceof android.widget.CompoundButton) continue;
++            final Button button = (Button) child;
++            final GradientDrawable pill = new GradientDrawable();
++            pill.setColor(dark ? 0xFF3A3A3C : 0xFFE4E4E9);
++            pill.setCornerRadius(dp(context, 24));
++            button.setBackground(
++                    new RippleDrawable(ColorStateList.valueOf(0x26808080), pill, null));
++            button.setTextColor(ink);
++            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++            button.setTypeface(Typeface.create(Typeface.DEFAULT, 500, false));
++            button.setAllCaps(false);
++            button.setGravity(Gravity.CENTER);
++            button.setStateListAnimator(null);
++            button.setMinHeight(dp(context, 48));
++            button.setMinimumHeight(dp(context, 48));
++            final ViewGroup.LayoutParams lp = button.getLayoutParams();
++            lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
++            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
++            if (lp instanceof ViewGroup.MarginLayoutParams) {
++                final int side = -dp(context, 8);
++                ((ViewGroup.MarginLayoutParams) lp).setMargins(
++                        side, dp(context, 4), side, dp(context, 4));
++            }
++            button.setLayoutParams(lp);
++        }
++    }
++}
+diff --git a/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/GrantPermissionsViewHandlerImpl.kt b/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/GrantPermissionsViewHandlerImpl.kt
+index f86ab91746..629fe0996a 100644
+--- a/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/GrantPermissionsViewHandlerImpl.kt
++++ b/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/GrantPermissionsViewHandlerImpl.kt
+@@ -223,6 +223,7 @@ class GrantPermissionsViewHandlerImpl(
+             }
+         val rootView = LayoutInflater.from(mActivity).inflate(layoutResource, null) as ViewGroup
+         this.rootView = rootView
++        AngelAsk.dress(rootView)
+ 
+         // Uses the vertical gravity of the PermissionGrantSingleton style to position the window
+         val gravity = rootView.requireViewById<LinearLayout>(R.id.grant_singleton).gravity

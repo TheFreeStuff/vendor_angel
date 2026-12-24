@@ -1,0 +1,903 @@
+diff --git a/app/Android.bp b/app/Android.bp
+index 973162b..ed82754 100644
+--- a/app/Android.bp
++++ b/app/Android.bp
+@@ -10,7 +10,10 @@ package {
+ android_app {
+     name: "Aperture",
+ 
+-    srcs: ["src/main/java/**/*.kt"],
++    srcs: [
++        "src/main/java/**/*.java",
++        "src/main/java/**/*.kt",
++    ],
+     resource_dirs: ["src/main/res"],
+     manifest: "src/main/AndroidManifest.xml",
+ 
+diff --git a/app/src/main/java/org/lineageos/aperture/AngelSheet.java b/app/src/main/java/org/lineageos/aperture/AngelSheet.java
+new file mode 100644
+index 0000000..6243ada
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/aperture/AngelSheet.java
+@@ -0,0 +1,501 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.aperture;
++
++import android.app.Activity;
++import android.app.Application;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Rect;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.InsetDrawable;
++import android.graphics.drawable.RippleDrawable;
++import android.graphics.drawable.StateListDrawable;
++import android.os.Bundle;
++import android.provider.Settings;
++import android.util.TypedValue;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.WindowInsetsController;
++import android.widget.CompoundButton;
++import android.widget.ImageButton;
++import android.widget.ImageView;
++import android.widget.RelativeLayout;
++import android.widget.TextView;
++
++import androidx.preference.ListPreference;
++import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++import androidx.preference.PreferenceGroupAdapter;
++import androidx.recyclerview.widget.RecyclerView;
++
++import com.google.android.material.appbar.AppBarLayout;
++import com.google.android.material.appbar.CollapsingToolbarLayout;
++import com.google.android.material.materialswitch.MaterialSwitch;
++
++import java.util.Collections;
++import java.util.Set;
++import java.util.WeakHashMap;
++
++/** The pages of settings of this app: rows in cards over a ground, as in the rest of the phone. */
++@SuppressWarnings("RestrictedApi")
++public final class AngelSheet implements Application.ActivityLifecycleCallbacks {
++    private final Set<View> mSeen = Collections.newSetFromMap(new WeakHashMap<>());
++
++    private AngelSheet() {}
++
++    public static void watch(Application app) {
++        app.registerActivityLifecycleCallbacks(new AngelSheet());
++    }
++
++    private static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static int dp(Context context, float value) {
++        return Math.round(value * context.getResources().getDisplayMetrics().density);
++    }
++
++    private static int ink(Context context) {
++        return isDark(context) ? Color.WHITE : Color.BLACK;
++    }
++
++    private static int grey(Context context) {
++        return isDark(context) ? 0xFF98989F : 0xFF85858B;
++    }
++
++    private static int ground(Context context) {
++        return isDark(context) ? Color.BLACK : 0xFFF2F2F7;
++    }
++
++    @Override
++    public void onActivityResumed(Activity activity) {
++        final String name = activity.getClass().getSimpleName();
++        if (!name.contains("Setting") && !name.contains("Preference")) return;
++        if (Settings.Secure.getInt(activity.getContentResolver(), "angel_home_ios", 0) != 1) return;
++        final View decor = activity.getWindow().getDecorView();
++        if (!mSeen.add(decor)) return;
++        decor.getViewTreeObserver().addOnPreDrawListener(() -> {
++            final RecyclerView list = list(decor);
++            if (list != null) {
++                page(activity, decor, list);
++                rows(list, (PreferenceGroupAdapter) list.getAdapter());
++            }
++            return true;
++        });
++    }
++
++    private static RecyclerView list(View view) {
++        if (view instanceof RecyclerView) {
++            final RecyclerView list = (RecyclerView) view;
++            return list.getAdapter() instanceof PreferenceGroupAdapter ? list : null;
++        }
++        if (!(view instanceof ViewGroup) || view.getVisibility() != View.VISIBLE) return null;
++        for (int i = ((ViewGroup) view).getChildCount() - 1; i >= 0; i--) {
++            final RecyclerView found = list(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    // The page
++
++    private void page(Activity activity, View decor, RecyclerView list) {
++        if (mSeen.add(list)) {
++            final int ground = ground(activity);
++            activity.getWindow().setStatusBarColor(Color.TRANSPARENT);
++            activity.getWindow().setNavigationBarColor(Color.TRANSPARENT);
++            activity.getWindow().setNavigationBarContrastEnforced(false);
++            final int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
++            decor.getWindowInsetsController()
++                    .setSystemBarsAppearance(isDark(activity) ? 0 : light, light);
++            decor.setBackgroundColor(ground);
++            for (View up = list; up != decor && up != null; up = (View) up.getParent()) {
++                up.setBackgroundColor(ground);
++                if (up == list) continue;
++                // Each app leaves a different margin at the sides, and the cards bring theirs.
++                up.setPadding(0, up.getPaddingTop(), 0, up.getPaddingBottom());
++                if (up.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
++                    final ViewGroup.MarginLayoutParams lp =
++                            (ViewGroup.MarginLayoutParams) up.getLayoutParams();
++                    if (lp.getMarginStart() != 0 || lp.leftMargin != 0) {
++                        lp.setMarginStart(0);
++                        lp.leftMargin = 0;
++                        up.setLayoutParams(lp);
++                    }
++                }
++            }
++            list.setPadding(0, 0, 0, Math.max(list.getPaddingBottom(), dp(activity, 40)));
++            list.setClipToPadding(false);
++            list.setVerticalScrollBarEnabled(false);
++            while (list.getItemDecorationCount() > 0) list.removeItemDecorationAt(0);
++            list.addItemDecoration(new Cards(activity));
++        }
++        final ViewGroup bar = bar(decor);
++        if (bar != null) bar(activity, decor, bar);
++    }
++
++    private static ViewGroup bar(View view) {
++        if (!(view instanceof ViewGroup) || view instanceof RecyclerView) return null;
++        if (view instanceof android.widget.Toolbar
++                || view instanceof androidx.appcompat.widget.Toolbar) {
++            return view.getVisibility() == View.VISIBLE ? (ViewGroup) view : null;
++        }
++        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++            final ViewGroup found = bar(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    private void bar(Activity activity, View decor, ViewGroup bar) {
++        final int ink = ink(activity);
++        if (mSeen.add(bar)) {
++            for (View up = bar; up != decor && up.getParent() instanceof View;
++                    up = (View) up.getParent()) {
++                up.setBackgroundColor(ground(activity));
++                up.setElevation(0);
++                up.setStateListAnimator(null);
++                if (up instanceof CollapsingToolbarLayout) {
++                    final CollapsingToolbarLayout large = (CollapsingToolbarLayout) up;
++                    large.setTitleEnabled(false);
++                    large.setContentScrim(null);
++                    large.setStatusBarScrim(null);
++                    final ViewGroup.LayoutParams lp = large.getLayoutParams();
++                    lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
++                    if (lp instanceof AppBarLayout.LayoutParams) {
++                        ((AppBarLayout.LayoutParams) lp).setScrollFlags(0);
++                    }
++                    large.setLayoutParams(lp);
++                }
++            }
++        }
++        for (int i = 0; i < bar.getChildCount(); i++) {
++            final View child = bar.getChildAt(i);
++            if (child instanceof ImageButton) {
++                if (!mSeen.add(child)) continue;
++                final GradientDrawable disc = new GradientDrawable();
++                disc.setShape(GradientDrawable.OVAL);
++                disc.setColor(isDark(activity) ? 0xFF1F1F22 : Color.WHITE);
++                disc.setStroke(Math.max(1, dp(activity, 0.7f)),
++                        isDark(activity) ? 0x30FFFFFF : 0x14000000);
++                final int in = dp(activity, 7);
++                child.setBackground(new InsetDrawable(disc, in));
++                child.setPadding(0, 0, 0, 0);
++                child.setTranslationX(dp(activity, 8));
++                ((ImageButton) child).setScaleType(ImageView.ScaleType.CENTER);
++                ((ImageButton) child).setImageDrawable(new Sign(activity, ink, true));
++            } else if (child instanceof TextView) {
++                final TextView title = (TextView) child;
++                if (title.getTypeface() == null || title.getTypeface().getWeight() != 600) {
++                    title.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++                    title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++                    title.setTextColor(ink);
++                }
++                final float to = bar.getWidth() / 2f - title.getLeft() - title.getWidth() / 2f;
++                if (Math.abs(to - title.getTranslationX()) > 1) title.setTranslationX(to);
++            }
++        }
++    }
++
++    // The rows
++
++    private static boolean isRow(PreferenceGroupAdapter adapter, int at) {
++        return at >= 0 && at < adapter.getItemCount()
++                && !(adapter.getItem(at) instanceof PreferenceCategory);
++    }
++
++    private static boolean leads(Preference row) {
++        return row.isSelectable() && (row.getFragment() != null || row.getIntent() != null
++                || row.getOnPreferenceClickListener() != null || row instanceof ListPreference);
++    }
++
++    private void rows(RecyclerView list, PreferenceGroupAdapter adapter) {
++        for (int i = 0; i < list.getChildCount(); i++) {
++            final View row = list.getChildAt(i);
++            final int at = list.getChildAdapterPosition(row);
++            if (at < 0 || at >= adapter.getItemCount()) continue;
++            final Preference what = adapter.getItem(at);
++            final Context context = row.getContext();
++            final TextView title = row.findViewById(android.R.id.title);
++            final TextView words = row.findViewById(android.R.id.summary);
++            if (what instanceof PreferenceCategory) {
++                if (row.getBackground() != null) row.setBackground(null);
++                if (title == null) continue;
++                row.setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 6));
++                row.setMinimumHeight(0);
++                look(title, grey(context), 15, 600);
++                continue;
++            }
++            final boolean top = !isRow(adapter, at - 1);
++            final boolean bottom = !isRow(adapter, at + 1);
++            // The bindings put their own ground back.
++            if (!(row.getBackground() instanceof Plate)
++                    || !((Plate) row.getBackground()).is(top, bottom)) {
++                row.setBackground(new Plate(context, top, bottom));
++            }
++            final CompoundButton turn = turn(row);
++            if (turn != null) dress(turn);
++            final int end = turn == null && leads(what) ? 36 : 14;
++            if (row.getPaddingRight() != dp(context, end)) {
++                row.setPadding(dp(context, 16), 0, dp(context, end), 0);
++            }
++            row.setMinimumHeight(dp(context, 52));
++            if (title != null) look(title, ink(context), 17, 400);
++            if (words == null) continue;
++            final boolean aside = turn == null && title != null
++                    && words.getVisibility() == View.VISIBLE
++                    && words.length() > 0 && words.length() < 18 && title.length() < 24;
++            look(words, grey(context), aside ? 17 : 13, 400);
++            place(title, words, aside);
++        }
++    }
++
++    /** What is chosen goes at the end of the row, if it fits. */
++    private static void place(TextView title, TextView words, boolean aside) {
++        if (!(words.getLayoutParams() instanceof RelativeLayout.LayoutParams)
++                || !(title.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
++            return;
++        }
++        final RelativeLayout.LayoutParams lp =
++                (RelativeLayout.LayoutParams) words.getLayoutParams();
++        final boolean now = lp.getRule(RelativeLayout.ALIGN_PARENT_END) == RelativeLayout.TRUE;
++        if (now == aside) return;
++        final RelativeLayout.LayoutParams own =
++                (RelativeLayout.LayoutParams) title.getLayoutParams();
++        if (aside) {
++            lp.removeRule(RelativeLayout.BELOW);
++            lp.removeRule(RelativeLayout.ALIGN_START);
++            lp.removeRule(RelativeLayout.ALIGN_LEFT);
++            lp.addRule(RelativeLayout.ALIGN_PARENT_END);
++            lp.addRule(RelativeLayout.CENTER_VERTICAL);
++            own.addRule(RelativeLayout.CENTER_VERTICAL);
++        } else {
++            lp.removeRule(RelativeLayout.ALIGN_PARENT_END);
++            lp.removeRule(RelativeLayout.CENTER_VERTICAL);
++            own.removeRule(RelativeLayout.CENTER_VERTICAL);
++            lp.addRule(RelativeLayout.BELOW, title.getId());
++            lp.addRule(RelativeLayout.ALIGN_START, title.getId());
++        }
++        words.setLayoutParams(lp);
++        title.setLayoutParams(own);
++    }
++
++    private static void look(TextView view, int color, int size, int weight) {
++        final float px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size,
++                view.getResources().getDisplayMetrics());
++        if (Math.abs(view.getTextSize() - px) > 0.5f) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
++        final int shown = view.isEnabled() ? color : (color & 0xFFFFFF) | 0x59000000;
++        if (view.getCurrentTextColor() != shown) view.setTextColor(shown);
++        if (view.getTypeface() == null || view.getTypeface().getWeight() != weight) {
++            view.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++        }
++        if (view.isAllCaps()) view.setAllCaps(false);
++    }
++
++    private static CompoundButton turn(View view) {
++        if (view instanceof androidx.appcompat.widget.SwitchCompat
++                || view instanceof android.widget.Switch) {
++            return (CompoundButton) view;
++        }
++        if (!(view instanceof ViewGroup)) return null;
++        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++            final CompoundButton found = turn(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    private void dress(CompoundButton turn) {
++        if (!mSeen.add(turn)) return;
++        final Context context = turn.getContext();
++        final boolean dark = isDark(context);
++        final StateListDrawable track = new StateListDrawable();
++        track.addState(new int[] {android.R.attr.state_checked},
++                pill(context, 64, 28, dark ? 0xFF30D158 : 0xFF34C759));
++        track.addState(new int[] {}, pill(context, 64, 28, dark ? 0xFF39393D : 0xFFE4E4E7));
++        track.setExitFadeDuration(220);
++        final int edge = dp(context, 2);
++        final Drawable thumb =
++                new InsetDrawable(pill(context, 28, 24, Color.WHITE), edge, edge, edge, edge);
++        turn.setBackground(null);
++        if (turn instanceof MaterialSwitch) {
++            ((MaterialSwitch) turn).setTrackDecorationDrawable(null);
++            ((MaterialSwitch) turn).setThumbIconDrawable(null);
++        }
++        if (turn instanceof androidx.appcompat.widget.SwitchCompat) {
++            final androidx.appcompat.widget.SwitchCompat view =
++                    (androidx.appcompat.widget.SwitchCompat) turn;
++            view.setTrackTintList(null);
++            view.setThumbTintList(null);
++            view.setTrackDrawable(track);
++            view.setThumbDrawable(thumb);
++            view.setSwitchMinWidth(dp(context, 64));
++        } else {
++            final android.widget.Switch view = (android.widget.Switch) turn;
++            view.setTrackTintList(null);
++            view.setThumbTintList(null);
++            view.setTrackDrawable(track);
++            view.setThumbDrawable(thumb);
++            view.setSwitchMinWidth(dp(context, 64));
++        }
++    }
++
++    private static Drawable pill(Context context, int width, int height, int color) {
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setColor(color);
++        shape.setCornerRadius(dp(context, height / 2f));
++        shape.setSize(dp(context, width), dp(context, height));
++        return shape;
++    }
++
++    /** The ground of a row, round where the card ends. */
++    private static final class Plate extends RippleDrawable {
++        private final boolean mTop;
++        private final boolean mBottom;
++
++        Plate(Context context, boolean top, boolean bottom) {
++            super(ColorStateList.valueOf(isDark(context) ? 0x24FFFFFF : 0x1A000000),
++                    shape(context, top, bottom), null);
++            mTop = top;
++            mBottom = bottom;
++        }
++
++        boolean is(boolean top, boolean bottom) {
++            return mTop == top && mBottom == bottom;
++        }
++
++        private static Drawable shape(Context context, boolean top, boolean bottom) {
++            final GradientDrawable plate = new GradientDrawable();
++            plate.setColor(isDark(context) ? 0xFF1C1C1E : Color.WHITE);
++            final float t = top ? dp(context, 26) : 0;
++            final float b = bottom ? dp(context, 26) : 0;
++            plate.setCornerRadii(new float[] {t, t, t, t, b, b, b, b});
++            return plate;
++        }
++    }
++
++    /** The room around the cards, the lines between their rows and the signs at their end. */
++    private static final class Cards extends RecyclerView.ItemDecoration {
++        private final Paint mLine = new Paint();
++        private final Sign mSign;
++
++        Cards(Context context) {
++            mLine.setColor(isDark(context) ? 0xFF38383A : 0xFFE0E0E4);
++            mSign = new Sign(context, isDark(context) ? 0xFF5E5E63 : 0xFFC2C2C6, false);
++        }
++
++        @Override
++        public void getItemOffsets(Rect out, View view, RecyclerView list,
++                RecyclerView.State state) {
++            final Context context = view.getContext();
++            final int at = list.getChildAdapterPosition(view);
++            out.set(dp(context, 16), at == 0 ? dp(context, 10) : 0, dp(context, 16), 0);
++        }
++
++        @Override
++        public void onDrawOver(Canvas canvas, RecyclerView list, RecyclerView.State state) {
++            if (!(list.getAdapter() instanceof PreferenceGroupAdapter)) return;
++            final PreferenceGroupAdapter adapter = (PreferenceGroupAdapter) list.getAdapter();
++            final Context context = list.getContext();
++            for (int i = 0; i < list.getChildCount(); i++) {
++                final View row = list.getChildAt(i);
++                final int at = list.getChildAdapterPosition(row);
++                if (!isRow(adapter, at)) continue;
++                final float y = row.getY();
++                if (isRow(adapter, at - 1)) {
++                    canvas.drawRect(row.getLeft() + dp(context, 16), y,
++                            row.getRight() - dp(context, 16), y + 1, mLine);
++                }
++                if (leads(adapter.getItem(at)) && turn(row) == null) {
++                    final int side = dp(context, 24);
++                    final int right = row.getRight() - dp(context, 10);
++                    final int top = Math.round(y + (row.getHeight() - side) / 2f);
++                    mSign.setBounds(right - side, top, right, top + side);
++                    mSign.draw(canvas);
++                }
++            }
++        }
++    }
++
++    /** The angle that goes back, for the bars of the app. */
++    public static Drawable back(Context context, int ink) {
++        return new Sign(context, ink, true);
++    }
++
++    /** The angle that goes on, or the one that goes back. */
++    private static final class Sign extends Drawable {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final float mDensity;
++        private final boolean mBack;
++
++        Sign(Context context, int color, boolean back) {
++            mDensity = context.getResources().getDisplayMetrics().density;
++            mBack = back;
++            mPaint.setColor(color);
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++            mPaint.setStrokeWidth((back ? 2.3f : 2f) * mDensity);
++        }
++
++        @Override
++        public int getIntrinsicWidth() {
++            return Math.round(24 * mDensity);
++        }
++
++        @Override
++        public int getIntrinsicHeight() {
++            return Math.round(24 * mDensity);
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            final float x = getBounds().exactCenterX();
++            final float y = getBounds().exactCenterY();
++            final float h = (mBack ? 7.5f : 5) * mDensity;
++            final float to = mBack ? x - h * 0.55f : x + h * 0.5f;
++            final float from = mBack ? x + h * 0.45f : x - h * 0.5f;
++            canvas.drawLine(from, y - h, to, y, mPaint);
++            canvas.drawLine(to, y, from, y + h, mPaint);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(android.graphics.ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return android.graphics.PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    @Override
++    public void onActivityCreated(Activity activity, Bundle state) {}
++
++    @Override
++    public void onActivityStarted(Activity activity) {}
++
++    @Override
++    public void onActivityPaused(Activity activity) {}
++
++    @Override
++    public void onActivityStopped(Activity activity) {}
++
++    @Override
++    public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
++
++    @Override
++    public void onActivityDestroyed(Activity activity) {}
++}
+diff --git a/app/src/main/java/org/lineageos/aperture/ApertureApplication.kt b/app/src/main/java/org/lineageos/aperture/ApertureApplication.kt
+index d64c48a..974e678 100644
+--- a/app/src/main/java/org/lineageos/aperture/ApertureApplication.kt
++++ b/app/src/main/java/org/lineageos/aperture/ApertureApplication.kt
+@@ -26,6 +26,7 @@ class ApertureApplication : Application() {
+     @SuppressLint("RestrictedApi")
+     override fun onCreate() {
+         super.onCreate()
++        AngelSheet.watch(this)
+ 
+         // Observe dynamic colors changes
+         DynamicColors.applyToActivitiesIfAvailable(this)
+diff --git a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+index 5d3c6fa..831f5f5 100644
+--- a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
++++ b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+@@ -121,6 +121,7 @@ import org.lineageos.aperture.models.VideoDynamicRange
+ import org.lineageos.aperture.models.VideoMirrorMode
+ import org.lineageos.aperture.models.VideoStabilizationMode
+ import org.lineageos.aperture.ui.dialogs.LocationPermissionsDialog
++import org.lineageos.aperture.ui.AngelCamera
+ import org.lineageos.aperture.ui.dialogs.QrBottomSheetDialog
+ import org.lineageos.aperture.ui.views.CameraModeSelectorLayout
+ import org.lineageos.aperture.ui.views.CapturePreviewLayout
+@@ -410,6 +411,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             }
+         }
+ 
++        AngelCamera.dress(mainLayout)
++
+         // Setup window insets
+         ViewCompat.setOnApplyWindowInsetsListener(mainLayout) { _, windowInsets ->
+             val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+diff --git a/app/src/main/java/org/lineageos/aperture/ui/AngelCamera.java b/app/src/main/java/org/lineageos/aperture/ui/AngelCamera.java
+new file mode 100644
+index 0000000..e66f060
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/aperture/ui/AngelCamera.java
+@@ -0,0 +1,301 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.aperture.ui;
++
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.ColorFilter;
++import android.graphics.Paint;
++import android.graphics.PixelFormat;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.provider.Settings;
++import android.util.TypedValue;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.ImageView;
++import android.widget.TextView;
++
++import androidx.camera.view.PreviewView;
++import androidx.cardview.widget.CardView;
++import androidx.constraintlayout.widget.ConstraintLayout;
++
++import com.google.android.material.button.MaterialButton;
++
++import org.lineageos.aperture.R;
++
++/** Lays the camera out as the one of iOS while its theme is worn. */
++public final class AngelCamera {
++    private static final int YELLOW = 0xFFFFD60A;
++    /** Where the picture starts, and how tall is the row at the bottom, in dp. */
++    private static final int TOP = 104;
++    private static final int ROW = 48;
++
++    private AngelCamera() {}
++
++    public static boolean isOn(Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1
++                && context.getResources().getConfiguration().orientation
++                        == Configuration.ORIENTATION_PORTRAIT;
++    }
++
++    private static int dp(View view, float value) {
++        return Math.round(value * view.getResources().getDisplayMetrics().density);
++    }
++
++    private static GradientDrawable plate(View view, int color, float radius) {
++        final GradientDrawable plate = new GradientDrawable();
++        plate.setColor(color);
++        plate.setCornerRadius(dp(view, radius));
++        return plate;
++    }
++
++    /** Moves the pieces to their place. */
++    public static void dress(ConstraintLayout page) {
++        if (!isOn(page.getContext())) return;
++        final int parent = ConstraintLayout.LayoutParams.PARENT_ID;
++        final int none = ConstraintLayout.LayoutParams.UNSET;
++
++        // The picture hangs from under the camera, whatever its shape.
++        final PreviewView finder = page.findViewById(R.id.viewFinder);
++        final ConstraintLayout.LayoutParams screen =
++                (ConstraintLayout.LayoutParams) finder.getLayoutParams();
++        screen.topMargin = dp(page, TOP);
++        screen.bottomToTop = none;
++        screen.bottomToBottom = parent;
++        screen.bottomMargin = dp(page, 70);
++        finder.setLayoutParams(screen);
++        finder.setScaleType(PreviewView.ScaleType.FIT_START);
++
++        // Flash and the rest of the settings go over it.
++        final ImageView flash = page.findViewById(R.id.flashButton);
++        final ImageView more = page.findViewById(R.id.proButton);
++        top(page, flash, true);
++        top(page, more, false);
++
++        // The lenses, near the end of a picture of 4 by 3.
++        final ViewGroup lenses = page.findViewById(R.id.secondaryBottomBarLayout);
++        lenses.setBackground(null);
++        for (int i = 0; i < lenses.getChildCount(); i++) {
++            final View child = lenses.getChildAt(i);
++            if (child instanceof com.google.android.material.divider.MaterialDivider) {
++                child.setVisibility(View.GONE);
++            }
++        }
++        final View lens = page.findViewById(R.id.lensSelectorLayout);
++        lens.setBackground(plate(page, 0x52000000, 22));
++        lens.setPadding(dp(page, 3), dp(page, 3), dp(page, 3), dp(page, 3));
++        final ConstraintLayout.LayoutParams under =
++                (ConstraintLayout.LayoutParams) lenses.getLayoutParams();
++        under.height = dp(page, 52);
++        under.bottomToTop = none;
++        under.topToTop = parent;
++        final int wide = page.getResources().getDisplayMetrics().widthPixels;
++        under.topMargin = dp(page, TOP) + wide * 4 / 3 - dp(page, 62);
++        lenses.setLayoutParams(under);
++
++        // The row at the bottom: the last picture, the modes and the other camera.
++        final View modes = page.findViewById(R.id.cameraModeSelectorLayout);
++        final CardView last = page.findViewById(R.id.galleryButtonCardView);
++        last.setRadius(dp(page, ROW / 2f));
++        last.setCardElevation(0);
++        last.setBackgroundTintList(ColorStateList.valueOf(0xFF1C1C1E));
++        final ImageView icon = page.findViewById(R.id.galleryButtonIconImageView);
++        icon.setImageTintList(ColorStateList.valueOf(Color.WHITE));
++        corner(page, last, modes, true);
++        final ImageView flip = page.findViewById(R.id.flipCameraButton);
++        flip.setBackground(plate(page, 0xFF1C1C1E, ROW / 2f));
++        flip.setImageTintList(ColorStateList.valueOf(Color.WHITE));
++        corner(page, flip, modes, false);
++        final View pause = page.findViewById(R.id.videoRecordingStateButton);
++        final ConstraintLayout.LayoutParams hold =
++                (ConstraintLayout.LayoutParams) pause.getLayoutParams();
++        ((ViewGroup) pause.getParent()).removeView(pause);
++        hold.topToTop = flip.getId();
++        hold.bottomToBottom = flip.getId();
++        page.addView(pause, page.indexOfChild(flip) + 1, hold);
++
++        final View shutter = page.findViewById(R.id.shutterButton);
++        shutter.getLayoutParams().width = dp(page, 78);
++        shutter.getLayoutParams().height = dp(page, 78);
++        page.findViewById(R.id.primaryBarLayout).setPadding(0, 0, 0, dp(page, 4));
++
++        final View panel = page.findViewById(R.id.secondaryTopBarLayout);
++        final ConstraintLayout.LayoutParams above =
++                (ConstraintLayout.LayoutParams) panel.getLayoutParams();
++        above.bottomToTop = R.id.primaryBarLayout;
++        above.setMargins(dp(page, 12), 0, dp(page, 12), dp(page, 10));
++        panel.setLayoutParams(above);
++        panel.setBackground(plate(page, 0xEB1C1C1E, 28));
++        panel.setClipToOutline(true);
++        letters(panel);
++
++        dressModes(modes);
++    }
++
++    private static void letters(View view) {
++        if (view instanceof ViewGroup) {
++            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++                letters(((ViewGroup) view).getChildAt(i));
++            }
++        } else if (view instanceof TextView) {
++            ((TextView) view).setTypeface(Typeface.create(Typeface.DEFAULT, 500, false));
++        }
++    }
++
++    private static void top(ConstraintLayout page, ImageView button, boolean start) {
++        ((ViewGroup) button.getParent()).removeView(button);
++        final int parent = ConstraintLayout.LayoutParams.PARENT_ID;
++        final ConstraintLayout.LayoutParams at =
++                new ConstraintLayout.LayoutParams(dp(page, 40), dp(page, 40));
++        at.topToTop = parent;
++        at.topMargin = dp(page, 54);
++        if (start) {
++            at.startToStart = parent;
++            at.setMarginStart(dp(page, 20));
++        } else {
++            at.endToEnd = parent;
++            at.setMarginEnd(dp(page, 20));
++        }
++        button.setBackgroundTintList(null);
++        button.setImageTintList(ColorStateList.valueOf(Color.WHITE));
++        button.setBackground(plate(page, 0xFF1C1C1E, 20));
++        button.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
++        final int in = dp(page, 9);
++        button.setPadding(in, in, in, in);
++        page.addView(button, page.indexOfChild(page.findViewById(R.id.primaryBarLayout)), at);
++    }
++
++    private static void corner(ConstraintLayout page, View button, View modes, boolean start) {
++        ((ViewGroup) button.getParent()).removeView(button);
++        final int parent = ConstraintLayout.LayoutParams.PARENT_ID;
++        final ConstraintLayout.LayoutParams at =
++                new ConstraintLayout.LayoutParams(dp(page, ROW), dp(page, ROW));
++        at.topToTop = modes.getId();
++        at.bottomToBottom = modes.getId();
++        if (start) {
++            at.startToStart = parent;
++            at.setMarginStart(dp(page, 26));
++        } else {
++            at.endToEnd = parent;
++            at.setMarginEnd(dp(page, 26));
++        }
++        // Over the modes, which are as wide as the screen.
++        page.addView(button, page.indexOfChild(modes) + 1, at);
++    }
++
++    /** Video, photo and the rest, inside of one capsule. */
++    private static void dressModes(View modes) {
++        final ViewGroup names = modes.findViewById(R.id.cameraModeButtonsLinearLayout);
++        final View video = names.getChildAt(1);
++        names.removeView(video);
++        names.addView(video, 0);
++        final ColorStateList ink = new ColorStateList(
++                new int[][] {{android.R.attr.state_enabled}, {}},
++                new int[] {Color.WHITE, YELLOW});
++        for (int i = 0; i < names.getChildCount(); i++) {
++            final MaterialButton name = (MaterialButton) names.getChildAt(i);
++            name.setTextColor(ink);
++            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
++            name.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++            name.setLetterSpacing(0.02f);
++            name.setMinWidth(0);
++            name.setMinimumWidth(0);
++            name.setMinHeight(0);
++            name.setMinimumHeight(0);
++            name.setInsetTop(0);
++            name.setInsetBottom(0);
++            name.setPadding(0, 0, 0, 0);
++            name.setRippleColor(ColorStateList.valueOf(Color.TRANSPARENT));
++            name.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
++                    dp(modes, 66), dp(modes, 40)));
++        }
++        final MaterialButton drop = modes.findViewById(R.id.cameraModeHighlightButton);
++        drop.setBackgroundTintList(ColorStateList.valueOf(0xFF3A3A3C));
++        drop.setMinHeight(0);
++        drop.setMinimumHeight(0);
++        drop.setMinWidth(0);
++        drop.setMinimumWidth(0);
++        drop.setInsetTop(0);
++        drop.setInsetBottom(0);
++        drop.setCornerRadius(dp(modes, 20));
++        drop.getLayoutParams().height = dp(modes, 40);
++        final View room = (View) names.getParent();
++        final int pad = dp(modes, 4);
++        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        paint.setColor(0xFF1C1C1E);
++        room.setBackground(new Drawable() {
++            @Override
++            public void draw(Canvas canvas) {
++                if (names.getChildCount() == 0
++                        || names.getChildAt(0).getVisibility() != View.VISIBLE) {
++                    return;
++                }
++                final float left = names.getLeft() + names.getChildAt(0).getLeft() - pad;
++                final float right = names.getLeft()
++                        + names.getChildAt(names.getChildCount() - 1).getRight() + pad;
++                final float top = names.getTop() - pad;
++                final float bottom = names.getBottom() + pad;
++                final float round = (bottom - top) / 2;
++                canvas.drawRoundRect(left, top, right, bottom, round, round, paint);
++            }
++
++            @Override
++            public void setAlpha(int alpha) {}
++
++            @Override
++            public void setColorFilter(ColorFilter filter) {}
++
++            @Override
++            public int getOpacity() {
++                return PixelFormat.TRANSLUCENT;
++            }
++        });
++    }
++
++    /** One lens: a dark disc, bigger and yellow when it is the one in use. */
++    public static void dressLens(TextView lens, boolean chosen) {
++        if (!isOn(lens.getContext())) return;
++        lens.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++        lens.setTextSize(TypedValue.COMPLEX_UNIT_DIP, chosen ? 13 : 12);
++        lens.setTextColor(chosen ? YELLOW : Color.WHITE);
++        lens.setBackgroundTintList(null);
++        lens.setBackground(plate(lens, chosen ? 0x80000000 : 0x40000000, 19));
++        lens.setScaleX(chosen ? 1.12f : 0.92f);
++        lens.setScaleY(chosen ? 1.12f : 0.92f);
++    }
++
++    /** The shutter is a white disc for photos; the one for video brings its own red. */
++    public static void mode(View modes, boolean photo) {
++        if (!isOn(modes.getContext())) return;
++        final View shutter = modes.getRootView().findViewById(R.id.shutterButton);
++        if (shutter == null) return;
++        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        paint.setColor(Color.WHITE);
++        // Its own picture has a grey disc, that this one covers.
++        shutter.setForeground(photo ? new Drawable() {
++            @Override
++            public void draw(Canvas canvas) {
++                canvas.drawCircle(getBounds().exactCenterX(), getBounds().exactCenterY(),
++                        getBounds().width() * 0.405f, paint);
++            }
++
++            @Override
++            public void setAlpha(int alpha) {}
++
++            @Override
++            public void setColorFilter(ColorFilter filter) {}
++
++            @Override
++            public int getOpacity() {
++                return PixelFormat.TRANSLUCENT;
++            }
++        } : null);
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt b/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt
+index a32f3df..1c0be3d 100644
+--- a/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt
++++ b/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt
+@@ -19,6 +19,7 @@ import org.lineageos.aperture.R
+ import org.lineageos.aperture.ext.px
+ import org.lineageos.aperture.models.CameraMode
+ import org.lineageos.aperture.models.CameraState
++import org.lineageos.aperture.ui.AngelCamera
+ import org.lineageos.aperture.utils.TimeUtils
+ import kotlin.reflect.cast
+ 
+@@ -70,6 +71,7 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
+         cameraToButton.forEach {
+             it.value.isEnabled = cameraMode != it.key
+         }
++        AngelCamera.mode(this, cameraMode == CameraMode.PHOTO)
+ 
+         // Animate camera mode change
+         doOnLayout {
+diff --git a/app/src/main/java/org/lineageos/aperture/ui/views/LensSelectorLayout.kt b/app/src/main/java/org/lineageos/aperture/ui/views/LensSelectorLayout.kt
+index c15c0b3..a48a489 100644
+--- a/app/src/main/java/org/lineageos/aperture/ui/views/LensSelectorLayout.kt
++++ b/app/src/main/java/org/lineageos/aperture/ui/views/LensSelectorLayout.kt
+@@ -20,6 +20,7 @@ import org.lineageos.aperture.ext.smoothRotate
+ import org.lineageos.aperture.models.Camera
+ import org.lineageos.aperture.models.CameraState
+ import org.lineageos.aperture.models.Rotation
++import org.lineageos.aperture.ui.AngelCamera
+ import java.util.Locale
+ 
+ class LensSelectorLayout @JvmOverloads constructor(
+@@ -162,6 +163,7 @@ class LensSelectorLayout @JvmOverloads constructor(
+             formattedZoomRatio
+         }
+         button.rotation = screenRotation.compensationValue.toFloat()
++        AngelCamera.dressLens(button, currentCamera)
+     }
+ 
+     private fun formatZoomRatio(zoomRatio: Float): String =

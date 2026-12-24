@@ -1,0 +1,2489 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 76419a20..52bc81a9 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -97,6 +97,12 @@
+             android:targetActivity="com.android.calendar.AllInOneActivity">
+         </activity-alias>
+ 
++        <!-- The page of the iOS theme -->
++        <activity
++            android:name="com.android.calendar.angel.AngelAlmanac"
++            android:exported="false"
++            android:theme="@android:style/Theme.DeviceDefault.DayNight" />
++
+         <activity android:name="com.android.calendar.AboutActivity">
+         </activity>
+ 
+diff --git a/app/src/main/java/com/android/calendar/AllInOneActivity.java b/app/src/main/java/com/android/calendar/AllInOneActivity.java
+index 82066790..aa8c79bf 100644
+--- a/app/src/main/java/com/android/calendar/AllInOneActivity.java
++++ b/app/src/main/java/com/android/calendar/AllInOneActivity.java
+@@ -80,6 +80,7 @@ import com.android.calendar.CalendarController.EventInfo;
+ import com.android.calendar.CalendarController.EventType;
+ import com.android.calendar.CalendarController.ViewType;
+ import com.android.calendar.agenda.AgendaFragment;
++import com.android.calendar.angel.AngelAlmanac;
+ import com.android.calendar.alerts.AlertService;
+ import com.android.calendar.month.MonthByWeekFragment;
+ import com.android.calendar.selectcalendars.SelectVisibleCalendarsFragment;
+@@ -280,6 +281,8 @@ public class AllInOneActivity extends AbstractCalendarActivity implements EventH
+         // This needs to be created before setContentView
+         mController = CalendarController.getInstance(this);
+ 
++        if (icicle == null && AngelAlmanac.takes(this)) return;
++
+         // Check and ask for most needed permissions
+         checkAppPermissions();
+ 
+diff --git a/app/src/main/java/com/android/calendar/AngelSheet.java b/app/src/main/java/com/android/calendar/AngelSheet.java
+new file mode 100644
+index 00000000..190ad0a4
+--- /dev/null
++++ b/app/src/main/java/com/android/calendar/AngelSheet.java
+@@ -0,0 +1,501 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.calendar;
++
++import android.app.Activity;
++import android.app.Application;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Rect;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.InsetDrawable;
++import android.graphics.drawable.RippleDrawable;
++import android.graphics.drawable.StateListDrawable;
++import android.os.Bundle;
++import android.provider.Settings;
++import android.util.TypedValue;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.WindowInsetsController;
++import android.widget.CompoundButton;
++import android.widget.ImageButton;
++import android.widget.ImageView;
++import android.widget.RelativeLayout;
++import android.widget.TextView;
++
++import androidx.preference.ListPreference;
++import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++import androidx.preference.PreferenceGroupAdapter;
++import androidx.recyclerview.widget.RecyclerView;
++
++import com.google.android.material.appbar.AppBarLayout;
++import com.google.android.material.appbar.CollapsingToolbarLayout;
++import com.google.android.material.materialswitch.MaterialSwitch;
++
++import java.util.Collections;
++import java.util.Set;
++import java.util.WeakHashMap;
++
++/** The pages of settings of this app: rows in cards over a ground, as in the rest of the phone. */
++@SuppressWarnings("RestrictedApi")
++public final class AngelSheet implements Application.ActivityLifecycleCallbacks {
++    private final Set<View> mSeen = Collections.newSetFromMap(new WeakHashMap<>());
++
++    private AngelSheet() {}
++
++    public static void watch(Application app) {
++        app.registerActivityLifecycleCallbacks(new AngelSheet());
++    }
++
++    private static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static int dp(Context context, float value) {
++        return Math.round(value * context.getResources().getDisplayMetrics().density);
++    }
++
++    private static int ink(Context context) {
++        return isDark(context) ? Color.WHITE : Color.BLACK;
++    }
++
++    private static int grey(Context context) {
++        return isDark(context) ? 0xFF98989F : 0xFF85858B;
++    }
++
++    private static int ground(Context context) {
++        return isDark(context) ? Color.BLACK : 0xFFF2F2F7;
++    }
++
++    @Override
++    public void onActivityResumed(Activity activity) {
++        final String name = activity.getClass().getSimpleName();
++        if (!name.contains("Setting") && !name.contains("Preference")) return;
++        if (Settings.Secure.getInt(activity.getContentResolver(), "angel_home_ios", 0) != 1) return;
++        final View decor = activity.getWindow().getDecorView();
++        if (!mSeen.add(decor)) return;
++        decor.getViewTreeObserver().addOnPreDrawListener(() -> {
++            final RecyclerView list = list(decor);
++            if (list != null) {
++                page(activity, decor, list);
++                rows(list, (PreferenceGroupAdapter) list.getAdapter());
++            }
++            return true;
++        });
++    }
++
++    private static RecyclerView list(View view) {
++        if (view instanceof RecyclerView) {
++            final RecyclerView list = (RecyclerView) view;
++            return list.getAdapter() instanceof PreferenceGroupAdapter ? list : null;
++        }
++        if (!(view instanceof ViewGroup) || view.getVisibility() != View.VISIBLE) return null;
++        for (int i = ((ViewGroup) view).getChildCount() - 1; i >= 0; i--) {
++            final RecyclerView found = list(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    // The page
++
++    private void page(Activity activity, View decor, RecyclerView list) {
++        if (mSeen.add(list)) {
++            final int ground = ground(activity);
++            activity.getWindow().setStatusBarColor(Color.TRANSPARENT);
++            activity.getWindow().setNavigationBarColor(Color.TRANSPARENT);
++            activity.getWindow().setNavigationBarContrastEnforced(false);
++            final int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
++            decor.getWindowInsetsController()
++                    .setSystemBarsAppearance(isDark(activity) ? 0 : light, light);
++            decor.setBackgroundColor(ground);
++            for (View up = list; up != decor && up != null; up = (View) up.getParent()) {
++                up.setBackgroundColor(ground);
++                if (up == list) continue;
++                // Each app leaves a different margin at the sides, and the cards bring theirs.
++                up.setPadding(0, up.getPaddingTop(), 0, up.getPaddingBottom());
++                if (up.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
++                    final ViewGroup.MarginLayoutParams lp =
++                            (ViewGroup.MarginLayoutParams) up.getLayoutParams();
++                    if (lp.getMarginStart() != 0 || lp.leftMargin != 0) {
++                        lp.setMarginStart(0);
++                        lp.leftMargin = 0;
++                        up.setLayoutParams(lp);
++                    }
++                }
++            }
++            list.setPadding(0, 0, 0, Math.max(list.getPaddingBottom(), dp(activity, 40)));
++            list.setClipToPadding(false);
++            list.setVerticalScrollBarEnabled(false);
++            while (list.getItemDecorationCount() > 0) list.removeItemDecorationAt(0);
++            list.addItemDecoration(new Cards(activity));
++        }
++        final ViewGroup bar = bar(decor);
++        if (bar != null) bar(activity, decor, bar);
++    }
++
++    private static ViewGroup bar(View view) {
++        if (!(view instanceof ViewGroup) || view instanceof RecyclerView) return null;
++        if (view instanceof android.widget.Toolbar
++                || view instanceof androidx.appcompat.widget.Toolbar) {
++            return view.getVisibility() == View.VISIBLE ? (ViewGroup) view : null;
++        }
++        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++            final ViewGroup found = bar(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    private void bar(Activity activity, View decor, ViewGroup bar) {
++        final int ink = ink(activity);
++        if (mSeen.add(bar)) {
++            for (View up = bar; up != decor && up.getParent() instanceof View;
++                    up = (View) up.getParent()) {
++                up.setBackgroundColor(ground(activity));
++                up.setElevation(0);
++                up.setStateListAnimator(null);
++                if (up instanceof CollapsingToolbarLayout) {
++                    final CollapsingToolbarLayout large = (CollapsingToolbarLayout) up;
++                    large.setTitleEnabled(false);
++                    large.setContentScrim(null);
++                    large.setStatusBarScrim(null);
++                    final ViewGroup.LayoutParams lp = large.getLayoutParams();
++                    lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
++                    if (lp instanceof AppBarLayout.LayoutParams) {
++                        ((AppBarLayout.LayoutParams) lp).setScrollFlags(0);
++                    }
++                    large.setLayoutParams(lp);
++                }
++            }
++        }
++        for (int i = 0; i < bar.getChildCount(); i++) {
++            final View child = bar.getChildAt(i);
++            if (child instanceof ImageButton) {
++                if (!mSeen.add(child)) continue;
++                final GradientDrawable disc = new GradientDrawable();
++                disc.setShape(GradientDrawable.OVAL);
++                disc.setColor(isDark(activity) ? 0xFF1F1F22 : Color.WHITE);
++                disc.setStroke(Math.max(1, dp(activity, 0.7f)),
++                        isDark(activity) ? 0x30FFFFFF : 0x14000000);
++                final int in = dp(activity, 7);
++                child.setBackground(new InsetDrawable(disc, in));
++                child.setPadding(0, 0, 0, 0);
++                child.setTranslationX(dp(activity, 8));
++                ((ImageButton) child).setScaleType(ImageView.ScaleType.CENTER);
++                ((ImageButton) child).setImageDrawable(new Sign(activity, ink, true));
++            } else if (child instanceof TextView) {
++                final TextView title = (TextView) child;
++                if (title.getTypeface() == null || title.getTypeface().getWeight() != 600) {
++                    title.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++                    title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++                    title.setTextColor(ink);
++                }
++                final float to = bar.getWidth() / 2f - title.getLeft() - title.getWidth() / 2f;
++                if (Math.abs(to - title.getTranslationX()) > 1) title.setTranslationX(to);
++            }
++        }
++    }
++
++    // The rows
++
++    private static boolean isRow(PreferenceGroupAdapter adapter, int at) {
++        return at >= 0 && at < adapter.getItemCount()
++                && !(adapter.getItem(at) instanceof PreferenceCategory);
++    }
++
++    private static boolean leads(Preference row) {
++        return row.isSelectable() && (row.getFragment() != null || row.getIntent() != null
++                || row.getOnPreferenceClickListener() != null || row instanceof ListPreference);
++    }
++
++    private void rows(RecyclerView list, PreferenceGroupAdapter adapter) {
++        for (int i = 0; i < list.getChildCount(); i++) {
++            final View row = list.getChildAt(i);
++            final int at = list.getChildAdapterPosition(row);
++            if (at < 0 || at >= adapter.getItemCount()) continue;
++            final Preference what = adapter.getItem(at);
++            final Context context = row.getContext();
++            final TextView title = row.findViewById(android.R.id.title);
++            final TextView words = row.findViewById(android.R.id.summary);
++            if (what instanceof PreferenceCategory) {
++                if (row.getBackground() != null) row.setBackground(null);
++                if (title == null) continue;
++                row.setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 6));
++                row.setMinimumHeight(0);
++                look(title, grey(context), 15, 600);
++                continue;
++            }
++            final boolean top = !isRow(adapter, at - 1);
++            final boolean bottom = !isRow(adapter, at + 1);
++            // The bindings put their own ground back.
++            if (!(row.getBackground() instanceof Plate)
++                    || !((Plate) row.getBackground()).is(top, bottom)) {
++                row.setBackground(new Plate(context, top, bottom));
++            }
++            final CompoundButton turn = turn(row);
++            if (turn != null) dress(turn);
++            final int end = turn == null && leads(what) ? 36 : 14;
++            if (row.getPaddingRight() != dp(context, end)) {
++                row.setPadding(dp(context, 16), 0, dp(context, end), 0);
++            }
++            row.setMinimumHeight(dp(context, 52));
++            if (title != null) look(title, ink(context), 17, 400);
++            if (words == null) continue;
++            final boolean aside = turn == null && title != null
++                    && words.getVisibility() == View.VISIBLE
++                    && words.length() > 0 && words.length() < 18 && title.length() < 24;
++            look(words, grey(context), aside ? 17 : 13, 400);
++            place(title, words, aside);
++        }
++    }
++
++    /** What is chosen goes at the end of the row, if it fits. */
++    private static void place(TextView title, TextView words, boolean aside) {
++        if (!(words.getLayoutParams() instanceof RelativeLayout.LayoutParams)
++                || !(title.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
++            return;
++        }
++        final RelativeLayout.LayoutParams lp =
++                (RelativeLayout.LayoutParams) words.getLayoutParams();
++        final boolean now = lp.getRule(RelativeLayout.ALIGN_PARENT_END) == RelativeLayout.TRUE;
++        if (now == aside) return;
++        final RelativeLayout.LayoutParams own =
++                (RelativeLayout.LayoutParams) title.getLayoutParams();
++        if (aside) {
++            lp.removeRule(RelativeLayout.BELOW);
++            lp.removeRule(RelativeLayout.ALIGN_START);
++            lp.removeRule(RelativeLayout.ALIGN_LEFT);
++            lp.addRule(RelativeLayout.ALIGN_PARENT_END);
++            lp.addRule(RelativeLayout.CENTER_VERTICAL);
++            own.addRule(RelativeLayout.CENTER_VERTICAL);
++        } else {
++            lp.removeRule(RelativeLayout.ALIGN_PARENT_END);
++            lp.removeRule(RelativeLayout.CENTER_VERTICAL);
++            own.removeRule(RelativeLayout.CENTER_VERTICAL);
++            lp.addRule(RelativeLayout.BELOW, title.getId());
++            lp.addRule(RelativeLayout.ALIGN_START, title.getId());
++        }
++        words.setLayoutParams(lp);
++        title.setLayoutParams(own);
++    }
++
++    private static void look(TextView view, int color, int size, int weight) {
++        final float px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size,
++                view.getResources().getDisplayMetrics());
++        if (Math.abs(view.getTextSize() - px) > 0.5f) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
++        final int shown = view.isEnabled() ? color : (color & 0xFFFFFF) | 0x59000000;
++        if (view.getCurrentTextColor() != shown) view.setTextColor(shown);
++        if (view.getTypeface() == null || view.getTypeface().getWeight() != weight) {
++            view.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++        }
++        if (view.isAllCaps()) view.setAllCaps(false);
++    }
++
++    private static CompoundButton turn(View view) {
++        if (view instanceof androidx.appcompat.widget.SwitchCompat
++                || view instanceof android.widget.Switch) {
++            return (CompoundButton) view;
++        }
++        if (!(view instanceof ViewGroup)) return null;
++        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++            final CompoundButton found = turn(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    private void dress(CompoundButton turn) {
++        if (!mSeen.add(turn)) return;
++        final Context context = turn.getContext();
++        final boolean dark = isDark(context);
++        final StateListDrawable track = new StateListDrawable();
++        track.addState(new int[] {android.R.attr.state_checked},
++                pill(context, 64, 28, dark ? 0xFF30D158 : 0xFF34C759));
++        track.addState(new int[] {}, pill(context, 64, 28, dark ? 0xFF39393D : 0xFFE4E4E7));
++        track.setExitFadeDuration(220);
++        final int edge = dp(context, 2);
++        final Drawable thumb =
++                new InsetDrawable(pill(context, 28, 24, Color.WHITE), edge, edge, edge, edge);
++        turn.setBackground(null);
++        if (turn instanceof MaterialSwitch) {
++            ((MaterialSwitch) turn).setTrackDecorationDrawable(null);
++            ((MaterialSwitch) turn).setThumbIconDrawable(null);
++        }
++        if (turn instanceof androidx.appcompat.widget.SwitchCompat) {
++            final androidx.appcompat.widget.SwitchCompat view =
++                    (androidx.appcompat.widget.SwitchCompat) turn;
++            view.setTrackTintList(null);
++            view.setThumbTintList(null);
++            view.setTrackDrawable(track);
++            view.setThumbDrawable(thumb);
++            view.setSwitchMinWidth(dp(context, 64));
++        } else {
++            final android.widget.Switch view = (android.widget.Switch) turn;
++            view.setTrackTintList(null);
++            view.setThumbTintList(null);
++            view.setTrackDrawable(track);
++            view.setThumbDrawable(thumb);
++            view.setSwitchMinWidth(dp(context, 64));
++        }
++    }
++
++    private static Drawable pill(Context context, int width, int height, int color) {
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setColor(color);
++        shape.setCornerRadius(dp(context, height / 2f));
++        shape.setSize(dp(context, width), dp(context, height));
++        return shape;
++    }
++
++    /** The ground of a row, round where the card ends. */
++    private static final class Plate extends RippleDrawable {
++        private final boolean mTop;
++        private final boolean mBottom;
++
++        Plate(Context context, boolean top, boolean bottom) {
++            super(ColorStateList.valueOf(isDark(context) ? 0x24FFFFFF : 0x1A000000),
++                    shape(context, top, bottom), null);
++            mTop = top;
++            mBottom = bottom;
++        }
++
++        boolean is(boolean top, boolean bottom) {
++            return mTop == top && mBottom == bottom;
++        }
++
++        private static Drawable shape(Context context, boolean top, boolean bottom) {
++            final GradientDrawable plate = new GradientDrawable();
++            plate.setColor(isDark(context) ? 0xFF1C1C1E : Color.WHITE);
++            final float t = top ? dp(context, 26) : 0;
++            final float b = bottom ? dp(context, 26) : 0;
++            plate.setCornerRadii(new float[] {t, t, t, t, b, b, b, b});
++            return plate;
++        }
++    }
++
++    /** The room around the cards, the lines between their rows and the signs at their end. */
++    private static final class Cards extends RecyclerView.ItemDecoration {
++        private final Paint mLine = new Paint();
++        private final Sign mSign;
++
++        Cards(Context context) {
++            mLine.setColor(isDark(context) ? 0xFF38383A : 0xFFE0E0E4);
++            mSign = new Sign(context, isDark(context) ? 0xFF5E5E63 : 0xFFC2C2C6, false);
++        }
++
++        @Override
++        public void getItemOffsets(Rect out, View view, RecyclerView list,
++                RecyclerView.State state) {
++            final Context context = view.getContext();
++            final int at = list.getChildAdapterPosition(view);
++            out.set(dp(context, 16), at == 0 ? dp(context, 10) : 0, dp(context, 16), 0);
++        }
++
++        @Override
++        public void onDrawOver(Canvas canvas, RecyclerView list, RecyclerView.State state) {
++            if (!(list.getAdapter() instanceof PreferenceGroupAdapter)) return;
++            final PreferenceGroupAdapter adapter = (PreferenceGroupAdapter) list.getAdapter();
++            final Context context = list.getContext();
++            for (int i = 0; i < list.getChildCount(); i++) {
++                final View row = list.getChildAt(i);
++                final int at = list.getChildAdapterPosition(row);
++                if (!isRow(adapter, at)) continue;
++                final float y = row.getY();
++                if (isRow(adapter, at - 1)) {
++                    canvas.drawRect(row.getLeft() + dp(context, 16), y,
++                            row.getRight() - dp(context, 16), y + 1, mLine);
++                }
++                if (leads(adapter.getItem(at)) && turn(row) == null) {
++                    final int side = dp(context, 24);
++                    final int right = row.getRight() - dp(context, 10);
++                    final int top = Math.round(y + (row.getHeight() - side) / 2f);
++                    mSign.setBounds(right - side, top, right, top + side);
++                    mSign.draw(canvas);
++                }
++            }
++        }
++    }
++
++    /** The angle that goes back, for the bars of the app. */
++    public static Drawable back(Context context, int ink) {
++        return new Sign(context, ink, true);
++    }
++
++    /** The angle that goes on, or the one that goes back. */
++    private static final class Sign extends Drawable {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final float mDensity;
++        private final boolean mBack;
++
++        Sign(Context context, int color, boolean back) {
++            mDensity = context.getResources().getDisplayMetrics().density;
++            mBack = back;
++            mPaint.setColor(color);
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++            mPaint.setStrokeWidth((back ? 2.3f : 2f) * mDensity);
++        }
++
++        @Override
++        public int getIntrinsicWidth() {
++            return Math.round(24 * mDensity);
++        }
++
++        @Override
++        public int getIntrinsicHeight() {
++            return Math.round(24 * mDensity);
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            final float x = getBounds().exactCenterX();
++            final float y = getBounds().exactCenterY();
++            final float h = (mBack ? 7.5f : 5) * mDensity;
++            final float to = mBack ? x - h * 0.55f : x + h * 0.5f;
++            final float from = mBack ? x + h * 0.45f : x - h * 0.5f;
++            canvas.drawLine(from, y - h, to, y, mPaint);
++            canvas.drawLine(to, y, from, y + h, mPaint);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(android.graphics.ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return android.graphics.PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    @Override
++    public void onActivityCreated(Activity activity, Bundle state) {}
++
++    @Override
++    public void onActivityStarted(Activity activity) {}
++
++    @Override
++    public void onActivityPaused(Activity activity) {}
++
++    @Override
++    public void onActivityStopped(Activity activity) {}
++
++    @Override
++    public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
++
++    @Override
++    public void onActivityDestroyed(Activity activity) {}
++}
+diff --git a/app/src/main/java/com/android/calendar/CalendarApplication.java b/app/src/main/java/com/android/calendar/CalendarApplication.java
+index 0529181a..812221ce 100644
+--- a/app/src/main/java/com/android/calendar/CalendarApplication.java
++++ b/app/src/main/java/com/android/calendar/CalendarApplication.java
+@@ -29,6 +29,7 @@ public class CalendarApplication extends Application {
+     @Override
+     public void onCreate() {
+         super.onCreate();
++        AngelSheet.watch(this);
+         mCurrentNightMode = getResources().getConfiguration().uiMode
+                 & Configuration.UI_MODE_NIGHT_MASK;
+ 
+diff --git a/app/src/main/java/com/android/calendar/angel/AngelAlmanac.java b/app/src/main/java/com/android/calendar/angel/AngelAlmanac.java
+new file mode 100644
+index 00000000..c2aa1cbc
+--- /dev/null
++++ b/app/src/main/java/com/android/calendar/angel/AngelAlmanac.java
+@@ -0,0 +1,1321 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.calendar.angel;
++
++import android.Manifest;
++import android.animation.Animator;
++import android.animation.AnimatorListenerAdapter;
++import android.animation.ValueAnimator;
++import android.app.Activity;
++import android.content.ContentUris;
++import android.content.Context;
++import android.content.Intent;
++import android.content.pm.PackageManager;
++import android.content.res.Configuration;
++import android.database.ContentObserver;
++import android.database.Cursor;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.RectF;
++import android.graphics.Typeface;
++import android.net.Uri;
++import android.os.Bundle;
++import android.os.Handler;
++import android.os.Looper;
++import android.provider.CalendarContract;
++import android.provider.CalendarContract.Instances;
++import android.provider.Settings;
++import android.text.TextPaint;
++import android.text.TextUtils;
++import android.text.format.DateFormat;
++import android.util.LongSparseArray;
++import android.view.GestureDetector;
++import android.view.Gravity;
++import android.view.MotionEvent;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.WindowInsets;
++import android.view.animation.PathInterpolator;
++import android.widget.FrameLayout;
++import android.widget.OverScroller;
++
++import com.android.calendar.EventInfoActivity;
++import com.android.calendar.SearchActivity;
++import com.android.calendar.event.EditEventActivity;
++import com.android.calendar.settings.SettingsActivity;
++
++import java.time.DayOfWeek;
++import java.time.Instant;
++import java.time.LocalDate;
++import java.time.LocalTime;
++import java.time.YearMonth;
++import java.time.ZoneId;
++import java.time.format.TextStyle;
++import java.time.temporal.ChronoUnit;
++import java.time.temporal.WeekFields;
++import java.util.ArrayList;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Locale;
++import java.util.Set;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++
++/** The calendar of iOS: the years, the months one after another and the hours of a day. */
++public final class AngelAlmanac extends Activity {
++    private static final int YEARS = 0;
++    private static final int MONTHS = 1;
++    private static final int DAY = 2;
++
++    private final ExecutorService mReader = Executors.newSingleThreadExecutor();
++    private final Handler mHandler = new Handler(Looper.getMainLooper());
++    private final LongSparseArray<List<Event>> mEvents = new LongSparseArray<>();
++    private final Set<YearMonth> mAsked = new HashSet<>();
++    private final ContentObserver mChanges = new ContentObserver(mHandler) {
++        @Override
++        public void onChange(boolean self) {
++            forget();
++        }
++    };
++
++    private Locale mLocale;
++    private DayOfWeek mFirst;
++    private boolean mDark;
++    private int mInk;
++    private int mFaint;
++    private int mLine;
++    private int mGround;
++    private int mRed;
++    private float mDp;
++    private int mTopInset;
++    private int mBottomInset;
++    private LocalDate mToday;
++    private int mPage = MONTHS;
++    private Years mYears;
++    private Months mMonths;
++    private Day mDay;
++    private Glass mBack;
++    private Glass mTools;
++    private Glass mNow;
++    private Glass mMore;
++
++    /** What there is of one event in one day. */
++    private static final class Event {
++        long id;
++        long begin;
++        long end;
++        boolean whole;
++        int color;
++        String title;
++        String place;
++    }
++
++    /** Whether the iOS theme shows this page in place of that of the app. */
++    public static boolean takes(Activity from) {
++        final Intent intent = from.getIntent();
++        if (Settings.Secure.getInt(from.getContentResolver(), "angel_home_ios", 0) != 1
++                || intent == null || !Intent.ACTION_MAIN.equals(intent.getAction())
++                || from.checkSelfPermission(Manifest.permission.READ_CALENDAR)
++                        != PackageManager.PERMISSION_GRANTED) {
++            return false;
++        }
++        from.startActivity(new Intent(from, AngelAlmanac.class)
++                .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION));
++        from.finish();
++        from.overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0);
++        return true;
++    }
++
++    private float dp(float value) {
++        return value * mDp;
++    }
++
++    @Override
++    protected void onCreate(Bundle state) {
++        requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
++        super.onCreate(state);
++        mLocale = getResources().getConfiguration().getLocales().get(0);
++        mFirst = WeekFields.of(mLocale).getFirstDayOfWeek();
++        mDark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
++                == Configuration.UI_MODE_NIGHT_YES;
++        mGround = mDark ? Color.BLACK : Color.WHITE;
++        mInk = mDark ? Color.WHITE : Color.BLACK;
++        mFaint = mDark ? 0xFF8E8E93 : 0xFF8A8A8E;
++        mLine = mDark ? 0xFF2C2C2E : 0xFFD9D9DC;
++        mRed = mDark ? 0xFFFF453A : 0xFFFF3B30;
++        mDp = getResources().getDisplayMetrics().density;
++        mToday = LocalDate.now();
++        getWindow().setDecorFitsSystemWindows(false);
++        getWindow().setNavigationBarColor(Color.TRANSPARENT);
++        getWindow().setStatusBarColor(Color.TRANSPARENT);
++        getWindow().setNavigationBarContrastEnforced(false);
++
++        final FrameLayout all = new FrameLayout(this);
++        all.setBackgroundColor(mGround);
++        mYears = new Years(this);
++        mMonths = new Months(this);
++        mDay = new Day(this);
++        for (View page : new View[] {mYears, mMonths, mDay}) {
++            all.addView(page, new FrameLayout.LayoutParams(-1, -1));
++            page.setVisibility(View.INVISIBLE);
++        }
++        mBack = new Glass(this, i -> back());
++        mTools = new Glass(this, i -> {
++            if (i == 0) {
++                search();
++            } else {
++                create();
++            }
++        });
++        mTools.set(null, Glass.SEARCH, Glass.PLUS);
++        mNow = new Glass(this, i -> today());
++        mNow.set(words("Today", "Hoy"));
++        mMore = new Glass(this, i -> startActivity(
++                new Intent(this, SettingsActivity.class)));
++        mMore.set(null, Glass.CALENDARS);
++        final int side = Math.round(dp(16));
++        for (int i = 0; i < 4; i++) {
++            final View glass = new View[] {mBack, mTools, mNow, mMore}[i];
++            final FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2,
++                    Math.round(dp(44)), (i < 2 ? Gravity.TOP : Gravity.BOTTOM)
++                            | (i % 2 == 0 ? Gravity.START : Gravity.END));
++            at.setMarginStart(side);
++            at.setMarginEnd(side);
++            all.addView(glass, at);
++        }
++        all.setOnApplyWindowInsetsListener((view, insets) -> {
++            mTopInset = insets.getInsets(WindowInsets.Type.statusBars()).top;
++            mBottomInset = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
++            for (View glass : new View[] {mBack, mTools, mNow, mMore}) {
++                final ViewGroup.MarginLayoutParams at =
++                        (ViewGroup.MarginLayoutParams) glass.getLayoutParams();
++                at.topMargin = mTopInset + Math.round(dp(4));
++                at.bottomMargin = mBottomInset + Math.round(dp(8));
++                glass.setLayoutParams(at);
++            }
++            mYears.invalidate();
++            mMonths.invalidate();
++            mDay.invalidate();
++            return insets;
++        });
++        setContentView(all);
++        getWindow().getInsetsController().setSystemBarsAppearance(mDark ? 0 : -1,
++                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
++                        | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
++        getContentResolver().registerContentObserver(CalendarContract.CONTENT_URI, true, mChanges);
++        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
++                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> {
++                    if (mPage == DAY) back();
++                    else finish();
++                });
++        mMonths.setVisibility(View.VISIBLE);
++        label();
++    }
++
++    @Override
++    protected void onResume() {
++        super.onResume();
++        final LocalDate now = LocalDate.now();
++        if (!now.equals(mToday)) {
++            mToday = now;
++            mYears.invalidate();
++            mMonths.invalidate();
++        }
++        mDay.invalidate();
++    }
++
++    @Override
++    protected void onDestroy() {
++        super.onDestroy();
++        getContentResolver().unregisterContentObserver(mChanges);
++        mReader.shutdown();
++    }
++
++    private String words(String english, String spanish) {
++        return "es".equals(mLocale.getLanguage()) ? spanish : english;
++    }
++
++    private String month(YearMonth month, boolean brief) {
++        final String name = month.getMonth().getDisplayName(
++                brief ? TextStyle.SHORT_STANDALONE : TextStyle.FULL_STANDALONE, mLocale);
++        return name.substring(0, 1).toUpperCase(mLocale) + name.substring(1).replace(".", "");
++    }
++
++    private int column(LocalDate day) {
++        return Math.floorMod(day.getDayOfWeek().getValue() - mFirst.getValue(), 7);
++    }
++
++    private static boolean rests(LocalDate day) {
++        return day.getDayOfWeek().getValue() > 5;
++    }
++
++    // ---- Going from one page to another ----
++
++    private void label() {
++        mBack.setVisibility(mPage == YEARS ? View.INVISIBLE : View.VISIBLE);
++        if (mPage == MONTHS) {
++            mBack.set(String.valueOf(mMonths.current().getYear()), Glass.BACK);
++        } else if (mPage == DAY) {
++            mBack.set(month(YearMonth.from(mDay.date), false), Glass.BACK);
++        }
++    }
++
++    private void back() {
++        if (mPage == DAY) {
++            mMonths.show(YearMonth.from(mDay.date));
++            go(MONTHS, null);
++        } else if (mPage == MONTHS) {
++            final YearMonth from = mMonths.current();
++            mYears.show(from.getYear());
++            go(YEARS, mYears.place(from));
++        }
++    }
++
++    private void today() {
++        mToday = LocalDate.now();
++        if (mPage == YEARS) mYears.glide(mToday.getYear());
++        else if (mPage == MONTHS) mMonths.glide(YearMonth.from(mToday));
++        else mDay.go(mToday);
++    }
++
++    private void create() {
++        final LocalDate day = mPage == DAY ? mDay.date : mToday;
++        final long begin = day.atTime(LocalTime.now().plusHours(1).truncatedTo(ChronoUnit.HOURS))
++                .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
++        startActivity(new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
++                .setClass(this, EditEventActivity.class)
++                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
++                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, begin + 3600000));
++    }
++
++    private void search() {
++        final android.widget.EditText box = new android.widget.EditText(this);
++        box.setSingleLine();
++        box.setHint(words("Title, location, notes", "Título, lugar, notas"));
++        final FrameLayout room = new FrameLayout(this);
++        final int side = Math.round(dp(20));
++        room.setPadding(side, 0, side, 0);
++        room.addView(box);
++        new android.app.AlertDialog.Builder(this)
++                .setTitle(words("Search Events", "Buscar eventos"))
++                .setView(room)
++                .setNegativeButton(android.R.string.cancel, null)
++                .setPositiveButton(words("Search", "Buscar"), (d, w) -> startActivity(
++                        new Intent(Intent.ACTION_SEARCH).setClass(this, SearchActivity.class)
++                                .putExtra(android.app.SearchManager.QUERY,
++                                        box.getText().toString())))
++                .show();
++    }
++
++    private void open(Event event) {
++        startActivity(new Intent(Intent.ACTION_VIEW,
++                ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.id))
++                .setClass(this, EventInfoActivity.class)
++                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin)
++                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end));
++    }
++
++    /** Between years and months, the small month grows into the large one from its {@code box}. */
++    private void go(int page, RectF box) {
++        final View from = page(mPage);
++        final View to = page(page);
++        final boolean out = page < mPage;
++        mPage = page;
++        label();
++        to.setVisibility(View.VISIBLE);
++        final ValueAnimator run = ValueAnimator.ofFloat(0, 1);
++        run.setDuration(420);
++        run.setInterpolator(new PathInterpolator(0.2f, 0.9f, 0.25f, 1f));
++        final float wide = from.getWidth();
++        run.addUpdateListener(a -> {
++            final float at = (float) a.getAnimatedValue();
++            if (box != null) {
++                // The page that is far is the one with the box, and the near one fills the screen.
++                final View far = out ? to : from;
++                final View near = out ? from : to;
++                final float open = out ? 1 - at : at;
++                final float small = box.width() / wide;
++                final float grow = 1 + (1 / small - 1) * open;
++                far.setPivotX(box.left / (1 - small));
++                far.setPivotY(box.top);
++                far.setScaleX(grow);
++                far.setScaleY(grow);
++                far.setAlpha(Math.max(0, 1 - open * 1.6f));
++                final float shrink = small + (1 - small) * open;
++                near.setPivotX(box.left / (1 - small));
++                near.setPivotY(box.top);
++                near.setScaleX(shrink);
++                near.setScaleY(shrink);
++                near.setAlpha(Math.min(1, open * 1.6f));
++            } else {
++                from.setAlpha(1 - at);
++                from.setTranslationY((out ? 1 : -1) * dp(40) * at);
++                to.setAlpha(at);
++                to.setTranslationY((out ? -1 : 1) * dp(40) * (1 - at));
++            }
++        });
++        run.addListener(new AnimatorListenerAdapter() {
++            @Override
++            public void onAnimationEnd(Animator animation) {
++                for (View view : new View[] {from, to}) {
++                    view.setScaleX(1);
++                    view.setScaleY(1);
++                    view.setAlpha(1);
++                    view.setTranslationY(0);
++                }
++                for (int i = YEARS; i <= DAY; i++) {
++                    page(i).setVisibility(i == mPage ? View.VISIBLE : View.INVISIBLE);
++                }
++            }
++        });
++        run.start();
++    }
++
++    private View page(int page) {
++        return page == YEARS ? mYears : page == MONTHS ? mMonths : mDay;
++    }
++
++    // ---- The events ----
++
++    private void forget() {
++        mAsked.clear();
++        mMonths.invalidate();
++        mDay.invalidate();
++    }
++
++    private List<Event> events(LocalDate day) {
++        final YearMonth month = YearMonth.from(day);
++        if (mAsked.add(month) && !mReader.isShutdown()) mReader.execute(() -> read(month));
++        return mEvents.get(day.toEpochDay());
++    }
++
++    private void read(YearMonth month) {
++        final ZoneId zone = ZoneId.systemDefault();
++        final LocalDate first = month.atDay(1);
++        final LocalDate last = month.atEndOfMonth();
++        final Uri.Builder uri = Instances.CONTENT_BY_DAY_URI.buildUpon();
++        // The provider counts days since 1970 from this other one.
++        final long julian = 2440588;
++        ContentUris.appendId(uri, first.toEpochDay() + julian);
++        ContentUris.appendId(uri, last.toEpochDay() + julian);
++        final LongSparseArray<List<Event>> found = new LongSparseArray<>();
++        try (Cursor c = getContentResolver().query(uri.build(), new String[] {
++                Instances.EVENT_ID, Instances.BEGIN, Instances.END, Instances.ALL_DAY,
++                Instances.DISPLAY_COLOR, Instances.TITLE, Instances.EVENT_LOCATION,
++                Instances.START_DAY, Instances.END_DAY}, Instances.VISIBLE + "=1", null,
++                Instances.BEGIN + " ASC, " + Instances.END + " DESC")) {
++            while (c != null && c.moveToNext()) {
++                final Event event = new Event();
++                event.id = c.getLong(0);
++                event.begin = c.getLong(1);
++                event.end = c.getLong(2);
++                event.whole = c.getInt(3) != 0;
++                event.color = 0xFF000000 | c.getInt(4);
++                event.title = c.getString(5);
++                event.place = c.getString(6);
++                final long from = Math.max(first.toEpochDay(), c.getLong(7) - julian);
++                final long to = Math.min(last.toEpochDay(), c.getLong(8) - julian);
++                for (long day = from; day <= to; day++) {
++                    List<Event> list = found.get(day);
++                    if (list == null) found.put(day, list = new ArrayList<>());
++                    list.add(event);
++                }
++            }
++        } catch (SecurityException e) {
++            // The permission may be taken away while it is open.
++            return;
++        }
++        mHandler.post(() -> {
++            for (LocalDate day = first; !day.isAfter(last); day = day.plusDays(1)) {
++                mEvents.put(day.toEpochDay(), found.get(day.toEpochDay()));
++            }
++            mMonths.invalidate();
++            mDay.invalidate();
++        });
++    }
++
++    // ---- What the pages share ----
++
++    private abstract class Page extends View {
++        final TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++        final OverScroller scroller;
++        private final GestureDetector mGestures;
++
++        Page(Context context) {
++            super(context);
++            scroller = new OverScroller(context);
++            mGestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
++                @Override
++                public boolean onDown(MotionEvent e) {
++                    scroller.abortAnimation();
++                    return true;
++                }
++
++                @Override
++                public boolean onScroll(MotionEvent a, MotionEvent b, float x, float y) {
++                    drag(x, y);
++                    return true;
++                }
++
++                @Override
++                public boolean onFling(MotionEvent a, MotionEvent b, float x, float y) {
++                    fling(x, y);
++                    return true;
++                }
++
++                @Override
++                public boolean onSingleTapUp(MotionEvent e) {
++                    tap(e.getX(), e.getY());
++                    return true;
++                }
++            });
++        }
++
++        @Override
++        public boolean onTouchEvent(MotionEvent event) {
++            final boolean taken = mGestures.onTouchEvent(event);
++            if (event.getActionMasked() == MotionEvent.ACTION_UP
++                    || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
++                up();
++            }
++            return taken;
++        }
++
++        abstract void drag(float x, float y);
++
++        abstract void fling(float x, float y);
++
++        abstract void tap(float x, float y);
++
++        void up() {}
++
++        void pen(float size, int weight, int color, Paint.Align align) {
++            paint.setStyle(Paint.Style.FILL);
++            paint.setTextSize(dp(size));
++            paint.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++            paint.setColor(color);
++            paint.setTextAlign(align);
++        }
++
++        /** Writes {@code text} with its middle at {@code y}. */
++        void write(Canvas canvas, String text, float x, float y) {
++            canvas.drawText(text, x, y - (paint.ascent() + paint.descent()) / 2, paint);
++        }
++
++        void letters(Canvas canvas, float left, float wide, float y, float size) {
++            for (int i = 0; i < 7; i++) {
++                final DayOfWeek day = mFirst.plus(i);
++                pen(size, 600, day.getValue() > 5 ? mFaint : mInk, Paint.Align.CENTER);
++                write(canvas, day.getDisplayName(TextStyle.NARROW_STANDALONE, mLocale),
++                        left + wide * (i + 0.5f), y);
++            }
++        }
++
++        /** The ground of the bar at the top, that fades into what passes under it. */
++        void veil(Canvas canvas, float solid, float end) {
++            paint.setStyle(Paint.Style.FILL);
++            paint.setColor(mGround);
++            canvas.drawRect(0, 0, getWidth(), solid, paint);
++            for (int i = 0; i < 12; i++) {
++                paint.setAlpha(255 - 21 * i);
++                canvas.drawRect(0, solid + (end - solid) * i / 12, getWidth(),
++                        solid + (end - solid) * (i + 1) / 12, paint);
++            }
++            paint.setAlpha(255);
++        }
++    }
++
++    // ---- The months ----
++
++    private final class Months extends Page {
++        private YearMonth mAnchor = YearMonth.now();
++        private float mOffset;
++        private float mLast;
++        private int mYearShown = mAnchor.getYear();
++        private ValueAnimator mGlide;
++
++        Months(Context context) {
++            super(context);
++        }
++
++        private float head() {
++            return mTopInset + dp(56);
++        }
++
++        private float week() {
++            return dp(84);
++        }
++
++        private int weeks(YearMonth month) {
++            return (column(month.atDay(1)) + month.lengthOfMonth() + 6) / 7;
++        }
++
++        private float tall(YearMonth month) {
++            return dp(58) + weeks(month) * week() + dp(14);
++        }
++
++        YearMonth current() {
++            return mOffset > tall(mAnchor) / 2 ? mAnchor.plusMonths(1) : mAnchor;
++        }
++
++        void show(YearMonth month) {
++            stop();
++            mAnchor = month;
++            mOffset = 0;
++            invalidate();
++        }
++
++        void glide(YearMonth to) {
++            stop();
++            final long far = ChronoUnit.MONTHS.between(mAnchor, to);
++            // From far away only the last stretch is seen.
++            if (Math.abs(far) > 4) show(to.plusMonths(far > 0 ? -3 : 3));
++            float way = -mOffset;
++            YearMonth month = mAnchor;
++            while (month.isBefore(to)) {
++                way += tall(month);
++                month = month.plusMonths(1);
++            }
++            while (month.isAfter(to)) {
++                month = month.minusMonths(1);
++                way -= tall(month);
++            }
++            mLast = 0;
++            mGlide = ValueAnimator.ofFloat(0, way);
++            mGlide.setDuration(560);
++            mGlide.setInterpolator(new PathInterpolator(0.25f, 0.8f, 0.2f, 1f));
++            mGlide.addUpdateListener(a -> {
++                final float now = (float) a.getAnimatedValue();
++                move(now - mLast);
++                mLast = now;
++            });
++            mGlide.start();
++        }
++
++        private void stop() {
++            scroller.abortAnimation();
++            if (mGlide != null) mGlide.cancel();
++        }
++
++        private void move(float by) {
++            mOffset += by;
++            while (mOffset < 0) {
++                mAnchor = mAnchor.minusMonths(1);
++                mOffset += tall(mAnchor);
++            }
++            while (mOffset >= tall(mAnchor)) {
++                mOffset -= tall(mAnchor);
++                mAnchor = mAnchor.plusMonths(1);
++            }
++            if (current().getYear() != mYearShown && mPage == MONTHS) {
++                mYearShown = current().getYear();
++                label();
++            }
++            invalidate();
++        }
++
++        @Override
++        void drag(float x, float y) {
++            if (mGlide != null) mGlide.cancel();
++            move(y);
++        }
++
++        @Override
++        void fling(float x, float y) {
++            mLast = 0;
++            scroller.fling(0, 0, 0, Math.round(-y), 0, 0, Integer.MIN_VALUE, Integer.MAX_VALUE);
++            postInvalidateOnAnimation();
++        }
++
++        @Override
++        public void computeScroll() {
++            if (!scroller.computeScrollOffset()) return;
++            move(scroller.getCurrY() - mLast);
++            mLast = scroller.getCurrY();
++            postInvalidateOnAnimation();
++        }
++
++        @Override
++        void tap(float x, float y) {
++            final LocalDate day = under(x, y);
++            if (day == null) return;
++            stop();
++            mDay.show(day);
++            AngelAlmanac.this.go(DAY, null);
++        }
++
++        private LocalDate under(float x, float y) {
++            float top = head() + dp(24) - mOffset;
++            for (YearMonth month = mAnchor; top < getHeight(); month = month.plusMonths(1)) {
++                final float grid = top + dp(58);
++                if (y >= grid && y < grid + weeks(month) * week()) {
++                    final int cell = (int) ((y - grid) / week()) * 7
++                            + (int) (x / getWidth() * 7) - column(month.atDay(1)) + 1;
++                    return cell < 1 || cell > month.lengthOfMonth() ? null : month.atDay(cell);
++                }
++                top += tall(month);
++            }
++            return null;
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float wide = getWidth() / 7f;
++            float top = head() + dp(24) - mOffset;
++            for (YearMonth month = mAnchor; top < getHeight(); month = month.plusMonths(1)) {
++                month(canvas, month, top, wide);
++                top += tall(month);
++            }
++            veil(canvas, head() + dp(20), head() + dp(34));
++            letters(canvas, 0, wide, head() + dp(10), 11);
++        }
++
++        private void month(Canvas canvas, YearMonth month, float top, float wide) {
++            final int first = column(month.atDay(1));
++            final boolean now = month.equals(YearMonth.from(mToday));
++            pen(26, 700, now ? mRed : mInk, Paint.Align.LEFT);
++            write(canvas, AngelAlmanac.this.month(month, false), dp(16), top + dp(32));
++            final float grid = top + dp(58);
++            for (int day = 1; day <= month.lengthOfMonth(); day++) {
++                final LocalDate date = month.atDay(day);
++                final int cell = first + day - 1;
++                final float x = wide * (cell % 7 + 0.5f);
++                final float y = grid + cell / 7 * week();
++                if (y > getHeight() || y + week() < 0) continue;
++                if (cell % 7 == 0 || day == 1) {
++                    final int end = Math.min(6, cell % 7 + month.lengthOfMonth() - day);
++                    paint.setColor(mLine);
++                    canvas.drawRect(wide * (cell % 7), y, wide * (end + 1),
++                            y + Math.max(1, dp(0.5f)), paint);
++                }
++                final boolean today = date.equals(mToday);
++                if (today) {
++                    paint.setColor(mRed);
++                    canvas.drawCircle(x, y + dp(24), dp(18), paint);
++                }
++                pen(20, today ? 600 : 400, today ? Color.WHITE : rests(date) ? mFaint : mInk,
++                        Paint.Align.CENTER);
++                write(canvas, String.valueOf(day), x, y + dp(24));
++                final List<Event> events = events(date);
++                if (events == null) continue;
++                // A dot for each, up to three.
++                final int many = Math.min(3, events.size());
++                for (int i = 0; i < many; i++) {
++                    paint.setColor(events.get(i).color);
++                    canvas.drawCircle(x + (i - (many - 1) / 2f) * dp(8), y + dp(54), dp(3), paint);
++                }
++            }
++        }
++    }
++
++    // ---- The years ----
++
++    private final class Years extends Page {
++        private int mYear = LocalDate.now().getYear();
++        private float mOffset;
++        private float mLast;
++        private ValueAnimator mGlide;
++
++        Years(Context context) {
++            super(context);
++        }
++
++        private float head() {
++            return mTopInset + dp(56);
++        }
++
++        private float cellWide() {
++            return (getWidth() - dp(32) - dp(24)) / 3;
++        }
++
++        private float cellTall() {
++            return dp(134);
++        }
++
++        private float tall() {
++            return dp(66) + 4 * cellTall() + dp(18);
++        }
++
++        void show(int year) {
++            scroller.abortAnimation();
++            mYear = year;
++            mOffset = 0;
++            invalidate();
++        }
++
++        void glide(int year) {
++            scroller.abortAnimation();
++            if (Math.abs(year - mYear) > 3) show(year + (year > mYear ? -2 : 2));
++            mLast = 0;
++            mGlide = ValueAnimator.ofFloat(0, (year - mYear) * tall() - mOffset);
++            mGlide.setDuration(560);
++            mGlide.setInterpolator(new PathInterpolator(0.25f, 0.8f, 0.2f, 1f));
++            mGlide.addUpdateListener(a -> {
++                final float now = (float) a.getAnimatedValue();
++                move(now - mLast);
++                mLast = now;
++            });
++            mGlide.start();
++        }
++
++        private void move(float by) {
++            mOffset += by;
++            final float tall = tall();
++            final int years = (int) Math.floor(mOffset / tall);
++            mYear += years;
++            mOffset -= years * tall;
++            invalidate();
++        }
++
++        /** Where the small {@code month} is on the screen. */
++        RectF place(YearMonth month) {
++            final float top = head() - mOffset + (month.getYear() - mYear) * tall() + dp(66)
++                    + (month.getMonthValue() - 1) / 3 * cellTall();
++            final float left = dp(16) + (month.getMonthValue() - 1) % 3 * (cellWide() + dp(12));
++            return new RectF(left, top, left + cellWide(), top + cellTall());
++        }
++
++        @Override
++        void drag(float x, float y) {
++            if (mGlide != null) mGlide.cancel();
++            move(y);
++        }
++
++        @Override
++        void fling(float x, float y) {
++            mLast = 0;
++            scroller.fling(0, 0, 0, Math.round(-y), 0, 0, Integer.MIN_VALUE, Integer.MAX_VALUE);
++            postInvalidateOnAnimation();
++        }
++
++        @Override
++        public void computeScroll() {
++            if (!scroller.computeScrollOffset()) return;
++            move(scroller.getCurrY() - mLast);
++            mLast = scroller.getCurrY();
++            postInvalidateOnAnimation();
++        }
++
++        @Override
++        void tap(float x, float y) {
++            for (int i = 0; i < 24; i++) {
++                final YearMonth month = YearMonth.of(mYear, 1).plusMonths(i);
++                final RectF box = place(month);
++                if (!box.contains(x, y)) continue;
++                mMonths.show(month);
++                AngelAlmanac.this.go(MONTHS, box);
++                return;
++            }
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float wide = cellWide() / 7;
++            for (int year = mYear; head() - mOffset + (year - mYear) * tall() < getHeight();
++                    year++) {
++                final float top = head() - mOffset + (year - mYear) * tall();
++                pen(34, 700, year == mToday.getYear() ? mRed : mInk, Paint.Align.LEFT);
++                write(canvas, String.valueOf(year), dp(16), top + dp(26));
++                paint.setColor(mLine);
++                canvas.drawRect(dp(16), top + dp(53), getWidth() - dp(16),
++                        top + dp(53) + Math.max(1, dp(0.5f)), paint);
++                for (int i = 1; i <= 12; i++) small(canvas, YearMonth.of(year, i), wide);
++            }
++            veil(canvas, mTopInset, mTopInset + dp(20));
++        }
++
++        private void small(Canvas canvas, YearMonth month, float wide) {
++            final RectF box = place(month);
++            if (box.top > getHeight() || box.bottom < 0) return;
++            pen(20, 600, month.equals(YearMonth.from(mToday)) ? mRed : mInk, Paint.Align.LEFT);
++            write(canvas, AngelAlmanac.this.month(month, true), box.left + dp(2),
++                    box.top + dp(12));
++            final int first = column(month.atDay(1));
++            for (int day = 1; day <= month.lengthOfMonth(); day++) {
++                final LocalDate date = month.atDay(day);
++                final int cell = first + day - 1;
++                final float x = box.left + wide * (cell % 7 + 0.5f);
++                final float y = box.top + dp(34) + cell / 7 * dp(15.5f);
++                final boolean today = date.equals(mToday);
++                if (today) {
++                    paint.setColor(mRed);
++                    canvas.drawCircle(x, y, dp(7.6f), paint);
++                }
++                pen(10, today ? 700 : 500, today ? Color.WHITE : rests(date) ? mFaint : mInk,
++                        Paint.Align.CENTER);
++                write(canvas, String.valueOf(day), x, y);
++            }
++        }
++    }
++
++    // ---- A day ----
++
++    private final class Day extends Page {
++        LocalDate date = LocalDate.now();
++        private final RectF mBox = new RectF();
++        private final Path mClip = new Path();
++        private float mHours = -1;
++        private float mSide;
++        private boolean mAcross;
++        private boolean mDecided;
++        private boolean mStrip;
++        private float mLast;
++        private ValueAnimator mTurn;
++
++        Day(Context context) {
++            super(context);
++        }
++
++        private float head() {
++            return mTopInset + dp(56);
++        }
++
++        private float hour() {
++            return dp(50);
++        }
++
++        /** Below the week and the name of the day. */
++        private float body() {
++            return head() + dp(110);
++        }
++
++        private float most() {
++            return Math.max(0, 24 * hour() + dp(24) + mBottomInset + dp(56)
++                    - (getHeight() - body()));
++        }
++
++        void show(LocalDate day) {
++            date = day;
++            mSide = 0;
++            mHours = -1;
++            invalidate();
++        }
++
++        /** Slides to another day. */
++        void go(LocalDate day) {
++            if (day.equals(date)) return;
++            final boolean ahead = day.isAfter(date);
++            date = day;
++            turn((ahead ? 1 : -1) * getWidth() + mSide, 0);
++            label();
++        }
++
++        private void turn(float from, float to) {
++            if (mTurn != null) mTurn.cancel();
++            mSide = from;
++            mTurn = ValueAnimator.ofFloat(from, to);
++            mTurn.setDuration(380);
++            mTurn.setInterpolator(new PathInterpolator(0.2f, 0.9f, 0.25f, 1f));
++            mTurn.addUpdateListener(a -> {
++                mSide = (float) a.getAnimatedValue();
++                invalidate();
++            });
++            mTurn.start();
++        }
++
++        @Override
++        public boolean onTouchEvent(MotionEvent event) {
++            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
++                mDecided = false;
++                mAcross = false;
++                mStrip = event.getY() < body();
++                if (mTurn != null) mTurn.end();
++            }
++            return super.onTouchEvent(event);
++        }
++
++        @Override
++        void drag(float x, float y) {
++            if (!mDecided) {
++                mDecided = true;
++                mAcross = Math.abs(x) > Math.abs(y);
++            }
++            if (mAcross) mSide -= x;
++            else if (!mStrip) mHours = Math.max(0, Math.min(most(), mHours + y));
++            invalidate();
++        }
++
++        @Override
++        void fling(float x, float y) {
++            if (mAcross) {
++                if (Math.abs(x) > dp(300)) land(x < 0 ? 1 : -1);
++                return;
++            }
++            if (mStrip) return;
++            scroller.fling(0, Math.round(mHours), 0, Math.round(-y), 0, 0, 0,
++                    Math.round(most()));
++            postInvalidateOnAnimation();
++        }
++
++        /** Stays on the day that is {@code step} away. */
++        private void land(int step) {
++            final int days = mStrip ? 7 * step : step;
++            date = date.plusDays(days);
++            turn(mSide + step * getWidth(), 0);
++            mAcross = false;
++            label();
++        }
++
++        @Override
++        void up() {
++            if (!mAcross) return;
++            if (Math.abs(mSide) > getWidth() / 2f) land(mSide < 0 ? 1 : -1);
++            else turn(mSide, 0);
++            mAcross = false;
++        }
++
++        @Override
++        public void computeScroll() {
++            if (!scroller.computeScrollOffset()) return;
++            mHours = scroller.getCurrY();
++            postInvalidateOnAnimation();
++        }
++
++        @Override
++        void tap(float x, float y) {
++            if (y < body()) {
++                if (y > head()) go(date.plusDays((int) (x / getWidth() * 7) - column(date)));
++                return;
++            }
++            for (Placed placed : place(date, 0)) {
++                if (placed.box.contains(x, y)) {
++                    open(placed.event);
++                    return;
++                }
++            }
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            if (getWidth() == 0) return;
++            if (mHours < 0) {
++                // It opens near what matters: now, or the morning.
++                final LocalTime now = LocalTime.now();
++                final float at = date.equals(mToday) ? now.getHour() - 2 : 8;
++                mHours = Math.max(0, Math.min(most(), at * hour()));
++            }
++            for (int i = -1; i <= 1; i++) {
++                final float x = mSide + i * getWidth();
++                if (x <= -getWidth() || x >= getWidth()) continue;
++                hours(canvas, date.plusDays(mStrip && mTurn != null ? 7L * i : i), x);
++            }
++            paint.setStyle(Paint.Style.FILL);
++            paint.setColor(mGround);
++            canvas.drawRect(0, 0, getWidth(), body(), paint);
++            final float wide = getWidth() / 7f;
++            letters(canvas, 0, wide, head() + dp(10), 11);
++            final LocalDate first = date.minusDays(column(date));
++            for (int i = 0; i < 7; i++) {
++                final LocalDate day = first.plusDays(i);
++                final float x = wide * (i + 0.5f);
++                final float y = head() + dp(42);
++                final boolean chosen = day.equals(date);
++                final boolean today = day.equals(mToday);
++                if (chosen) {
++                    paint.setColor(today ? mRed : mInk);
++                    canvas.drawCircle(x, y, dp(18), paint);
++                }
++                pen(20, chosen ? 600 : 400, chosen ? (today ? Color.WHITE : mGround)
++                        : today ? mRed : rests(day) ? mFaint : mInk, Paint.Align.CENTER);
++                write(canvas, String.valueOf(day.getDayOfMonth()), x, y);
++            }
++            paint.setColor(mLine);
++            final float thin = Math.max(1, dp(0.5f));
++            canvas.drawRect(0, head() + dp(70), getWidth(), head() + dp(70) + thin, paint);
++            pen(17, 600, mInk, Paint.Align.CENTER);
++            final String name = DateFormat.format(DateFormat.getBestDateTimePattern(mLocale,
++                    "EEEEdMMMMyyyy"), millis(date, 12, 0)).toString();
++            write(canvas, name.substring(0, 1).toUpperCase(mLocale) + name.substring(1),
++                    getWidth() / 2f, head() + dp(90));
++            paint.setColor(mLine);
++            canvas.drawRect(0, body() - thin, getWidth(), body(), paint);
++        }
++
++        private long millis(LocalDate day, int hour, int minute) {
++            return day.atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant()
++                    .toEpochMilli();
++        }
++
++        private float row(float hours) {
++            return body() + dp(14) + hours * hour() - mHours;
++        }
++
++        private void hours(Canvas canvas, LocalDate day, float side) {
++            canvas.save();
++            canvas.translate(side, 0);
++            canvas.clipRect(0, body(), getWidth(), getHeight());
++            final boolean whole = DateFormat.is24HourFormat(getContext());
++            final boolean today = day.equals(mToday);
++            final LocalTime clock = LocalTime.now();
++            final float now = clock.getHour() + clock.getMinute() / 60f;
++            final float left = dp(60);
++            for (int i = 0; i <= 24; i++) {
++                final float y = row(i);
++                if (y < body() - dp(20) || y > getHeight() + dp(20)) continue;
++                paint.setColor(mLine);
++                canvas.drawRect(left, y, getWidth(), y + Math.max(1, dp(0.5f)), paint);
++                // The hour gives way to the time it is now.
++                if (today && Math.abs(i - now) < 0.25f) continue;
++                pen(12, 500, mFaint, Paint.Align.RIGHT);
++                write(canvas, whole ? String.format(mLocale, "%02d:00", i % 24)
++                        : (i % 12 == 0 ? 12 : i % 12) + (i % 24 < 12 ? " AM" : " PM"),
++                        left - dp(8), y);
++            }
++            for (Placed placed : place(day, 0)) paint(canvas, placed);
++            if (today) {
++                final float y = row(now);
++                paint.setColor(mRed);
++                canvas.drawRect(left, y - dp(0.75f), getWidth(), y + dp(0.75f), paint);
++                final String text = DateFormat.getTimeFormat(getContext())
++                        .format(new java.util.Date());
++                pen(11, 600, Color.WHITE, Paint.Align.CENTER);
++                final float half = paint.measureText(text) / 2 + dp(6);
++                final float middle = left - dp(2) - half;
++                paint.setColor(mRed);
++                canvas.drawRoundRect(middle - half, y - dp(9), middle + half, y + dp(9), dp(9),
++                        dp(9), paint);
++                paint.setColor(Color.WHITE);
++                write(canvas, text, middle, y);
++                postInvalidateDelayed(30000);
++            }
++            canvas.restore();
++        }
++
++        private final class Placed {
++            final RectF box = new RectF();
++            Event event;
++            int column;
++            int columns = 1;
++        }
++
++        /** Those that share an hour share the width. */
++        private List<Placed> place(LocalDate day, float side) {
++            final List<Placed> all = new ArrayList<>();
++            final List<Event> events = events(day);
++            if (events == null) return all;
++            final long from = millis(day, 0, 0);
++            final List<Placed> group = new ArrayList<>();
++            float until = -1;
++            float above = body() + dp(3);
++            for (Event event : events) {
++                final Placed placed = new Placed();
++                placed.event = event;
++                if (event.whole) {
++                    placed.box.set(dp(62), above, getWidth() - dp(4), above + dp(22));
++                    above += dp(24);
++                    all.add(placed);
++                    continue;
++                }
++                final float begin = Math.max(0, (event.begin - from) / 3600000f);
++                final float end = Math.min(24, Math.max(begin + 0.42f,
++                        (event.end - from) / 3600000f));
++                placed.box.set(0, row(begin), 0, row(end));
++                if (begin >= until) {
++                    close(group);
++                    group.clear();
++                }
++                boolean free;
++                do {
++                    free = true;
++                    for (Placed other : group) {
++                        if (other.column == placed.column && other.box.bottom > placed.box.top) {
++                            free = false;
++                        }
++                    }
++                    if (!free) placed.column++;
++                } while (!free);
++                until = Math.max(until, end);
++                group.add(placed);
++                all.add(placed);
++            }
++            close(group);
++            return all;
++        }
++
++        private void close(List<Placed> group) {
++            int columns = 1;
++            for (Placed placed : group) columns = Math.max(columns, placed.column + 1);
++            final float left = dp(62);
++            final float wide = (getWidth() - dp(4) - left) / columns;
++            for (Placed placed : group) {
++                placed.box.left = left + wide * placed.column;
++                placed.box.right = placed.box.left + wide - dp(1);
++                placed.box.top += dp(1);
++                placed.box.bottom -= dp(1);
++            }
++        }
++
++        private void paint(Canvas canvas, Placed placed) {
++            final Event event = placed.event;
++            final RectF box = placed.box;
++            if (box.bottom < body() || box.top > getHeight()) return;
++            mBox.set(box);
++            final float round = Math.min(dp(6), box.height() / 2);
++            canvas.save();
++            mClip.rewind();
++            mClip.addRoundRect(mBox, round, round, Path.Direction.CW);
++            canvas.clipPath(mClip);
++            paint.setStyle(Paint.Style.FILL);
++            paint.setColor(mGround);
++            canvas.drawRect(mBox, paint);
++            paint.setColor(event.color & 0xFFFFFF | (mDark ? 0x4D : 0x33) << 24);
++            canvas.drawRect(mBox, paint);
++            paint.setColor(event.color);
++            canvas.drawRect(mBox.left, mBox.top, mBox.left + dp(3), mBox.bottom, paint);
++            final int words = mix(event.color, mDark ? Color.WHITE : Color.BLACK,
++                    mDark ? 0.45f : 0.35f);
++            pen(13, 600, words, Paint.Align.LEFT);
++            final float room = mBox.width() - dp(14);
++            final String title = TextUtils.isEmpty(event.title)
++                    ? words("New Event", "Evento nuevo") : event.title;
++            final boolean brief = mBox.height() < dp(34);
++            final float y = brief ? mBox.centerY() : mBox.top + dp(12);
++            write(canvas, cut(title, room), mBox.left + dp(8), y);
++            if (!brief) {
++                pen(12, 400, words, Paint.Align.LEFT);
++                final java.text.DateFormat clock = DateFormat.getTimeFormat(getContext());
++                final String when = TextUtils.isEmpty(event.place)
++                        ? clock.format(Instant.ofEpochMilli(event.begin).toEpochMilli()) + " \u2013 "
++                                + clock.format(event.end)
++                        : event.place;
++                write(canvas, cut(when, room), mBox.left + dp(8), y + dp(17));
++            }
++            canvas.restore();
++        }
++
++        private String cut(String text, float room) {
++            return TextUtils.ellipsize(text, paint, room, TextUtils.TruncateAt.END).toString();
++        }
++    }
++
++    private static int mix(int a, int b, float much) {
++        return Color.rgb(Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * much),
++                Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * much),
++                Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * much));
++    }
++
++    // ---- The buttons that float ----
++
++    private interface Pressed {
++        void on(int which);
++    }
++
++    private final class Glass extends View {
++        static final int BACK = 0;
++        static final int SEARCH = 1;
++        static final int PLUS = 2;
++        static final int CALENDARS = 3;
++
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Path mPath = new Path();
++        private final Pressed mPressed;
++        private String mWord;
++        private int[] mSigns = {};
++        private float mDownX;
++
++        Glass(Context context, Pressed pressed) {
++            super(context);
++            mPressed = pressed;
++            setClickable(true);
++            setOnClickListener(v -> mPressed.on(mSigns.length > 1
++                    ? (int) (mDownX / getWidth() * mSigns.length) : 0));
++        }
++
++        void set(String word, int... signs) {
++            mWord = word;
++            mSigns = signs;
++            setContentDescription(word != null ? word : signs[0] == CALENDARS
++                    ? words("Calendars", "Calendarios") : words("Search and add", "Buscar y añadir"));
++            requestLayout();
++            invalidate();
++        }
++
++        private void pen() {
++            mPaint.setStyle(Paint.Style.FILL);
++            mPaint.setTextSize(dp(17));
++            mPaint.setTypeface(Typeface.create(Typeface.DEFAULT, 500, false));
++            mPaint.setTextAlign(Paint.Align.LEFT);
++        }
++
++        @Override
++        protected void onMeasure(int width, int height) {
++            pen();
++            float wide = mSigns.length * dp(44);
++            if (mWord != null) {
++                wide = mPaint.measureText(mWord) + dp(mSigns.length > 0 ? 44 : 32);
++            }
++            setMeasuredDimension(Math.round(Math.max(dp(44), wide)), Math.round(dp(44)));
++        }
++
++        @Override
++        public boolean onTouchEvent(MotionEvent event) {
++            mDownX = event.getX();
++            return super.onTouchEvent(event);
++        }
++
++        @Override
++        protected void drawableStateChanged() {
++            super.drawableStateChanged();
++            animate().scaleX(isPressed() ? 1.1f : 1).scaleY(isPressed() ? 1.1f : 1)
++                    .setDuration(200);
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float h = getHeight();
++            mPaint.setStyle(Paint.Style.FILL);
++            mPaint.setColor(mDark ? 0xF01F1F22 : 0xF5FBFBFD);
++            canvas.drawRoundRect(0, 0, getWidth(), h, h / 2, h / 2, mPaint);
++            final float half = Math.max(1, dp(0.7f)) / 2;
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeWidth(half * 2);
++            mPaint.setColor(mDark ? 0x38FFFFFF : 0x16000000);
++            canvas.drawRoundRect(half, half, getWidth() - half, h - half, h / 2, h / 2, mPaint);
++            for (int i = 0; i < mSigns.length; i++) {
++                sign(canvas, mSigns[i], dp(mWord != null ? 20 : 22) + i * dp(44), h / 2);
++            }
++            if (mWord == null) return;
++            pen();
++            mPaint.setColor(mInk);
++            canvas.drawText(mWord, dp(mSigns.length > 0 ? 30 : 16),
++                    h / 2 - (mPaint.ascent() + mPaint.descent()) / 2, mPaint);
++        }
++
++        private void sign(Canvas canvas, int sign, float x, float y) {
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeWidth(dp(2));
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++            mPaint.setStrokeJoin(Paint.Join.ROUND);
++            mPaint.setColor(mInk);
++            mPath.rewind();
++            switch (sign) {
++                case BACK:
++                    mPath.moveTo(x + dp(3), y - dp(7.5f));
++                    mPath.lineTo(x - dp(4.5f), y);
++                    mPath.lineTo(x + dp(3), y + dp(7.5f));
++                    break;
++                case SEARCH:
++                    mPath.addCircle(x - dp(1.5f), y - dp(1.5f), dp(6.5f), Path.Direction.CW);
++                    mPath.moveTo(x + dp(3.4f), y + dp(3.4f));
++                    mPath.lineTo(x + dp(8), y + dp(8));
++                    break;
++                case PLUS:
++                    mPath.moveTo(x - dp(8), y);
++                    mPath.lineTo(x + dp(8), y);
++                    mPath.moveTo(x, y - dp(8));
++                    mPath.lineTo(x, y + dp(8));
++                    break;
++                default:
++                    mPath.addRoundRect(x - dp(9), y - dp(8), x + dp(9), y + dp(8.5f), dp(3.5f),
++                            dp(3.5f), Path.Direction.CW);
++                    mPath.moveTo(x - dp(9), y - dp(3));
++                    mPath.lineTo(x + dp(9), y - dp(3));
++            }
++            canvas.drawPath(mPath, mPaint);
++        }
++    }
++}
+diff --git a/app/src/main/java/com/android/calendar/angel/AngelEvent.java b/app/src/main/java/com/android/calendar/angel/AngelEvent.java
+new file mode 100644
+index 00000000..b2a58f73
+--- /dev/null
++++ b/app/src/main/java/com/android/calendar/angel/AngelEvent.java
+@@ -0,0 +1,469 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: GPL-3.0-or-later
++ */
++
++package com.android.calendar.angel;
++
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Color;
++import android.graphics.Outline;
++import android.graphics.Typeface;
++import android.graphics.drawable.ColorDrawable;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.InsetDrawable;
++import android.graphics.drawable.LayerDrawable;
++import android.graphics.drawable.StateListDrawable;
++import android.provider.Settings;
++import android.text.TextUtils;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.ViewOutlineProvider;
++import android.widget.Button;
++import android.widget.EditText;
++import android.widget.FrameLayout;
++import android.widget.ImageButton;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import androidx.constraintlayout.widget.ConstraintLayout;
++import androidx.constraintlayout.widget.Group;
++
++import com.google.android.material.button.MaterialButton;
++import com.google.android.material.materialswitch.MaterialSwitch;
++import com.google.android.material.textfield.TextInputLayout;
++
++import java.util.ArrayList;
++import java.util.List;
++
++import ws.xsoh.etar.R;
++
++/** The sheet of an event as cards of rows. The fields are the ones of the app, moved to them. */
++public final class AngelEvent {
++    private static final int RED = 0xFFFF3B30;
++
++    private final Context mContext;
++    private final View mView;
++    private final boolean mDark;
++    private final int mInk;
++    private final List<LinearLayout> mCards = new ArrayList<>();
++
++    private AngelEvent(View view) {
++        mContext = view.getContext();
++        mView = view;
++        mDark = isDark(mContext);
++        mInk = mDark ? Color.WHITE : Color.BLACK;
++    }
++
++    public static boolean isOn(Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
++    }
++
++    private static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static int dp(Context context, float value) {
++        return Math.round(value * context.getResources().getDisplayMetrics().density);
++    }
++
++    private int dp(float value) {
++        return dp(mContext, value);
++    }
++
++    /** Moves the fields of [view] to the cards. */
++    public static void dress(View view) {
++        if (isOn(view.getContext())) new AngelEvent(view).build();
++    }
++
++    private <T extends View> T find(int id) {
++        return mView.findViewById(id);
++    }
++
++    private void build() {
++        final ConstraintLayout old = find(R.id.edit_event_all);
++        if (old == null) return;
++        final int ground = mDark ? 0xFF000000 : 0xFFF2F2F7;
++        mView.setBackgroundColor(ground);
++
++        final LinearLayout page = new LinearLayout(mContext);
++        page.setId(View.generateViewId());
++        page.setOrientation(LinearLayout.VERTICAL);
++        page.setPadding(dp(16), dp(6), dp(16), dp(40));
++
++        LinearLayout card = card(page);
++        final EditText title = find(R.id.title);
++        title.setHint(R.string.angel_event_title);
++        field(card, title, title);
++        final TextInputLayout where = find(R.id.where_row);
++        plain(where);
++        final EditText location = find(R.id.location);
++        location.setHint(R.string.angel_event_location);
++        field(card, where, location);
++
++        card = card(page);
++        final MaterialSwitch whole = find(R.id.is_all_day);
++        dressSwitch(whole);
++        // The page looks for its label to make it turn the switch too.
++        row(card, R.string.edit_event_all_day_label, whole)
++                .getChildAt(0).setId(R.id.is_all_day_label);
++        when(card, R.string.angel_event_starts, R.id.start_date, R.id.start_time);
++        when(card, R.string.angel_event_ends, R.id.end_date, R.id.end_time);
++        final Button zone = find(R.id.timezone_button);
++        value(zone);
++        final View zoneRow = row(card, R.string.angel_event_zone, zone);
++        final View zoneGroup = find(R.id.timezone_button_row);
++
++        card = card(page);
++        final Button repeat = find(R.id.rrule);
++        value(repeat);
++        row(card, R.string.angel_event_repeat, repeat);
++
++        card = card(page);
++        final View calendars = find(R.id.calendars_spinner);
++        calendars.setBackground(null);
++        final View dot = find(R.id.calendar_selector_group_background);
++        dot.setOutlineProvider(new ViewOutlineProvider() {
++            @Override
++            public void getOutline(View view, Outline outline) {
++                outline.setOval(0, 0, view.getWidth(), view.getHeight());
++            }
++        });
++        dot.setClipToOutline(true);
++        final LinearLayout calendar = row(card, R.string.angel_event_calendar, null);
++        leave(dot);
++        calendar.addView(dot, new LinearLayout.LayoutParams(dp(10), dp(10)));
++        leave(calendars);
++        final LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        beside.setMarginStart(dp(7));
++        calendar.addView(calendars, beside);
++        final ImageButton color = find(R.id.change_color);
++        color.setScaleX(1);
++        color.setScaleY(1);
++        leave(color);
++        calendar.addView(color, new LinearLayout.LayoutParams(dp(32), dp(32)));
++        final TextInputLayout people = find(R.id.add_attendees_row);
++        plain(people);
++        field(card, people, find(R.id.attendees));
++        final View peopleGroup = find(R.id.add_attendees_group);
++
++        card = card(page);
++        final View reminders = find(R.id.reminder_items_container);
++        leave(reminders);
++        reminders.setPadding(dp(16), dp(12), dp(16), 0);
++        card.addView(reminders, wide());
++        final Button remind = find(R.id.reminder_add);
++        value(remind);
++        remind.setTextColor(RED);
++        remind.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
++        remind.setPadding(dp(16), 0, dp(16), 0);
++        leave(remind);
++        card.addView(remind, new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, dp(50)));
++
++        card = card(page);
++        spinner(card, R.string.angel_event_show_as, R.id.availability);
++        spinner(card, R.string.angel_event_status, R.id.event_status);
++        spinner(card, R.string.angel_event_privacy, R.id.visibility);
++
++        final LinearLayout answers = card(page);
++        final View answer = find(R.id.response_row);
++        leave(answer);
++        answer.setPadding(dp(12), dp(10), dp(16), dp(10));
++        answers.addView(answer, wide());
++        final View answerGroup = find(R.id.response_group);
++        final LinearLayout organizers = card(page);
++        final View organizer = find(R.id.organizer_row);
++        leave(organizer);
++        organizer.setPadding(dp(16), dp(10), dp(16), dp(10));
++        organizers.addView(organizer, wide());
++
++        card = card(page);
++        final TextInputLayout link = find(R.id.url_row);
++        plain(link);
++        field(card, link, find(R.id.url));
++        final TextInputLayout notes = find(R.id.description_row);
++        plain(notes);
++        final EditText text = find(R.id.description);
++        text.setHint(R.string.angel_event_notes);
++        field(card, notes, text);
++        text.setMinHeight(dp(110));
++        text.setGravity(Gravity.TOP | Gravity.START);
++
++        // What is left are the icons and the lines. The groups stay, as the app speaks to them.
++        for (int i = old.getChildCount() - 1; i >= 0; i--) {
++            if (!(old.getChildAt(i) instanceof Group)) old.removeViewAt(i);
++        }
++        final ConstraintLayout.LayoutParams all = new ConstraintLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        all.topToTop = ConstraintLayout.LayoutParams.PARENT_ID;
++        all.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
++        old.addView(page, all);
++
++        page.getViewTreeObserver().addOnPreDrawListener(() -> {
++            boolean same = follow(zoneRow, zoneGroup.getVisibility());
++            same &= follow(people, peopleGroup.getVisibility());
++            same &= follow(answers, answerGroup.getVisibility());
++            same &= follow(organizers, organizer.getVisibility());
++            for (LinearLayout one : mCards) same &= lines(one);
++            return same;
++        });
++    }
++
++    private static boolean follow(View view, int seen) {
++        if (view.getVisibility() == seen) return true;
++        view.setVisibility(seen);
++        return false;
++    }
++
++    /** The line goes only between two rows that are seen. */
++    private boolean lines(LinearLayout card) {
++        boolean same = true;
++        View before = null;
++        for (int i = 0; i < card.getChildCount(); i++) {
++            final View child = card.getChildAt(i);
++            if (child.getVisibility() == View.GONE) continue;
++            final boolean line = before != null && before.getId() != R.id.reminder_items_container;
++            if (line != (child.getForeground() != null)) {
++                child.setForeground(line ? line() : null);
++                same = false;
++            }
++            before = child;
++        }
++        return same;
++    }
++
++    private Drawable line() {
++        final LayerDrawable line = new LayerDrawable(new Drawable[] {
++                new ColorDrawable(mDark ? 0xFF38383A : 0xFFE0E0E4)});
++        line.setLayerHeight(0, Math.max(1, dp(0.5f)));
++        line.setLayerGravity(0, Gravity.TOP | Gravity.FILL_HORIZONTAL);
++        line.setLayerInsetStart(0, dp(16));
++        line.setLayerInsetEnd(0, dp(16));
++        return line;
++    }
++
++    private LinearLayout card(LinearLayout page) {
++        final LinearLayout card = new LinearLayout(mContext);
++        card.setOrientation(LinearLayout.VERTICAL);
++        final GradientDrawable plate = new GradientDrawable();
++        plate.setColor(mDark ? 0xFF1C1C1E : Color.WHITE);
++        plate.setCornerRadius(dp(26));
++        card.setBackground(plate);
++        card.setClipToOutline(true);
++        final LinearLayout.LayoutParams lp = wide();
++        lp.topMargin = dp(mCards.isEmpty() ? 4 : 18);
++        page.addView(card, lp);
++        mCards.add(card);
++        return card;
++    }
++
++    private static LinearLayout.LayoutParams wide() {
++        return new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++    }
++
++    private static void leave(View view) {
++        if (view.getParent() != null) ((ViewGroup) view.getParent()).removeView(view);
++    }
++
++    private LinearLayout row(LinearLayout card, int name, View value) {
++        final LinearLayout row = new LinearLayout(mContext);
++        row.setGravity(Gravity.CENTER_VERTICAL);
++        row.setPaddingRelative(dp(16), 0, dp(12), 0);
++        row.setMinimumHeight(dp(50));
++        final TextView words = new TextView(mContext);
++        words.setText(name);
++        words.setTextColor(mInk);
++        words.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++        words.setSingleLine();
++        final boolean fills = value instanceof Button && !(value instanceof MaterialSwitch);
++        row.addView(words, new LinearLayout.LayoutParams(
++                fills ? ViewGroup.LayoutParams.WRAP_CONTENT : 0,
++                ViewGroup.LayoutParams.WRAP_CONTENT, fills ? 0 : 1));
++        if (value != null) {
++            leave(value);
++            row.addView(value, new LinearLayout.LayoutParams(
++                    fills ? 0 : ViewGroup.LayoutParams.WRAP_CONTENT,
++                    fills ? dp(50) : ViewGroup.LayoutParams.WRAP_CONTENT, fills ? 1 : 0));
++        }
++        card.addView(row, wide());
++        return row;
++    }
++
++    private void when(LinearLayout card, int name, int date, int time) {
++        final LinearLayout row = row(card, name, null);
++        for (int id : new int[] {date, time}) {
++            final Button button = find(id);
++            capsule(button);
++            leave(button);
++            final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
++                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(35));
++            lp.setMarginStart(dp(6));
++            row.addView(button, lp);
++        }
++    }
++
++    private void spinner(LinearLayout card, int name, int id) {
++        final View spinner = find(id);
++        spinner.setBackground(null);
++        row(card, name, spinner);
++    }
++
++    private void field(LinearLayout card, View row, TextView text) {
++        leave(row);
++        text.setBackground(null);
++        text.setTextColor(mInk);
++        text.setHintTextColor(mDark ? 0xFF5A5A5F : 0xFFC4C4C7);
++        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++        text.setPadding(dp(16), dp(13), dp(16), dp(13));
++        text.setMinHeight(dp(50));
++        card.addView(row, wide());
++    }
++
++    /** Without the box or the name that climbs over it. */
++    private static void plain(TextInputLayout box) {
++        box.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_NONE);
++        final CharSequence hint = box.getHint();
++        box.setHintEnabled(false);
++        if (box.getEditText() != null && TextUtils.isEmpty(box.getEditText().getHint())) {
++            box.getEditText().setHint(hint);
++        }
++    }
++
++    private void bare(Button button) {
++        button.setAllCaps(false);
++        button.setSingleLine();
++        button.setEllipsize(TextUtils.TruncateAt.END);
++        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++        button.setTypeface(Typeface.DEFAULT);
++        button.setLetterSpacing(0);
++        button.setMinWidth(0);
++        button.setMinimumWidth(0);
++        button.setMinHeight(0);
++        button.setMinimumHeight(0);
++        button.setStateListAnimator(null);
++        if (button instanceof MaterialButton) {
++            final MaterialButton material = (MaterialButton) button;
++            material.setInsetTop(0);
++            material.setInsetBottom(0);
++            material.setStrokeWidth(0);
++            material.setCornerRadius(dp(18));
++        }
++    }
++
++    private void capsule(Button button) {
++        bare(button);
++        button.setBackgroundTintList(ColorStateList.valueOf(mDark ? 0xFF2C2C2E : 0xFFEEEEF0));
++        button.setTextColor(mInk);
++        button.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
++        button.setPadding(dp(11), 0, dp(11), 0);
++    }
++
++    private void value(Button button) {
++        bare(button);
++        button.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
++        button.setTextColor(0xFF8E8E93);
++        button.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
++        button.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
++        button.setPadding(dp(16), 0, dp(4), 0);
++    }
++
++    // The bar
++
++    /** A cross, the name and a tick, with the ids that the app waits for. */
++    public static View bar(Context context, View usual, boolean isNew) {
++        if (!isOn(context)) return usual;
++        final boolean dark = isDark(context);
++        final int ink = dark ? Color.WHITE : Color.BLACK;
++        final FrameLayout bar = new FrameLayout(context);
++        bar.addView(round(context, R.id.action_cancel, R.drawable.angel_event_close,
++                dark ? 0xFF1F1F22 : Color.WHITE, ink, R.string.discard_label), side(context, Gravity.START));
++        bar.addView(round(context, R.id.action_done, R.drawable.angel_event_done,
++                RED, Color.WHITE, R.string.save_label), side(context, Gravity.END));
++        final TextView title = new TextView(context);
++        title.setText(isNew ? R.string.event_create : R.string.event_edit);
++        title.setTextColor(ink);
++        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++        title.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++        bar.addView(title, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
++                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
++        // The bar of the app keeps some room at its start, and here it would push everything.
++        bar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
++            @Override
++            public void onViewAttachedToWindow(View view) {
++                if (view.getParent() instanceof androidx.appcompat.widget.Toolbar) {
++                    final androidx.appcompat.widget.Toolbar holder =
++                            (androidx.appcompat.widget.Toolbar) view.getParent();
++                    holder.setContentInsetsAbsolute(0, 0);
++                    holder.setPadding(0, holder.getPaddingTop(), 0, holder.getPaddingBottom());
++                    holder.setBackgroundColor(dark ? Color.BLACK : 0xFFF2F2F7);
++                    holder.setElevation(0);
++                }
++            }
++
++            @Override
++            public void onViewDetachedFromWindow(View view) {}
++        });
++        return bar;
++    }
++
++    private static FrameLayout.LayoutParams side(Context context, int gravity) {
++        final FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
++                dp(context, 44), dp(context, 44), gravity | Gravity.CENTER_VERTICAL);
++        lp.setMarginStart(dp(context, 16));
++        lp.setMarginEnd(dp(context, 16));
++        return lp;
++    }
++
++    private static ImageButton round(Context context, int id, int sign, int color, int ink,
++            int words) {
++        final ImageButton button = new ImageButton(context);
++        button.setId(id);
++        button.setImageResource(sign);
++        button.setImageTintList(ColorStateList.valueOf(ink));
++        button.setContentDescription(context.getText(words));
++        final GradientDrawable plate = new GradientDrawable();
++        plate.setShape(GradientDrawable.OVAL);
++        plate.setColor(color);
++        if (color != RED) {
++            plate.setStroke(Math.max(1, dp(context, 0.7f)),
++                    isDark(context) ? 0x30FFFFFF : 0x14000000);
++        }
++        button.setBackground(plate);
++        return button;
++    }
++
++    private static void dressSwitch(MaterialSwitch view) {
++        final Context context = view.getContext();
++        final boolean dark = isDark(context);
++        final StateListDrawable track = new StateListDrawable();
++        track.addState(new int[] {android.R.attr.state_checked},
++                pill(context, 64, 28, dark ? 0xFF30D158 : 0xFF34C759));
++        track.addState(new int[] {}, pill(context, 64, 28, dark ? 0xFF39393D : 0xFFE4E4E7));
++        track.setExitFadeDuration(220);
++        view.setTrackDecorationDrawable(null);
++        view.setThumbIconDrawable(null);
++        view.setTrackTintList(null);
++        view.setThumbTintList(null);
++        view.setTrackDrawable(track);
++        final int edge = dp(context, 2);
++        view.setThumbDrawable(
++                new InsetDrawable(pill(context, 28, 24, Color.WHITE), edge, edge, edge, edge));
++    }
++
++    private static Drawable pill(Context context, int width, int height, int color) {
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setColor(color);
++        shape.setCornerRadius(dp(context, height / 2f));
++        shape.setSize(dp(context, width), dp(context, height));
++        return shape;
++    }
++}
+diff --git a/app/src/main/java/com/android/calendar/event/EditEventFragment.java b/app/src/main/java/com/android/calendar/event/EditEventFragment.java
+index f03012fc..f790c19f 100644
+--- a/app/src/main/java/com/android/calendar/event/EditEventFragment.java
++++ b/app/src/main/java/com/android/calendar/event/EditEventFragment.java
+@@ -340,6 +340,8 @@ public class EditEventFragment extends Fragment implements EventHandler, OnColor
+         if (mUseCustomActionBar) {
+             View actionBarButtons = inflater.inflate(R.layout.edit_event_custom_actionbar,
+                     new LinearLayout(mActivity), false);
++            actionBarButtons = com.android.calendar.angel.AngelEvent.bar(
++                    mActivity, actionBarButtons, mEvent == null || mEvent.id == -1);
+             View cancelActionView = actionBarButtons.findViewById(R.id.action_cancel);
+             cancelActionView.setOnClickListener(mActionBarListener);
+             View doneActionView = actionBarButtons.findViewById(R.id.action_done);
+diff --git a/app/src/main/java/com/android/calendar/event/EditEventView.java b/app/src/main/java/com/android/calendar/event/EditEventView.java
+index 342eb0a1..dd0c0978 100644
+--- a/app/src/main/java/com/android/calendar/event/EditEventView.java
++++ b/app/src/main/java/com/android/calendar/event/EditEventView.java
+@@ -279,6 +279,7 @@ public class EditEventView implements View.OnClickListener, DialogInterface.OnCa
+ 
+         mColorPicker = view.findViewById(R.id.change_color);
+ 
++        com.android.calendar.angel.AngelEvent.dress(view);
+         mTitleTextView.setTag(mTitleTextView.getBackground());
+         mLocationTextView.setTag(mLocationTextView.getBackground());
+         mLocationAdapter = new EventLocationAdapter(activity);
+diff --git a/app/src/main/java/com/android/calendar/theme/ThemeUtils.kt b/app/src/main/java/com/android/calendar/theme/ThemeUtils.kt
+index 5298c71b..8bdbdeda 100644
+--- a/app/src/main/java/com/android/calendar/theme/ThemeUtils.kt
++++ b/app/src/main/java/com/android/calendar/theme/ThemeUtils.kt
+@@ -2,6 +2,7 @@ package com.android.calendar.theme
+ 
+ import android.content.Context
+ import android.os.Build
++import android.provider.Settings
+ import com.android.calendar.Utils
+ import com.android.calendar.theme.model.Theme
+ import kotlin.text.lowercase
+@@ -12,7 +13,9 @@ object ThemeUtils {
+     private const val PURE_BLACK_NIGHT_MODE = "pref_pure_black_night_mode"
+ 
+     val Context.isPureBlackModeEnabled: Boolean
+-        get() = Utils.getSharedPreference(this, PURE_BLACK_NIGHT_MODE, false)
++        get() =
++            Settings.Secure.getInt(contentResolver, "angel_home_ios", 0) == 1 ||
++                Utils.getSharedPreference(this, PURE_BLACK_NIGHT_MODE, false)
+ 
+     fun getTheme(context: Context): Theme {
+         val theme = Utils.getSharedPreference(
+diff --git a/app/src/main/res/drawable/angel_event_close.xml b/app/src/main/res/drawable/angel_event_close.xml
+new file mode 100644
+index 00000000..b674196c
+--- /dev/null
++++ b/app/src/main/res/drawable/angel_event_close.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: GPL-3.0-or-later -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M6.5,6.5L17.5,17.5M17.5,6.5L6.5,17.5"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/app/src/main/res/drawable/angel_event_done.xml b/app/src/main/res/drawable/angel_event_done.xml
+new file mode 100644
+index 00000000..96078030
+--- /dev/null
++++ b/app/src/main/res/drawable/angel_event_done.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: GPL-3.0-or-later -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M5.5,12.6L10,17L18.5,7.4"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/app/src/main/res/values-es/angel_event_strings.xml b/app/src/main/res/values-es/angel_event_strings.xml
+new file mode 100644
+index 00000000..8085506c
+--- /dev/null
++++ b/app/src/main/res/values-es/angel_event_strings.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: GPL-3.0-or-later -->
++<resources>
++    <string name="angel_event_title">Título</string>
++    <string name="angel_event_location">Lugar o videollamada</string>
++    <string name="angel_event_starts">Empieza</string>
++    <string name="angel_event_ends">Termina</string>
++    <string name="angel_event_zone">Zona horaria</string>
++    <string name="angel_event_repeat">Repetir</string>
++    <string name="angel_event_calendar">Calendario</string>
++    <string name="angel_event_show_as">Mostrar como</string>
++    <string name="angel_event_status">Estado</string>
++    <string name="angel_event_privacy">Privacidad</string>
++    <string name="angel_event_notes">Notas</string>
++</resources>
+diff --git a/app/src/main/res/values/angel_event_strings.xml b/app/src/main/res/values/angel_event_strings.xml
+new file mode 100644
+index 00000000..64f062a5
+--- /dev/null
++++ b/app/src/main/res/values/angel_event_strings.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: GPL-3.0-or-later -->
++<resources>
++    <string name="angel_event_title">Title</string>
++    <string name="angel_event_location">Location or Video Call</string>
++    <string name="angel_event_starts">Starts</string>
++    <string name="angel_event_ends">Ends</string>
++    <string name="angel_event_zone">Time Zone</string>
++    <string name="angel_event_repeat">Repeat</string>
++    <string name="angel_event_calendar">Calendar</string>
++    <string name="angel_event_show_as">Show As</string>
++    <string name="angel_event_status">Status</string>
++    <string name="angel_event_privacy">Privacy</string>
++    <string name="angel_event_notes">Notes</string>
++</resources>

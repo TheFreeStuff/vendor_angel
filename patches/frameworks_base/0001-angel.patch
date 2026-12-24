@@ -1,3 +1,550 @@
+diff --git a/core/java/android/app/Dialog.java b/core/java/android/app/Dialog.java
+index 3a3f66caf745..9cfed7ccbf38 100644
+--- a/core/java/android/app/Dialog.java
++++ b/core/java/android/app/Dialog.java
+@@ -332,6 +332,7 @@ public class Dialog implements DialogInterface, Window.Callback,
+ 
+         onStart();
+         mDecor = mWindow.getDecorView();
++        com.android.internal.app.AngelDialog.dressForeign(mContext, mWindow);
+ 
+         if (mActionBar == null && mWindow.hasFeature(Window.FEATURE_ACTION_BAR)) {
+             final ApplicationInfo info = mContext.getApplicationInfo();
+diff --git a/core/java/android/widget/Editor.java b/core/java/android/widget/Editor.java
+index 1e579b7324bc..4c476ef1b1f2 100644
+--- a/core/java/android/widget/Editor.java
++++ b/core/java/android/widget/Editor.java
+@@ -2172,6 +2172,10 @@ public class Editor {
+             drawLayout(canvas, layout, highlightPaths, highlightPaints, selectionHighlight,
+                     selectionHighlightPaint, cursorOffsetVertical, shouldDrawHighlightsOnTop);
+         }
++        if (selectionStart >= 0 && selectionStart != selectionEnd && hasSelectionController()) {
++            com.android.internal.app.AngelDialog.drawHandles(canvas, mTextView.getContext(),
++                    layout, selectionStart, selectionEnd, cursorOffsetVertical);
++        }
+     }
+ 
+     private void drawLayout(Canvas canvas, Layout layout, List<Path> highlightPaths,
+@@ -5441,6 +5445,8 @@ public class Editor {
+             final int left = getHorizontalOffset();
+ 
+             mDrawable.setBounds(left, 0, left + drawWidth, mDrawable.getIntrinsicHeight());
++            // The iOS theme draws them over the text, and here only the finger is felt.
++            if (com.android.internal.app.AngelDialog.isOn(mTextView.getContext())) return;
+             mDrawable.draw(c);
+         }
+ 
+diff --git a/core/java/android/widget/PopupWindow.java b/core/java/android/widget/PopupWindow.java
+index 11d2a47f9a19..80ce70f2d3e3 100644
+--- a/core/java/android/widget/PopupWindow.java
++++ b/core/java/android/widget/PopupWindow.java
+@@ -214,6 +214,8 @@ public class PopupWindow {
+     private Drawable mBelowAnchorBackgroundDrawable;
+ 
+     private Transition mEnterTransition;
++    /** Dressed by the theme, which also opens it. */
++    private boolean mAngelSheet;
+     private Transition mExitTransition;
+     private Rect mEpicenterBounds;
+ 
+@@ -1495,8 +1497,11 @@ public class PopupWindow {
+         if (mBackground != null) {
+             mBackgroundView = createBackgroundView(mContentView);
+             mBackgroundView.setBackground(mBackground);
++            mAngelSheet = com.android.internal.app.AngelDialog.dressPopup(
++                    mContext, mBackgroundView, mContentView, p);
+         } else {
+             mBackgroundView = mContentView;
++            mAngelSheet = false;
+         }
+ 
+         mDecorView = createDecorView(mBackgroundView);
+@@ -1580,7 +1585,10 @@ public class PopupWindow {
+ 
+         mWindowManager.addView(decorView, p);
+ 
+-        if (mEnterTransition != null) {
++        if (mAngelSheet) {
++            com.android.internal.app.AngelDialog.openPopup(
++                    mBackgroundView, mAnchor == null ? null : mAnchor.get());
++        } else if (mEnterTransition != null) {
+             decorView.requestEnterTransition(mEnterTransition);
+         }
+     }
+diff --git a/core/java/android/widget/TextView.java b/core/java/android/widget/TextView.java
+index c89d3fcafec1..47a391e71dc1 100644
+--- a/core/java/android/widget/TextView.java
++++ b/core/java/android/widget/TextView.java
+@@ -9253,7 +9253,8 @@ public class TextView extends View implements ViewTreeObserver.OnPreDrawListener
+                 }
+ 
+                 // XXX should pass to skin instead of drawing directly
+-                highlightPaint.setColor(mHighlightColor);
++                highlightPaint.setColor(com.android.internal.app.AngelDialog.selection(
++                        mContext, mHighlightColor));
+                 highlightPaint.setStyle(Paint.Style.FILL);
+ 
+                 highlight = mHighlightPath;
+diff --git a/core/java/com/android/internal/app/AlertController.java b/core/java/com/android/internal/app/AlertController.java
+index 4fad6d52a00a..d69769fb7339 100644
+--- a/core/java/com/android/internal/app/AlertController.java
++++ b/core/java/com/android/internal/app/AlertController.java
+@@ -664,6 +664,8 @@ public class AlertController {
+         setBackground(a, topPanel, contentPanel, customPanel, buttonPanel,
+                 hasTopPanel, hasCustomPanel, hasButtonPanel);
+         a.recycle();
++        AngelDialog.dress(mContext, mWindow, parentPanel,
++                mButtonPositive, mButtonNegative, mButtonNeutral);
+     }
+ 
+     private boolean requestFocusForContent(View content) {
+diff --git a/core/java/com/android/internal/app/AngelDialog.java b/core/java/com/android/internal/app/AngelDialog.java
+new file mode 100644
+index 000000000000..7ddfd6abdcad
+--- /dev/null
++++ b/core/java/com/android/internal/app/AngelDialog.java
+@@ -0,0 +1,406 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.internal.app;
++
++import android.annotation.NonNull;
++import android.annotation.Nullable;
++import android.content.Context;
++import android.content.res.Configuration;
++import android.graphics.Color;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.InsetDrawable;
++import android.graphics.drawable.RippleDrawable;
++import android.content.res.ColorStateList;
++import android.graphics.Typeface;
++import android.provider.Settings;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.Window;
++import android.widget.Button;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import com.android.internal.R;
++import com.android.internal.widget.ButtonBarLayout;
++
++/**
++ * Alerts and the menu over a selected text while the iOS theme is worn.
++ *
++ * @hide
++ */
++public final class AngelDialog {
++    private AngelDialog() {}
++
++    /** Whether the iOS theme is worn. */
++    public static boolean isOn(@NonNull Context context) {
++        try {
++            return Settings.Secure.getInt(
++                    context.getContentResolver(), "angel_home_ios", 0) == 1;
++        } catch (RuntimeException e) {
++            // There are processes that have no settings to read.
++            return false;
++        }
++    }
++
++    /** The colour over the text that is chosen, or {@code own} with another theme. */
++    public static int selection(@NonNull Context context, int own) {
++        return !isOn(context) ? own : isDark(context) ? 0x590A84FF : 0x33007AFF;
++    }
++
++    /** A thin bar at each end of the text chosen, with its dot above the first and below the last. */
++    public static void drawHandles(@NonNull android.graphics.Canvas canvas,
++            @NonNull Context context, @NonNull android.text.Layout layout, int start, int end,
++            int down) {
++        if (!isOn(context)) return;
++        final float density = context.getResources().getDisplayMetrics().density;
++        final android.graphics.Paint paint =
++                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
++        paint.setColor(isDark(context) ? 0xFF0A84FF : 0xFF007AFF);
++        final int most = layout.getText().length();
++        for (int i = 0; i < 2; i++) {
++            final int at = Math.min(most, i == 0 ? Math.min(start, end) : Math.max(start, end));
++            final int line = layout.getLineForOffset(at);
++            final float x = layout.getPrimaryHorizontal(at);
++            final float top = layout.getLineTop(line) + down;
++            final float bottom = layout.getLineBottom(line, false) + down;
++            canvas.drawRect(x - density, top, x + density, bottom, paint);
++            canvas.drawCircle(x, i == 0 ? top : bottom, 5 * density, paint);
++        }
++    }
++
++    private static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static int dp(Context context, float value) {
++        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
++                context.getResources().getDisplayMetrics()));
++    }
++
++    /** A narrow card with the text at the left and the buttons as pills. */
++    static void dress(@NonNull Context context, @NonNull Window window, @NonNull View panel,
++            @Nullable Button positive, @Nullable Button negative, @Nullable Button neutral) {
++        dress(context, window, panel, positive, negative, neutral,
++                R.id.alertTitle, R.id.spacer);
++    }
++
++    /**
++     * The alerts that the apps bring in their own libraries have the same parts as those of the
++     * system, only that their names belong to the app.
++     */
++    public static void dressForeign(@NonNull Context context, @NonNull Window window) {
++        if (!isOn(context)) return;
++        try {
++            final android.content.res.Resources res = context.getResources();
++            final String app = context.getPackageName();
++            final int id = res.getIdentifier("parentPanel", "id", app);
++            final View panel = id == 0 ? null : window.getDecorView().findViewById(id);
++            if (panel == null) return;
++            dress(context, window, panel, panel.findViewById(R.id.button1),
++                    panel.findViewById(R.id.button2), panel.findViewById(R.id.button3),
++                    res.getIdentifier("alertTitle", "id", app),
++                    res.getIdentifier("spacer", "id", app));
++        } catch (RuntimeException e) {
++            // An alert that is made in another way stays as its app wants it.
++            android.util.Log.w("AngelDialog", "Could not dress an alert", e);
++        }
++    }
++
++    private static void dress(Context context, Window window, View panel, Button positive,
++            Button negative, Button neutral, int titleId, int spacerId) {
++        if (positive == null || negative == null || neutral == null || !isOn(context)) return;
++        final boolean dark = isDark(context);
++        final GradientDrawable card = new GradientDrawable();
++        card.setColor(dark ? 0xFF242426 : 0xFFFAFAFC);
++        card.setCornerRadius(dp(context, 34));
++        card.setStroke(Math.max(1, dp(context, 0.5f)), dark ? 0x24FFFFFF : 0x66FFFFFF);
++        final int edge = Math.max(dp(context, 24),
++                (context.getResources().getDisplayMetrics().widthPixels - dp(context, 310)) / 2);
++        window.setBackgroundDrawable(new InsetDrawable(card, edge, 0, edge, 0));
++        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        final int ink = dark ? Color.WHITE : Color.BLACK;
++        final TextView title = titleId == 0 ? null : panel.findViewById(titleId);
++        if (title != null) {
++            title.setTextColor(ink);
++            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++            title.setTypeface(Typeface.create(title.getTypeface(), 600, false));
++            title.setGravity(Gravity.START);
++        }
++        final TextView message = panel.findViewById(R.id.message);
++        if (message != null) {
++            message.setTextColor(dark ? 0xCCFFFFFF : 0xCC000000);
++            message.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
++            message.setGravity(Gravity.START);
++        }
++        if (!(positive.getParent() instanceof LinearLayout)) return;
++        final LinearLayout bar = (LinearLayout) positive.getParent();
++        if (bar instanceof ButtonBarLayout) {
++            ((ButtonBarLayout) bar).setAllowStacking(false);
++        } else {
++            try {
++                bar.getClass().getMethod("setAllowStacking", boolean.class).invoke(bar, false);
++            } catch (ReflectiveOperationException e) {
++                // It is not of those that change their mind.
++            }
++        }
++        int shown = 0;
++        int longest = 0;
++        for (Button button : new Button[] {positive, negative, neutral}) {
++            if (button.getVisibility() != View.VISIBLE) continue;
++            shown++;
++            longest = Math.max(longest, button.getText().length());
++        }
++        final boolean column = shown > 2 || (shown == 2 && longest > 15);
++        final View spacer = spacerId == 0 ? null : bar.findViewById(spacerId);
++        if (spacer != null) spacer.setVisibility(View.GONE);
++        bar.setOrientation(column ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
++        final int side = dp(context, 12);
++        bar.setPadding(side, dp(context, 8), side, dp(context, 14));
++        if (column) {
++            // What is proposed goes first.
++            bar.removeView(negative);
++            bar.removeView(neutral);
++            bar.addView(neutral);
++            bar.addView(negative);
++        }
++        for (Button button : new Button[] {positive, negative, neutral}) {
++            final boolean main = button == positive && shown > 1 || shown == 1;
++            final GradientDrawable pill = new GradientDrawable();
++            pill.setColor(main ? (dark ? 0xFF0A84FF : 0xFF007AFF)
++                    : dark ? 0xFF3A3A3C : 0xFFE4E4E9);
++            pill.setCornerRadius(dp(context, 24));
++            button.setBackground(new RippleDrawable(
++                    ColorStateList.valueOf(main ? 0x33000000 : 0x26808080), pill, null));
++            button.setTextColor(main ? Color.WHITE : ink);
++            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++            button.setAllCaps(false);
++            button.setSingleLine();
++            button.setGravity(Gravity.CENTER);
++            button.setPadding(side, 0, side, 0);
++            button.setStateListAnimator(null);
++            button.setMinWidth(0);
++            button.setMinimumWidth(0);
++            final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
++                    column ? ViewGroup.LayoutParams.MATCH_PARENT : 0, dp(context, 48));
++            lp.weight = column ? 0 : 1;
++            lp.leftMargin = lp.rightMargin = dp(context, 4);
++            lp.topMargin = lp.bottomMargin = dp(context, column ? 4 : 0);
++            button.setLayoutParams(lp);
++        }
++        tickLists(panel);
++    }
++
++    /** The one chosen of a list has a blue tick, and the rest nothing. */
++    private static void tickLists(View view) {
++        if (view instanceof android.widget.ListView) {
++            final android.widget.ListView list = (android.widget.ListView) view;
++            if (list.getChoiceMode() != android.widget.ListView.CHOICE_MODE_SINGLE) return;
++            list.getViewTreeObserver().addOnPreDrawListener(() -> {
++                for (int i = 0; i < list.getChildCount(); i++) tick(list.getChildAt(i));
++                return true;
++            });
++        } else if (view instanceof ViewGroup) {
++            final ViewGroup group = (ViewGroup) view;
++            for (int i = 0; i < group.getChildCount(); i++) tickLists(group.getChildAt(i));
++        }
++    }
++
++    private static void tick(View view) {
++        if (view instanceof android.widget.CheckedTextView) {
++            final android.widget.CheckedTextView row = (android.widget.CheckedTextView) view;
++            if (row.getCompoundDrawablesRelative()[0] instanceof Tick) return;
++            row.setCheckMarkDrawable((Drawable) null);
++            row.setCompoundDrawablesRelativeWithIntrinsicBounds(
++                    new Tick(row.getContext()), null, null, null);
++            row.setCompoundDrawablePadding(dp(row.getContext(), 14));
++        } else if (view instanceof ViewGroup) {
++            final ViewGroup group = (ViewGroup) view;
++            for (int i = 0; i < group.getChildCount(); i++) tick(group.getChildAt(i));
++        }
++    }
++
++    private static final class Tick extends Drawable {
++        private final android.graphics.Paint mPen =
++                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
++        private final float mUnit;
++        private boolean mChecked;
++
++        Tick(Context context) {
++            mUnit = context.getResources().getDisplayMetrics().density;
++            mPen.setColor(isDark(context) ? 0xFF0A84FF : 0xFF007AFF);
++            mPen.setStyle(android.graphics.Paint.Style.STROKE);
++            mPen.setStrokeCap(android.graphics.Paint.Cap.ROUND);
++            mPen.setStrokeJoin(android.graphics.Paint.Join.ROUND);
++            mPen.setStrokeWidth(2.2f * mUnit);
++        }
++
++        @Override
++        public int getIntrinsicWidth() {
++            return Math.round(20 * mUnit);
++        }
++
++        @Override
++        public int getIntrinsicHeight() {
++            return Math.round(20 * mUnit);
++        }
++
++        @Override
++        public boolean isStateful() {
++            return true;
++        }
++
++        @Override
++        protected boolean onStateChange(int[] state) {
++            final boolean checked =
++                    android.util.StateSet.stateSetMatches(
++                            new int[] {com.android.internal.R.attr.state_checked}, state);
++            if (checked == mChecked) return false;
++            mChecked = checked;
++            invalidateSelf();
++            return true;
++        }
++
++        @Override
++        public void draw(android.graphics.Canvas canvas) {
++            if (!mChecked) return;
++            final float x = getBounds().exactCenterX();
++            final float y = getBounds().exactCenterY();
++            canvas.drawLine(x - 6 * mUnit, y + 0.8f * mUnit, x - 2 * mUnit, y + 5 * mUnit, mPen);
++            canvas.drawLine(x - 2 * mUnit, y + 5 * mUnit, x + 6 * mUnit, y - 5 * mUnit, mPen);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(android.graphics.ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return android.graphics.PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    /** The menu over a selected text: a pill. */
++    public static void dressMenu(@NonNull View container) {
++        final Context context = container.getContext();
++        if (!isOn(context)) return;
++        final boolean dark = isDark(context);
++        final GradientDrawable pill = new GradientDrawable();
++        pill.setColor(dark ? 0xFF2C2C2E : 0xFFFAFAFC);
++        pill.setCornerRadius(dp(context, 24));
++        pill.setStroke(Math.max(1, dp(context, 0.5f)), dark ? 0x24FFFFFF : 0x14000000);
++        container.setBackground(pill);
++    }
++
++    /** A list that opens over a page, as the menu of a button: a sheet of glass. */
++    public static boolean dressPopup(@NonNull Context context, @NonNull View plate,
++            @NonNull View content, @NonNull android.view.WindowManager.LayoutParams window) {
++        if (!(content instanceof android.widget.ListView) || !isOn(context)) return false;
++        final boolean dark = isDark(context);
++        final float round = dp(context, 26);
++        final android.graphics.Rect room = new android.graphics.Rect();
++        // The list has been measured with the edges of the one that it had.
++        plate.getBackground().getPadding(room);
++        plate.setBackground(sheet(context, dark, round, room, null));
++        plate.setClipToOutline(true);
++        ((android.widget.ListView) content).setDivider(null);
++        window.windowAnimations = 0;
++        plate.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
++            @Override
++            public void onViewAttachedToWindow(View view) {
++                view.removeOnAttachStateChangeListener(this);
++                final android.view.WindowManager manager =
++                        context.getSystemService(android.view.WindowManager.class);
++                if (manager == null || !manager.isCrossWindowBlurEnabled()
++                        || view.getViewRootImpl() == null) {
++                    return;
++                }
++                final com.android.internal.graphics.drawable.BackgroundBlurDrawable blur =
++                        view.getViewRootImpl().createBackgroundBlurDrawable();
++                blur.setBlurRadius(dp(context, 24));
++                blur.setCornerRadius(round);
++                blur.setColor(Color.TRANSPARENT);
++                view.setBackground(sheet(context, dark, round, room, blur));
++            }
++
++            @Override
++            public void onViewDetachedFromWindow(View view) {}
++        });
++        return true;
++    }
++
++    private static Drawable sheet(Context context, boolean dark, float round,
++            android.graphics.Rect room, Drawable blur) {
++        final GradientDrawable plate = new GradientDrawable();
++        final int glass = blur == null ? 0xF7000000 : dark ? 0xB3000000 : 0xBF000000;
++        plate.setColor((dark ? 0x252528 : 0xF9F9FB) | glass);
++        plate.setCornerRadius(round);
++        plate.setStroke(Math.max(1, dp(context, 0.6f)), dark ? 0x33FFFFFF : 0x1F000000);
++        final android.graphics.drawable.LayerDrawable all =
++                new android.graphics.drawable.LayerDrawable(
++                        blur == null ? new Drawable[] {plate} : new Drawable[] {blur, plate});
++        all.setPaddingMode(android.graphics.drawable.LayerDrawable.PADDING_MODE_STACK);
++        all.setPadding(room.left, room.top, room.right, room.bottom);
++        return all;
++    }
++
++    /** It grows from the button that opens it. */
++    public static void openPopup(@NonNull View plate, View anchor) {
++        plate.setAlpha(0);
++        plate.getViewTreeObserver().addOnPreDrawListener(
++                new android.view.ViewTreeObserver.OnPreDrawListener() {
++            @Override
++            public boolean onPreDraw() {
++                plate.getViewTreeObserver().removeOnPreDrawListener(this);
++                final int[] own = new int[2];
++                plate.getLocationOnScreen(own);
++                float x = plate.getWidth();
++                float y = 0;
++                if (anchor != null && anchor.isAttachedToWindow()) {
++                    final int[] from = new int[2];
++                    anchor.getLocationOnScreen(from);
++                    x = from[0] + anchor.getWidth() / 2f - own[0];
++                    y = from[1] + anchor.getHeight() / 2f - own[1];
++                }
++                plate.setPivotX(Math.max(0, Math.min(plate.getWidth(), x)));
++                plate.setPivotY(Math.max(0, Math.min(plate.getHeight(), y)));
++                plate.setScaleX(0.2f);
++                plate.setScaleY(0.2f);
++                plate.animate().alpha(1).setDuration(120).start();
++                final android.animation.ValueAnimator grow =
++                        android.animation.ValueAnimator.ofFloat(0, 1);
++                grow.setDuration(420);
++                grow.setInterpolator(null);
++                grow.addUpdateListener(value -> {
++                    // A spring that goes past its place only a little.
++                    final float t = value.getAnimatedFraction() * 0.42f;
++                    final float p = t >= 0.42f ? 1 : (float) (1 - Math.exp(-13 * t)
++                            * (Math.cos(11 * t) + 13f / 11 * Math.sin(11 * t)));
++                    plate.setScaleX(0.2f + 0.8f * p);
++                    plate.setScaleY(0.2f + 0.8f * p);
++                });
++                grow.start();
++                return true;
++            }
++        });
++        // It has already come in by itself, but it leaves as the rest of the windows.
++        plate.postDelayed(() -> {
++            final View root = plate.getRootView();
++            if (!plate.isAttachedToWindow() || !(root.getLayoutParams()
++                    instanceof android.view.WindowManager.LayoutParams window)) {
++                return;
++            }
++            window.windowAnimations = plate.getResources()
++                    .getIdentifier("Animation.Material.Popup", "style", "android");
++            plate.getContext().getSystemService(android.view.WindowManager.class)
++                    .updateViewLayout(root, window);
++        }, 460);
++    }
++}
+diff --git a/core/java/com/android/internal/app/ResolverActivity.java b/core/java/com/android/internal/app/ResolverActivity.java
+index b33faace158b..91bf60d45fbc 100644
+--- a/core/java/com/android/internal/app/ResolverActivity.java
++++ b/core/java/com/android/internal/app/ResolverActivity.java
+@@ -409,6 +409,18 @@ public class ResolverActivity extends Activity implements
+             mResolvingHome = true;
+         }
+ 
++        final String action = intent.getAction();
++        if ((Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action))
++                && android.provider.Settings.Secure.getInt(getContentResolver(),
++                        "angel_home_ios", 0) == 1) {
++            // iOS shares through one sheet only. It opens on behalf of whoever asked, so that
++            // it can reach no more than they could.
++            super_onCreate(savedInstanceState);
++            startActivityAsCaller(Intent.createChooser(intent, null), null, false, getUserId());
++            finish();
++            return;
++        }
++
+         setSafeForwardingMode(true);
+ 
+         onCreate(savedInstanceState, intent, null, 0, null, null, true);
+diff --git a/core/java/com/android/internal/widget/floatingtoolbar/LocalFloatingToolbarPopup.java b/core/java/com/android/internal/widget/floatingtoolbar/LocalFloatingToolbarPopup.java
+index f6671b55cc42..ca5afe12c885 100644
+--- a/core/java/com/android/internal/widget/floatingtoolbar/LocalFloatingToolbarPopup.java
++++ b/core/java/com/android/internal/widget/floatingtoolbar/LocalFloatingToolbarPopup.java
+@@ -1496,6 +1496,7 @@ public final class LocalFloatingToolbarPopup implements FloatingToolbarPopup {
+                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+         contentContainer.setTag(FloatingToolbar.FLOATING_TOOLBAR_TAG);
+         contentContainer.setClipToOutline(true);
++        com.android.internal.app.AngelDialog.dressMenu(contentContainer);
+         return contentContainer;
+     }
+ 
 diff --git a/data/etc/com.android.launcher3.xml b/data/etc/com.android.launcher3.xml
 index 9594194dd593..cf700049c941 100644
 --- a/data/etc/com.android.launcher3.xml
@@ -10,6 +557,1312 @@ index 9594194dd593..cf700049c941 100644
          <permission name="android.permission.REQUEST_TASK_HANDOFF"/>
          <!-- Permissions for showing personal context results in cue bar -->
          <permission name="android.permission.PERSONAL_CONTEXT_PUBLISH_HINTS"/>
+diff --git a/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashscreenContentDrawer.java b/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashscreenContentDrawer.java
+index e6ac5ca64c8f..f431576ad3a4 100644
+--- a/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashscreenContentDrawer.java
++++ b/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashscreenContentDrawer.java
+@@ -475,6 +475,8 @@ public class SplashscreenContentDrawer {
+ 
+         final @StartingWindowType int splashType =
+                 suggestType == STARTING_WINDOW_TYPE_SPLASH_SCREEN && !canUseIcon(info)
++                || android.provider.Settings.Secure.getInt(mContext.getContentResolver(),
++                        "angel_home_ios", 0) == 1
+                 ? STARTING_WINDOW_TYPE_SOLID_COLOR_SPLASH_SCREEN : suggestType;
+         final Drawable legacyDrawable = splashType == STARTING_WINDOW_TYPE_LEGACY_SPLASH_SCREEN
+                 ? peekLegacySplashscreenContent(context, mTmpAttrs) : null;
+diff --git a/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/CollapsingToolbarDelegate.java b/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/CollapsingToolbarDelegate.java
+index a8d81840e8f0..40fd12b08695 100644
+--- a/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/CollapsingToolbarDelegate.java
++++ b/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/CollapsingToolbarDelegate.java
+@@ -44,6 +44,7 @@ import androidx.fragment.app.FragmentActivity;
+ import androidx.fragment.app.FragmentManager;
+ 
+ import com.android.settingslib.collapsingtoolbar.widget.ScrollableToolbarItemLayout;
++import com.android.settingslib.widget.AngelBar;
+ import com.android.settingslib.widget.SettingsThemeHelper;
+ 
+ import com.google.android.material.appbar.AppBarLayout;
+@@ -223,6 +224,7 @@ public class CollapsingToolbarDelegate {
+             }
+         }
+         autoSetCollapsingToolbarLayoutScrolling(appBarLayout);
++        AngelBar.dress(collapsingToolbarLayout, appBarLayout);
+     }
+ 
+     /** Initialize toolbar buttons container. */
+diff --git a/packages/SettingsLib/MainSwitchPreference/src/com/android/settingslib/widget/MainSwitchBar.java b/packages/SettingsLib/MainSwitchPreference/src/com/android/settingslib/widget/MainSwitchBar.java
+index 9d4c5c2735fc..55c6db8e7dd0 100644
+--- a/packages/SettingsLib/MainSwitchPreference/src/com/android/settingslib/widget/MainSwitchBar.java
++++ b/packages/SettingsLib/MainSwitchPreference/src/com/android/settingslib/widget/MainSwitchBar.java
+@@ -107,6 +107,7 @@ public class MainSwitchBar extends LinearLayout implements OnCheckedChangeListen
+             mSummaryView = findViewById(R.id.switch_summary);
+         }
+         mSwitch = findViewById(android.R.id.switch_widget);
++        AngelRows.dressMain(mFrameView, mTextView, mSwitch);
+         addOnSwitchChangeListener((switchView, isChecked) -> setChecked(isChecked));
+ 
+         if (mSwitch.getVisibility() == VISIBLE) {
+diff --git a/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelBar.kt b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelBar.kt
+new file mode 100644
+index 000000000000..25ee42fa99d1
+--- /dev/null
++++ b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelBar.kt
+@@ -0,0 +1,140 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settingslib.widget
++
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.ColorFilter
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.PixelFormat
++import android.graphics.Typeface
++import android.graphics.drawable.Drawable
++import android.util.TypedValue
++import android.view.View
++import android.view.ViewGroup
++import android.widget.TextView
++import com.google.android.material.appbar.AppBarLayout
++import com.google.android.material.appbar.CollapsingToolbarLayout
++
++/**
++ * The bar of a page as iOS has it, while its theme is worn: a round button to go back and the title
++ * in the middle, that stay where they are.
++ */
++object AngelBar {
++    private const val HEIGHT = 57f
++
++    @JvmStatic
++    fun dress(collapsing: CollapsingToolbarLayout?, bar: AppBarLayout?) {
++        if (collapsing == null || !AngelRows.isOn(collapsing.context)) return
++        val density = collapsing.resources.displayMetrics.density
++        collapsing.isTitleEnabled = false
++        collapsing.layoutParams =
++            (collapsing.layoutParams as AppBarLayout.LayoutParams).apply {
++                height = (HEIGHT * density).toInt()
++                scrollFlags = 0
++            }
++        bar?.setLiftable(false)
++        for (i in 0 until collapsing.childCount) {
++            val child = collapsing.getChildAt(i)
++            if (child is android.widget.Toolbar || child is androidx.appcompat.widget.Toolbar) {
++                child.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> arrange(view as ViewGroup) }
++            }
++        }
++    }
++
++    private fun arrange(toolbar: ViewGroup) {
++        val words: CharSequence?
++        val back: Drawable?
++        when (toolbar) {
++            is android.widget.Toolbar -> {
++                words = toolbar.title
++                back = toolbar.navigationIcon
++            }
++            is androidx.appcompat.widget.Toolbar -> {
++                words = toolbar.title
++                back = toolbar.navigationIcon
++            }
++            else -> return
++        }
++        if (back != null && back !is Back) {
++            val icon = Back(toolbar)
++            toolbar.post {
++                if (toolbar is android.widget.Toolbar) toolbar.navigationIcon = icon
++                else (toolbar as androidx.appcompat.widget.Toolbar).navigationIcon = icon
++            }
++        }
++        for (i in 0 until toolbar.childCount) {
++            val child = toolbar.getChildAt(i) as? TextView ?: continue
++            if (words.isNullOrEmpty() || child.text?.toString() != words.toString()) continue
++            if (child.textSize != toolbar.points(17f)) {
++                child.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
++                child.typeface =
++                    Typeface.create(Typeface.create("angel-inter", Typeface.NORMAL), 600, false)
++            }
++            // It is as wide as its words, so moving it is enough. A long one stays by the button.
++            val free = (toolbar.width - child.width) / 2f - child.left
++            val isBackwards = toolbar.layoutDirection == View.LAYOUT_DIRECTION_RTL
++            child.translationX = if (isBackwards) minOf(free, 0f) else maxOf(free, 0f)
++        }
++    }
++
++    private fun View.points(size: Float) =
++        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics)
++
++    /** An arrow on a round plate that stands a little over the page. */
++    private class Back(view: View) : Drawable() {
++        private val unit = view.resources.displayMetrics.density
++        private val dark = AngelRows.isDark(view.context)
++        private val plate =
++            Paint(Paint.ANTI_ALIAS_FLAG).apply {
++                color = if (dark) 0xFF1C1C1E.toInt() else Color.WHITE
++                if (!dark) setShadowLayer(7 * unit, 0f, 1.5f * unit, 0x1F000000)
++            }
++        private val rim =
++            Paint(Paint.ANTI_ALIAS_FLAG).apply {
++                style = Paint.Style.STROKE
++                strokeWidth = 0.8f * unit
++                color = if (dark) 0x33FFFFFF else 0x0F000000
++            }
++        private val line =
++            Paint(Paint.ANTI_ALIAS_FLAG).apply {
++                style = Paint.Style.STROKE
++                strokeWidth = 2.3f * unit
++                strokeCap = Paint.Cap.ROUND
++                strokeJoin = Paint.Join.ROUND
++                color = if (dark) Color.WHITE else Color.BLACK
++            }
++        private val path = Path()
++
++        override fun getIntrinsicWidth() = (SIDE * unit).toInt()
++
++        override fun getIntrinsicHeight() = (SIDE * unit).toInt()
++
++        override fun draw(canvas: Canvas) {
++            val x = bounds.exactCenterX()
++            val y = bounds.exactCenterY()
++            val r = 21 * unit
++            canvas.drawCircle(x, y, r, plate)
++            canvas.drawCircle(x, y, r, rim)
++            val way = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
++            path.reset()
++            path.moveTo(x + way * 3.4f * unit, y - 7.6f * unit)
++            path.lineTo(x - way * 4.2f * unit, y)
++            path.lineTo(x + way * 3.4f * unit, y + 7.6f * unit)
++            canvas.drawPath(path, line)
++        }
++
++        override fun setAlpha(alpha: Int) {}
++
++        override fun setColorFilter(filter: ColorFilter?) {}
++
++        @Deprecated("Deprecated in Java")
++        override fun getOpacity() = PixelFormat.TRANSLUCENT
++    }
++
++    private const val SIDE = 44f
++}
+diff --git a/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelRows.kt b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelRows.kt
+new file mode 100644
+index 000000000000..856815017873
+--- /dev/null
++++ b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelRows.kt
+@@ -0,0 +1,526 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settingslib.widget
++
++import android.content.Context
++import android.content.res.Configuration
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.ColorFilter
++import android.graphics.ColorMatrixColorFilter
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.PixelFormat
++import android.graphics.Rect
++import android.graphics.RectF
++import android.graphics.Typeface
++import android.graphics.drawable.Drawable
++import android.provider.Settings
++import android.util.TypedValue
++import android.view.View
++import android.view.ViewGroup
++import android.widget.CompoundButton
++import android.widget.ImageView
++import android.widget.TextView
++import androidx.appcompat.widget.SwitchCompat
++import androidx.preference.Preference
++import androidx.preference.PreferenceCategory
++import androidx.preference.PreferenceViewHolder
++import com.google.android.material.materialswitch.MaterialSwitch
++import kotlin.math.max
++
++/**
++ * The rows of Settings as iOS has them, while its theme is worn: one line, what it is set to at the
++ * end, an arrow, and a hair between one and the next instead of a gap.
++ */
++object AngelRows {
++    private const val KEY = "angel_home_ios"
++    private const val GREEN = 0xFF34C759.toInt()
++    private const val GREEN_DARK = 0xFF30D158.toInt()
++
++    @JvmStatic
++    fun isOn(context: Context): Boolean =
++        try {
++            Settings.Secure.getInt(context.contentResolver, KEY, 0) == 1
++        } catch (e: RuntimeException) {
++            // Not every app that has these rows may ask.
++            false
++        }
++
++    fun isDark(context: Context) =
++        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
++            Configuration.UI_MODE_NIGHT_YES
++
++    private fun Context.dp(value: Float) = (value * resources.displayMetrics.density).toInt()
++
++    private fun grey(context: Context) = if (isDark(context)) 0x99EBEBF5.toInt() else 0x993C3C43.toInt()
++
++    private fun font(weight: Int): Typeface =
++        Typeface.create(Typeface.create("angel-inter", Typeface.NORMAL), weight, false)
++
++    /** [state] is the place of the row in its group, or 0 for what is not a row. */
++    fun dress(holder: PreferenceViewHolder, preference: Preference?, state: Int) {
++        val row = holder.itemView
++        val context = row.context
++        val title = holder.findViewById(android.R.id.title) as? TextView
++        if (preference is PreferenceCategory) {
++            title?.apply {
++                setTextColor(grey(context))
++                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
++                typeface = font(500)
++            }
++            return
++        }
++        if (state == 0 || preference == null) return
++        // Pages with a drawing or a layout of their own are left alone, besides their ground.
++        val end = holder.findViewById(android.R.id.widget_frame) as? ViewGroup
++        val icon = holder.findViewById(android.R.id.icon) as? ImageView
++        val hasIcon = icon != null && icon.visibility == View.VISIBLE && icon.drawable != null
++        val toggle = end?.let(::findToggle) ?: (row as? ViewGroup)?.let(::findToggle)
++        val isFree = toggle == null && (end == null || end.visibility != View.VISIBLE || end.childCount == 0)
++        // On the first page only some of the rows say what they are set to.
++        val isTold = !isHome(preference) || preference.peekExtras()?.getBoolean("angel_value") == true
++        val value = if (isFree && isTold) valueOf(holder, title, hasIcon) else null
++        if (toggle == null) row.stateDescription = value
++        dressText(holder, preference, title, icon.takeIf { hasIcon })
++        toggle?.let(::dress)
++
++        val ground = (row.background as? Ground) ?: Ground(context)
++        ground.set(state, title)
++        val inside = Rect()
++        ground.getPadding(inside)
++        if (row.background !== ground) row.background = ground
++        row.setPadding(inside.left, 0, inside.right, 0)
++
++        val opens = preference.isSelectable && toggle == null && (preference.fragment != null || preference.intent != null)
++        row.foreground = if (opens || value != null) End(context, value, opens) else null
++    }
++
++    /** What the row is set to, if it fits at its end next to the title. Else it stays underneath. */
++    private fun valueOf(holder: PreferenceViewHolder, title: TextView?, hasIcon: Boolean): String? {
++        val summary = holder.findViewById(android.R.id.summary) as? TextView ?: return null
++        val text = summary.text?.toString()?.trim().orEmpty()
++        if (title == null || summary.visibility != View.VISIBLE) return null
++        if (text.isEmpty() || text.length > LONGEST || '\n' in text || text.endsWith('.')) return null
++        val context = summary.context
++        pen.typeface = font(400)
++        pen.textSize =
++            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17f, context.resources.displayMetrics)
++        val taken = pen.measureText(title.text.toString()) + pen.measureText(text)
++        val free = context.resources.displayMetrics.widthPixels - context.dp(if (hasIcon) 150f else 100f)
++        if (taken > free) return null
++        summary.visibility = View.GONE
++        return text
++    }
++
++    private const val LONGEST = 24
++    private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
++
++    private fun dressText(holder: PreferenceViewHolder, preference: Preference, title: TextView?, icon: ImageView?) {
++        val context = holder.itemView.context
++        title?.apply {
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
++            typeface = font(400)
++        }
++        val summary = holder.findViewById(android.R.id.summary) as? TextView
++        val isHome = isHome(preference)
++        val isAlone = isHome || summary == null || summary.visibility != View.VISIBLE
++        if (isHome) summary?.visibility = View.GONE
++        summary?.apply {
++            setTextColor(grey(context))
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
++            typeface = font(400)
++        }
++        val frame = title?.parent as? ViewGroup
++        if (frame != null) {
++            val space = context.dp(if (isAlone) 14f else 9f)
++            frame.setPaddingRelative(frame.paddingStart, space, frame.paddingEnd, space)
++            // The layouts of the rows ask for 72 points, which is a line more than here.
++            var parent: View? = frame
++            while (parent != null && parent !== holder.itemView.parent) {
++                if (parent.minimumHeight > context.dp(52f)) parent.minimumHeight = context.dp(52f)
++                parent = parent.parent as? View
++            }
++        }
++        if (isHome && icon != null) {
++            val size = context.dp(30f)
++            if (icon.layoutParams.width != size) {
++                icon.layoutParams = icon.layoutParams.apply { width = size; height = size }
++                icon.scaleType = ImageView.ScaleType.FIT_CENTER
++                (icon.parent as? View)?.minimumWidth = size
++                (icon.parent as? View)?.minimumHeight = size
++            }
++            val guest = isGuest(preference)
++            val inside = if (guest) context.dp(5f) else 0
++            icon.setPadding(inside, inside, inside, inside)
++            icon.background =
++                if (!guest) null
++                else
++                    android.graphics.drawable.GradientDrawable().apply {
++                        cornerRadius = context.dp(7f).toFloat()
++                        setColor(0xFF8E8E93.toInt())
++                    }
++            icon.imageTintList = if (guest) android.content.res.ColorStateList.valueOf(Color.WHITE) else null
++            for (view in listOf<View?>(icon, icon.parent as? View)) {
++                (view?.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
++                    if (it.marginStart != 0 || it.marginEnd != 0) {
++                        it.marginStart = 0
++                        it.marginEnd = 0
++                        view.layoutParams = it
++                    }
++                }
++            }
++            // Its layout leaves room of its own besides that of the row.
++            (icon.parent as? View)?.setPaddingRelative(0, 0, 0, 0)
++            (title?.parent as? View)?.let {
++                it.setPaddingRelative(context.dp(16f), it.paddingTop, 0, it.paddingBottom)
++            }
++            icon.colorFilter = filterOf(context)
++        }
++    }
++
++    /** Those that other apps put in the General page, with a sign but no plate. */
++    private fun isGuest(preference: Preference) =
++        preference.parent?.key.let { it == "advanced_category" || it == "automation_intelligence_category" } &&
++            isOnGeneral(preference)
++
++    private fun isOnGeneral(preference: Preference): Boolean {
++        var top = preference.parent
++        while (top?.parent != null) top = top.parent
++        return top?.findPreference<Preference>("angel_about_group") != null
++    }
++
++    private fun isHome(preference: Preference): Boolean {
++        // Those of the General page are like the ones of the first.
++        if (preference.peekExtras()?.getBoolean("angel_row") == true || isGuest(preference)) return true
++        var type: Class<*>? = preference.javaClass
++        while (type != null && type != Preference::class.java) {
++            if (type.simpleName.endsWith("HomepagePreference")) return true
++            type = type.superclass
++        }
++        return false
++    }
++
++    /** The signs follow the look of the icons of the home screen when it has no colors. */
++    private fun filterOf(context: Context): ColorFilter? {
++        val look = Settings.Secure.getInt(context.contentResolver, "angel_icon_look", 0)
++        if (look < 2) return null
++        val tint =
++            if (look == 3) Settings.Secure.getInt(context.contentResolver, "angel_icon_tint", Color.WHITE)
++            else Color.WHITE
++        // From half way for the plate to white for the sign.
++        fun row(part: Int) = floatArrayOf(0.13f, 0.44f, 0.04f, 0f, 255 * (0.4f + 0.12f * part / 255f)).let {
++            for (i in 0..2) it[i] *= 0.6f + 0.4f * part / 255f
++            it
++        }
++        return ColorMatrixColorFilter(
++            row(Color.red(tint)) + row(Color.green(tint)) + row(Color.blue(tint)) + floatArrayOf(0f, 0f, 0f, 1f, 0f)
++        )
++    }
++
++    private fun findToggle(group: ViewGroup): CompoundButton? {
++        for (i in 0 until group.childCount) {
++            val child = group.getChildAt(i)
++            if (child is SwitchCompat || child is android.widget.Switch) return child as CompoundButton
++            if (child is ViewGroup) findToggle(child)?.let { return it }
++        }
++        return null
++    }
++
++    @JvmStatic
++    fun dress(button: CompoundButton) {
++        val context = button.context
++        when (button) {
++            is SwitchCompat -> {
++                if (button.trackDrawable is Track) return
++                if (button is MaterialSwitch) {
++                    button.thumbIconDrawable = null
++                    button.trackDecorationDrawable = null
++                }
++                button.thumbTintList = null
++                button.trackTintList = null
++                button.trackDrawable = Track(context)
++                button.thumbDrawable = Thumb(context)
++                button.switchMinWidth = context.dp(64f)
++            }
++            is android.widget.Switch -> {
++                if (button.trackDrawable is Track) return
++                button.thumbTintList = null
++                button.trackTintList = null
++                button.trackDrawable = Track(context)
++                button.thumbDrawable = Thumb(context)
++                button.switchMinWidth = context.dp(64f)
++            }
++        }
++    }
++
++    /** The switch that rules a page is one more row. */
++    @JvmStatic
++    fun dressMain(plate: View, title: TextView, toggle: CompoundButton) {
++        val context = plate.context
++        if (!isOn(context)) return
++        plate.background =
++            android.graphics.drawable.GradientDrawable().apply {
++                cornerRadius = context.dp(26f).toFloat()
++                setColor(if (isDark(context)) 0xFF1C1C1E.toInt() else Color.WHITE)
++            }
++        plate.minimumHeight = context.dp(52f)
++        // As far in as the rows under it.
++        plate.setPaddingRelative(
++            (plate.paddingStart - context.dp(16f)).coerceAtLeast(0),
++            plate.paddingTop,
++            plate.paddingEnd,
++            plate.paddingBottom,
++        )
++        title.setTextColor(if (isDark(context)) Color.WHITE else Color.BLACK)
++        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
++        title.typeface = font(400)
++        dress(toggle)
++    }
++
++    /** A thin line and a white capsule over it. */
++    @JvmStatic
++    fun dress(slider: com.google.android.material.slider.Slider) {
++        val context = slider.context
++        if (!isOn(context)) return
++        fun tint(color: Long) = android.content.res.ColorStateList.valueOf(color.toInt())
++        val dark = isDark(context)
++        slider.trackHeight = context.dp(6f)
++        slider.trackInsideCornerSize = 0
++        slider.trackStopIndicatorSize = 0
++        slider.thumbTrackGapSize = 0
++        slider.thumbWidth = context.dp(38f)
++        slider.thumbHeight = context.dp(24f)
++        slider.thumbElevation = context.dp(2f).toFloat()
++        slider.thumbStrokeWidth = 0f
++        slider.thumbTintList = tint(0xFFFFFFFF)
++        slider.trackActiveTintList = tint(if (dark) 0xFF0A84FF else 0xFF007AFF)
++        slider.trackInactiveTintList = tint(if (dark) 0xFF39393D else 0xFFE4E4E6)
++    }
++
++    /** A volume goes from a silent loudspeaker to a loud one. */
++    @JvmStatic
++    fun dressVolume(slider: View?, icon: View?) {
++        if (slider == null || !isOn(slider.context)) return
++        icon?.visibility = View.GONE
++        if (slider.foreground is Loudspeakers) return
++        val room = slider.context.dp(24f)
++        slider.setPaddingRelative(room, slider.paddingTop, room + slider.context.dp(8f), slider.paddingBottom)
++        slider.foreground = Loudspeakers(slider.context)
++    }
++
++    private class Loudspeakers(context: Context) : Painted() {
++        private val unit = context.dp(100f) / 100f
++        private val body = android.graphics.Path()
++
++        init {
++            paint.color = if (isDark(context)) 0x99EBEBF5.toInt() else 0x993C3C43.toInt()
++            paint.strokeCap = Paint.Cap.ROUND
++            body.moveTo(0f, -2.4f)
++            body.lineTo(3f, -2.4f)
++            body.lineTo(7f, -5.8f)
++            body.lineTo(7f, 5.8f)
++            body.lineTo(3f, 2.4f)
++            body.lineTo(0f, 2.4f)
++            body.close()
++        }
++
++        override fun draw(canvas: Canvas) {
++            val y = bounds.exactCenterY()
++            speaker(canvas, bounds.left + 4 * unit, y, 0)
++            speaker(canvas, bounds.right - 24 * unit, y, 3)
++        }
++
++        private fun speaker(canvas: Canvas, x: Float, y: Float, waves: Int) {
++            canvas.save()
++            canvas.translate(x, y)
++            canvas.scale(unit, unit)
++            paint.style = Paint.Style.FILL_AND_STROKE
++            paint.strokeWidth = 1f
++            paint.strokeJoin = Paint.Join.ROUND
++            canvas.drawPath(body, paint)
++            paint.style = Paint.Style.STROKE
++            paint.strokeWidth = 1.5f
++            for (i in 1..waves) {
++                val r = 2.2f + 3f * i
++                canvas.drawArc(6.5f - r, -r, 6.5f + r, r, -42f, 84f, false, paint)
++            }
++            canvas.restore()
++        }
++    }
++
++    private abstract class Painted : Drawable() {
++        protected val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++
++        override fun setAlpha(alpha: Int) {}
++
++        override fun setColorFilter(filter: ColorFilter?) {}
++
++        @Deprecated("Deprecated in Java")
++        override fun getOpacity() = PixelFormat.TRANSLUCENT
++    }
++
++    /** The capsule that turns green. */
++    private class Track(context: Context) : Painted() {
++        private val high = context.dp(28f)
++        private val on = if (isDark(context)) GREEN_DARK else GREEN
++        private val off = if (isDark(context)) 0xFF39393D.toInt() else 0xFFE1E1E5.toInt()
++        private var amount = -1f
++        private var last = 0L
++
++        override fun getIntrinsicHeight() = high
++
++        override fun isStateful() = true
++
++        override fun onStateChange(state: IntArray): Boolean {
++            invalidateSelf()
++            return true
++        }
++
++        override fun draw(canvas: Canvas) {
++            val to = if (android.R.attr.state_checked in state) 1f else 0f
++            val now = android.os.SystemClock.uptimeMillis()
++            if (amount < 0f) amount = to
++            else if (amount != to) {
++                val step = (now - last).coerceIn(0, 32) / 220f
++                amount = if (to > amount) minOf(to, amount + step) else max(to, amount - step)
++            }
++            last = now
++            if (amount != to) invalidateSelf()
++            fun mix(shift: Int): Int {
++                val a = off shr shift and 0xFF
++                val b = on shr shift and 0xFF
++                return (a + (b - a) * amount).toInt()
++            }
++            paint.color = Color.rgb(mix(16), mix(8), mix(0))
++            if (android.R.attr.state_enabled !in state) paint.alpha = 120
++            val middle = bounds.exactCenterY()
++            val half = high / 2f
++            canvas.drawRoundRect(
++                bounds.left.toFloat(), middle - half, bounds.right.toFloat(), middle + half, half, half, paint,
++            )
++        }
++    }
++
++    /** Wider than it is tall, and a little inside of the track. */
++    private class Thumb(context: Context) : Painted() {
++        private val wide = context.dp(41f)
++        private val high = context.dp(28f)
++        private val inset = context.dp(2f).toFloat()
++
++        override fun getIntrinsicWidth() = wide
++
++        override fun getIntrinsicHeight() = high
++
++        override fun draw(canvas: Canvas) {
++            val middle = bounds.exactCenterY()
++            val half = high / 2f - inset
++            paint.color = Color.WHITE
++            paint.setShadowLayer(inset * 1.5f, 0f, inset / 2, 0x33000000)
++            canvas.drawRoundRect(
++                bounds.left + inset, middle - half, bounds.right - inset, middle + half, half, half, paint,
++            )
++        }
++    }
++
++    private class Ground(private val context: Context) : Painted() {
++        private val side = context.dp(16f)
++        private val corner = context.dp(26f).toFloat()
++        private val path = Path()
++        private val box = RectF()
++        private var place = 0
++        private var words: View? = null
++        private val dark = isDark(context)
++
++        fun set(place: Int, words: View?) {
++            this.place = place
++            this.words = words
++            invalidateSelf()
++        }
++
++        override fun getPadding(padding: Rect): Boolean {
++            padding.set(2 * side, 0, 2 * side, 0)
++            return true
++        }
++
++        override fun isStateful() = true
++
++        override fun onStateChange(state: IntArray): Boolean {
++            invalidateSelf()
++            return true
++        }
++
++        override fun draw(canvas: Canvas) {
++            val top = place == android.R.attr.state_first || place == android.R.attr.state_single
++            val bottom = place == android.R.attr.state_last || place == android.R.attr.state_single
++            val held = android.R.attr.state_pressed in state
++            paint.color =
++                if (dark) (if (held) 0xFF3A3A3C else 0xFF1C1C1E).toInt()
++                else (if (held) 0xFFD9D9DE else 0xFFFFFFFF).toInt()
++            box.set(bounds.left + side.toFloat(), bounds.top.toFloat(), bounds.right - side.toFloat(), bounds.bottom.toFloat())
++            val a = if (top) corner else 0f
++            val b = if (bottom) corner else 0f
++            path.reset()
++            path.addRoundRect(box, floatArrayOf(a, a, a, a, b, b, b, b), Path.Direction.CW)
++            canvas.drawPath(path, paint)
++            if (bottom) return
++            var from = box.left + side
++            words?.let { view ->
++                var at = 0
++                var now: View? = view
++                while (now != null && now.background !== this) {
++                    at += now.left
++                    now = now.parent as? View
++                }
++                if (now != null && at > 0) from = bounds.left + at.toFloat()
++            }
++            paint.color = if (dark) 0x99545458.toInt() else 0x4A3C3C43
++            canvas.drawRect(from, box.bottom - 1f, box.right - side, box.bottom, paint)
++        }
++    }
++
++    /** What a row ends in: its value, and an arrow if there is another page behind it. */
++    private class End(context: Context, private val value: String?, private val opens: Boolean) : Painted() {
++        private val unit = context.resources.displayMetrics.density
++        private val path = Path()
++
++        init {
++            paint.style = Paint.Style.STROKE
++            paint.strokeWidth = 2.1f * unit
++            paint.strokeCap = Paint.Cap.ROUND
++            paint.strokeJoin = Paint.Join.ROUND
++            paint.color = if (isDark(context)) 0x4DEBEBF5 else 0x4D3C3C43
++        }
++
++        private val words =
++            Paint(Paint.ANTI_ALIAS_FLAG).apply {
++                color = grey(context)
++                typeface = font(400)
++                textSize =
++                    TypedValue.applyDimension(
++                        TypedValue.COMPLEX_UNIT_SP, 17f, context.resources.displayMetrics,
++                    )
++            }
++
++        override fun draw(canvas: Canvas) {
++            val isBackwards = layoutDirection == View.LAYOUT_DIRECTION_RTL
++            val x = if (isBackwards) bounds.left + 36 * unit else bounds.right - 36 * unit
++            val way = if (isBackwards) -1 else 1
++            val y = bounds.exactCenterY()
++            if (value != null) {
++                val gap = if (opens) 12 * unit else 0f
++                words.textAlign = if (isBackwards) Paint.Align.LEFT else Paint.Align.RIGHT
++                canvas.drawText(value, x - way * gap, y - (words.ascent() + words.descent()) / 2, words)
++            }
++            if (!opens) return
++            path.reset()
++            path.moveTo(x - way * 2.6f * unit, y - 5.2f * unit)
++            path.lineTo(x + way * 2.6f * unit, y)
++            path.lineTo(x - way * 2.6f * unit, y + 5.2f * unit)
++            canvas.drawPath(path, paint)
++        }
++    }
++}
+diff --git a/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/SettingsBasePreferenceFragment.kt b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/SettingsBasePreferenceFragment.kt
+index 0a2426782cb7..cbb95eb367b6 100644
+--- a/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/SettingsBasePreferenceFragment.kt
++++ b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/SettingsBasePreferenceFragment.kt
+@@ -275,13 +275,15 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
+ 
+             val dimensionResId =
+                 (parent.adapter as? SettingsPreferenceGroupAdapter)?.let { adapter ->
+-                    if (adapter.getItem(position) is ChainedMixin) {
++                    if (adapter.getItem(position) is ChainedMixin || adapter.isAngelJoined(position)) {
+                         R.dimen.settingslib_expressive_space_none
+                     } else {
+                         R.dimen.settingslib_expressive_space_extrasmall1
+                     }
+                 }
+-                    ?: R.dimen.settingslib_expressive_space_extrasmall1 // Default if adapter is null or wrong type
++                    // Default if adapter is null or wrong type
++                    ?: if (AngelRows.isOn(view.context)) R.dimen.settingslib_expressive_space_none
++                    else R.dimen.settingslib_expressive_space_extrasmall1
+ 
+             with(outRect) {
+                 bottom = view.resources.getDimensionPixelSize(dimensionResId)
+diff --git a/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/SettingsPreferenceGroupAdapter.kt b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/SettingsPreferenceGroupAdapter.kt
+index 74ec0f0aa30d..6c77c234aa2e 100644
+--- a/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/SettingsPreferenceGroupAdapter.kt
++++ b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/SettingsPreferenceGroupAdapter.kt
+@@ -52,6 +52,7 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
+ 
+     private val mPreferenceGroup = preferenceGroup
+     private var mItemPositionStates = intArrayOf()
++    private val hasAngelRows = AngelRows.isOn(preferenceGroup.context)
+     private var mNormalPaddingStart = 0
+     private var mGroupPaddingStart = 0
+     private var mNormalPaddingEnd = 0
+@@ -112,8 +113,22 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
+         val preference = getItem(position)
+         val footerData = preference?.key?.let { footerDataMap[it] }
+         bindFooter(holder, footerData)
++        dressAngelRow(holder, position)
+     }
+ 
++    /** Again after anything that puts a background of its own. */
++    protected fun dressAngelRow(holder: PreferenceViewHolder, position: Int) {
++        if (hasAngelRows) {
++            AngelRows.dress(holder, getItem(position), mItemPositionStates.getOrElse(position) { 0 })
++        }
++    }
++
++    /** Whether nothing separates it from the row that follows. */
++    internal fun isAngelJoined(position: Int) =
++        hasAngelRows && mItemPositionStates.getOrElse(position) { 0 }.let {
++            it == android.R.attr.state_first || it == android.R.attr.state_middle
++        }
++
+     private fun updatePreferencesList() {
+         if (!SettingsThemeHelper.isExpressiveTheme(mPreferenceGroup.context)) {
+             return
+diff --git a/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderPreference.java b/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderPreference.java
+index d675bc5ce317..91b04e09bf27 100644
+--- a/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderPreference.java
++++ b/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderPreference.java
+@@ -402,6 +402,7 @@ public class SliderPreference extends Preference {
+             mSlider.setTickActiveRadius(mTickRadius);
+             mSlider.setTickInactiveRadius(mTickRadius);
+         }
++        AngelRows.dress(mSlider);
+ 
+         TextView startText = (TextView) holder.findViewById(android.R.id.text1);
+         if (mTextStartId > 0 && startText != null) {
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/AngelSpa.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/AngelSpa.kt
+new file mode 100644
+index 000000000000..69121b41ae55
+--- /dev/null
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/AngelSpa.kt
+@@ -0,0 +1,232 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settingslib.spa.framework.theme
++
++import android.content.Context
++import android.graphics.Typeface
++import android.provider.Settings
++import androidx.compose.animation.animateColorAsState
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.spring
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.isSystemInDarkTheme
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.RowScope
++import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.foundation.layout.WindowInsetsSides
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.only
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.safeDrawing
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.windowInsetsPadding
++import androidx.compose.foundation.selection.toggleable
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.material3.ColorScheme
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.composed
++import androidx.compose.ui.draw.alpha
++import androidx.compose.ui.draw.drawWithContent
++import androidx.compose.ui.draw.shadow
++import androidx.compose.ui.geometry.CornerRadius
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.Path
++import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.graphics.StrokeJoin
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.layout.onGloballyPositioned
++import androidx.compose.ui.layout.positionInParent
++import androidx.compose.ui.platform.LocalLayoutDirection
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.TextStyle
++import androidx.compose.ui.text.font.FontFamily
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.LayoutDirection
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++
++/** Whether the theme of iOS is worn. [AngelSpa.look] has to have been called before. */
++var isAngelIos by mutableStateOf(false)
++    private set
++
++/** What the pages made with Compose look like while the theme of iOS is worn. */
++object AngelSpa {
++    fun look(context: Context) {
++        isAngelIos =
++            try {
++                Settings.Secure.getInt(context.contentResolver, "angel_home_ios", 0) == 1
++            } catch (e: RuntimeException) {
++                false
++            }
++    }
++
++    /** Black or light grey behind, the cards over it, and blue for what can be touched. */
++    fun colors(of: ColorScheme, dark: Boolean): ColorScheme {
++        val ground = if (dark) Color.Black else Color(0xFFF2F2F7)
++        val card = if (dark) Color(0xFF1C1C1E) else Color.White
++        val raised = if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
++        val ink = if (dark) Color.White else Color.Black
++        val soft = if (dark) Color(0xFF98989F) else Color(0xFF8A8A8E)
++        val blue = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF)
++        return of.copy(
++            background = ground,
++            surface = ground,
++            surfaceDim = ground,
++            surfaceContainer = ground,
++            surfaceContainerLowest = ground,
++            surfaceContainerLow = card,
++            surfaceBright = card,
++            surfaceContainerHigh = card,
++            surfaceContainerHighest = raised,
++            surfaceVariant = raised,
++            onBackground = ink,
++            onSurface = ink,
++            onSurfaceVariant = soft,
++            primary = blue,
++            onPrimary = Color.White,
++            primaryContainer = raised,
++            onPrimaryContainer = ink,
++            secondaryContainer = raised,
++            onSecondaryContainer = ink,
++        )
++    }
++
++    fun font(weight: Int) =
++        FontFamily(
++            Typeface.create(Typeface.create("angel-inter", Typeface.NORMAL), weight, false)
++        )
++
++    val rowText
++        get() = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontFamily = font(400))
++
++    val grey
++        @Composable get() = if (isSystemInDarkTheme()) Color(0x99EBEBF5) else Color(0x993C3C43)
++
++    val hair
++        @Composable get() = if (isSystemInDarkTheme()) Color(0x99545458) else Color(0x4A3C3C43)
++
++    /** The button to go back, the title in the middle, and what there is under them fading away. */
++    @Composable
++    fun Bar(title: String, back: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit) {
++        val ground = MaterialTheme.colorScheme.settingsBackground
++        Box(
++            Modifier.fillMaxWidth()
++                .background(Brush.verticalGradient(0f to ground, 0.72f to ground.copy(alpha = 0.9f), 1f to ground.copy(alpha = 0f)))
++                .windowInsetsPadding(
++                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
++                )
++                .height(57.dp)
++                .padding(horizontal = 16.dp)
++        ) {
++            Text(
++                title,
++                Modifier.align(Alignment.Center).padding(horizontal = 58.dp),
++                fontSize = 17.sp,
++                fontFamily = font(600),
++                maxLines = 1,
++                overflow = TextOverflow.Ellipsis,
++            )
++            Box(Modifier.align(Alignment.CenterStart)) { back() }
++            Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) { actions() }
++        }
++    }
++
++    @Composable
++    fun Back(description: String, onClick: () -> Unit) {
++        val dark = isSystemInDarkTheme()
++        val backwards = LocalLayoutDirection.current == LayoutDirection.Rtl
++        Canvas(
++            Modifier.size(42.dp)
++                .shadow(if (dark) 0.dp else 5.dp, CircleShape, ambientColor = Color(0x40000000), spotColor = Color(0x40000000))
++                .background(if (dark) Color(0xFF1C1C1E) else Color.White, CircleShape)
++                .semantics { contentDescription = description }
++                .clickable(role = Role.Button, onClick = onClick)
++        ) {
++            val way = if (backwards) -1 else 1
++            val path =
++                Path().apply {
++                    moveTo(center.x + way * 3.4.dp.toPx(), center.y - 7.6.dp.toPx())
++                    lineTo(center.x - way * 4.2.dp.toPx(), center.y)
++                    lineTo(center.x + way * 3.4.dp.toPx(), center.y + 7.6.dp.toPx())
++                }
++            drawPath(
++                path,
++                if (dark) Color.White else Color.Black,
++                style = Stroke(2.3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
++            )
++        }
++    }
++
++    @Composable
++    fun Toggle(
++        checked: Boolean,
++        enabled: Boolean,
++        description: String?,
++        source: MutableInteractionSource,
++        onChange: ((Boolean) -> Unit)?,
++    ) {
++        val dark = isSystemInDarkTheme()
++        val on = if (dark) Color(0xFF30D158) else Color(0xFF34C759)
++        val off = if (dark) Color(0xFF39393D) else Color(0xFFE1E1E5)
++        val color by animateColorAsState(if (checked) on else off, label = "track")
++        val at by animateFloatAsState(if (checked) 1f else 0f, spring(0.86f, 520f), label = "thumb")
++        Canvas(
++            Modifier.size(64.dp, 28.dp)
++                .alpha(if (enabled) 1f else 0.45f)
++                .semantics { if (description != null) contentDescription = description }
++                .then(
++                    if (onChange == null) Modifier
++                    else Modifier.toggleable(checked, source, null, enabled, Role.Switch, onChange)
++                )
++        ) {
++            drawRoundRect(color, cornerRadius = CornerRadius(size.height / 2))
++            val gap = 2.dp.toPx()
++            val thumb = Size(37.dp.toPx(), size.height - 2 * gap)
++            val free = size.width - 2 * gap - thumb.width
++            val way = if (layoutDirection == LayoutDirection.Rtl) 1f - at else at
++            drawRoundRect(Color.White, Offset(gap + free * way, gap), thumb, CornerRadius(thumb.height / 2))
++        }
++    }
++
++    /** The hair between a row and the next, from where the words start. */
++    fun Modifier.hairUnder(isLast: Boolean) = composed {
++        val color = hair
++        drawWithContent {
++            drawContent()
++            if (!isLast) {
++                drawRect(color, Offset(16.dp.toPx(), size.height - 1f), Size(size.width - 32.dp.toPx(), 1f))
++            }
++        }
++    }
++
++    /** The same, for a row that has to find out whether it is the last one of its column. */
++    fun Modifier.hairUnlessLast() = composed {
++        val last = androidx.compose.runtime.remember { mutableStateOf(true) }
++        onGloballyPositioned {
++                val group = it.parentLayoutCoordinates
++                last.value =
++                    group == null || it.positionInParent().y + it.size.height >= group.size.height - 1
++            }
++            .hairUnder(last.value)
++    }
++}
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsDimension.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsDimension.kt
+index a8a8cfc1e647..80d7380b067f 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsDimension.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsDimension.kt
+@@ -84,5 +84,6 @@ object SettingsDimension {
+     val illustrationPadding = paddingLarge
+     val illustrationCornerRadius = 28.dp
+ 
+-    val preferenceMinHeight = 72.dp
++    val preferenceMinHeight
++        get() = if (isAngelIos) 52.dp else 72.dp
+ }
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsRadius.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsRadius.kt
+index 853f0639948e..7c28d7ea2f7c 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsRadius.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsRadius.kt
+@@ -23,7 +23,8 @@ object SettingsRadius {
+     val extraSmall2 = 4.dp
+     val medium = 12.dp
+     val large1 = 16.dp
+-    val large2 = 20.dp
++    val large2
++        get() = if (isAngelIos) 26.dp else 20.dp
+     val large3 = 24.dp
+     val extraLarge1 = 28.dp
+ }
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsShape.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsShape.kt
+index 203dddd42974..9007bf95368c 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsShape.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsShape.kt
+@@ -21,10 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
+ 
+ object SettingsShape {
+     val CornerFull = CircleShape
+-    val CornerExtraSmall2 = RoundedCornerShape(SettingsRadius.extraSmall2)
++    val CornerExtraSmall2
++        get() = RoundedCornerShape(if (isAngelIos) SettingsRadius.none else SettingsRadius.extraSmall2)
+     val CornerMedium = RoundedCornerShape(SettingsRadius.medium)
+     val CornerLarge1 = RoundedCornerShape(SettingsRadius.large1)
+-    val CornerLarge2 = RoundedCornerShape(SettingsRadius.large2)
++    val CornerLarge2
++        get() = RoundedCornerShape(SettingsRadius.large2)
+     val CornerLarge3 = RoundedCornerShape(SettingsRadius.large3)
+     val CornerExtraLarge1 = RoundedCornerShape(SettingsRadius.extraLarge1)
+ }
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsTheme.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsTheme.kt
+index 03e8f7d2a2d8..837732494e42 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsTheme.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/SettingsTheme.kt
+@@ -21,6 +21,8 @@ import androidx.compose.material3.LocalContentColor
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.runtime.remember
++import androidx.compose.ui.platform.LocalContext
+ import com.android.settingslib.spa.framework.common.SpaEnvironmentFactory
+ 
+ /**
+@@ -29,9 +31,14 @@ import com.android.settingslib.spa.framework.common.SpaEnvironmentFactory
+ @Composable
+ fun SettingsTheme(content: @Composable () -> Unit) {
+     val isDarkTheme = isSystemInDarkTheme()
++    val context = LocalContext.current
++    remember(context) { AngelSpa.look(context) }
+ 
+     MaterialTheme(
+-        colorScheme = materialColorScheme(isDarkTheme),
++        colorScheme =
++            materialColorScheme(isDarkTheme).let {
++                if (isAngelIos) AngelSpa.colors(it, isDarkTheme) else it
++            },
+         typography = rememberSettingsTypography(),
+     ) {
+         CompositionLocalProvider(
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/preference/BaseLayout.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/preference/BaseLayout.kt
+index f0d509d786e0..70bcf709cd1a 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/preference/BaseLayout.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/preference/BaseLayout.kt
+@@ -36,12 +36,14 @@ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
+ import com.android.settingslib.spa.framework.compose.highlightBackground
+ import com.android.settingslib.spa.framework.compose.thenIf
++import com.android.settingslib.spa.framework.theme.AngelSpa
+ import com.android.settingslib.spa.framework.theme.SettingsDimension
+ import com.android.settingslib.spa.framework.theme.SettingsOpacity.alphaForEnabled
+ import com.android.settingslib.spa.framework.theme.SettingsShape
+ import com.android.settingslib.spa.framework.theme.SettingsSize
+ import com.android.settingslib.spa.framework.theme.SettingsSpace
+ import com.android.settingslib.spa.framework.theme.SettingsTheme
++import com.android.settingslib.spa.framework.theme.isAngelIos
+ import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
+ import com.android.settingslib.spa.widget.ui.LocalIsInCategory
+ import com.android.settingslib.spa.widget.ui.SettingsTitle
+@@ -74,6 +76,7 @@ internal fun BaseLayout(
+                         shape = SettingsShape.CornerExtraSmall2,
+                     )
+                 }
++                .thenIf(isAngelIos && LocalIsInCategory.current) { with(AngelSpa) { Modifier.hairUnlessLast() } }
+                 .padding(end = paddingEnd),
+         verticalAlignment = Alignment.CenterVertically,
+     ) {
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/scaffold/Actions.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/scaffold/Actions.kt
+index c51c52f4b09a..667a550d6900 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/scaffold/Actions.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/scaffold/Actions.kt
+@@ -31,7 +31,9 @@ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.tooling.preview.Preview
+ import com.android.settingslib.spa.framework.compose.LocalNavController
++import com.android.settingslib.spa.framework.theme.AngelSpa
+ import com.android.settingslib.spa.framework.theme.SettingsTheme
++import com.android.settingslib.spa.framework.theme.isAngelIos
+ import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
+ 
+ /** Action that navigates back to last page. */
+@@ -52,6 +54,10 @@ internal fun CollapseAction(onClick: () -> Unit) {
+ @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+ @Composable
+ private fun BackAction(contentDescription: String, onClick: () -> Unit) {
++    if (isAngelIos) {
++        AngelSpa.Back(contentDescription, onClick)
++        return
++    }
+     if (isSpaExpressiveEnabled) {
+         FilledTonalIconButton(
+             onClick = onClick, shape = IconButtonDefaults.smallRoundShape,
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/scaffold/SettingsTopAppBar.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/scaffold/SettingsTopAppBar.kt
+index 9772dca08b76..6c41742f9216 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/scaffold/SettingsTopAppBar.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/scaffold/SettingsTopAppBar.kt
+@@ -24,6 +24,8 @@ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.remember
+ import androidx.window.embedding.ActivityEmbeddingController
+ import com.android.settingslib.spa.framework.compose.localActivity
++import com.android.settingslib.spa.framework.theme.AngelSpa
++import com.android.settingslib.spa.framework.theme.isAngelIos
+ 
+ @OptIn(ExperimentalMaterial3Api::class)
+ @Composable
+@@ -33,6 +35,10 @@ internal fun SettingsTopAppBar(
+     isFirstLayerPageWhenEmbedded: Boolean,
+     actions: @Composable RowScope.() -> Unit,
+ ) {
++    if (isAngelIos) {
++        AngelSpa.Bar(title, { NavigationIcon(isFirstLayerPageWhenEmbedded) }, actions)
++        return
++    }
+     CustomizedLargeTopAppBar(
+         title = title,
+         navigationIcon = { NavigationIcon(isFirstLayerPageWhenEmbedded) },
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/Category.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/Category.kt
+index 60ca43bea551..653c380903c0 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/Category.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/Category.kt
+@@ -38,10 +38,12 @@ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.layout.onGloballyPositioned
+ import androidx.compose.ui.tooling.preview.Preview
+ import com.android.settingslib.spa.framework.compose.thenIf
++import com.android.settingslib.spa.framework.theme.AngelSpa
+ import com.android.settingslib.spa.framework.theme.SettingsDimension
+ import com.android.settingslib.spa.framework.theme.SettingsShape
+ import com.android.settingslib.spa.framework.theme.SettingsSpace
+ import com.android.settingslib.spa.framework.theme.SettingsTheme
++import com.android.settingslib.spa.framework.theme.isAngelIos
+ import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
+ import com.android.settingslib.spa.widget.preference.Preference
+ import com.android.settingslib.spa.widget.preference.PreferenceModel
+@@ -63,7 +65,7 @@ fun CategoryTitle(title: String) {
+                     else SettingsDimension.itemPaddingEnd,
+                 bottom = SettingsSpace.extraSmall4,
+             ),
+-        color = MaterialTheme.colorScheme.primary,
++        color = if (isAngelIos) AngelSpa.grey else MaterialTheme.colorScheme.primary,
+         style =
+             if (isSpaExpressiveEnabled) MaterialTheme.typography.labelLargeEmphasized
+             else MaterialTheme.typography.labelMedium,
+@@ -103,7 +105,7 @@ fun Category(
+                         Modifier.fillMaxWidth().clip(SettingsShape.CornerLarge2)
+                     },
+             verticalArrangement =
+-                if (isSpaExpressiveEnabled) Arrangement.spacedBy(SettingsSpace.extraSmall1)
++                if (isSpaExpressiveEnabled && !isAngelIos) Arrangement.spacedBy(SettingsSpace.extraSmall1)
+                 else Arrangement.Top,
+             content = { CompositionLocalProvider(LocalIsInCategory provides true) { content() } },
+         )
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/LazyCategory.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/LazyCategory.kt
+index 3ce0468af158..1168068f25a1 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/LazyCategory.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/LazyCategory.kt
+@@ -31,7 +31,9 @@ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.tooling.preview.Preview
+ import androidx.compose.ui.unit.Dp
++import com.android.settingslib.spa.framework.theme.AngelSpa
+ import com.android.settingslib.spa.framework.theme.SettingsRadius
++import com.android.settingslib.spa.framework.theme.isAngelIos
+ import com.android.settingslib.spa.framework.theme.SettingsSpace
+ import com.android.settingslib.spa.framework.theme.SettingsTheme
+ import com.android.settingslib.spa.widget.preference.Preference
+@@ -72,7 +74,8 @@ fun LazyCategory(
+                 end = SettingsSpace.small1,
+                 bottom = bottomPadding,
+             ),
+-        verticalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall1),
++        verticalArrangement =
++            Arrangement.spacedBy(if (isAngelIos) SettingsRadius.none else SettingsSpace.extraSmall1),
+         state = state,
+     ) {
+         item(contentType = "header") { header() }
+@@ -102,7 +105,8 @@ fun LazyCategory(
+             val topRadius = if (isFirstInGroup) SettingsRadius.large2 else SettingsRadius.none
+             val bottomRadius = if (isLastInGroup) SettingsRadius.large2 else SettingsRadius.none
+             val shape = RoundedCornerShape(topRadius, topRadius, bottomRadius, bottomRadius)
+-            Box(modifier = Modifier.clip(shape)) {
++            val hair = if (isAngelIos) with(AngelSpa) { Modifier.hairUnder(isLastInGroup) } else Modifier
++            Box(modifier = Modifier.clip(shape).then(hair)) {
+                 CompositionLocalProvider(LocalIsInCategory provides true) { content(index) }
+             }
+         }
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/Switch.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/Switch.kt
+index 8619f31ab0ac..31ee2e3b54db 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/Switch.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/Switch.kt
+@@ -28,6 +28,8 @@ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.remember
+ import androidx.compose.ui.Modifier
+ import com.android.settingslib.spa.framework.compose.contentDescription
++import com.android.settingslib.spa.framework.theme.AngelSpa
++import com.android.settingslib.spa.framework.theme.isAngelIos
+ import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
+ import com.android.settingslib.spa.framework.util.wrapOnSwitchWithLog
+ 
+@@ -39,6 +41,16 @@ internal fun SettingsSwitch(
+     onCheckedChange: ((newChecked: Boolean) -> Unit)? = null,
+     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+ ) {
++    if (isAngelIos) {
++        AngelSpa.Toggle(
++            checked == true,
++            checked != null && changeable(),
++            contentDescription,
++            interactionSource,
++            if (checked == null) null else wrapOnSwitchWithLog(onCheckedChange),
++        )
++        return
++    }
+     if (checked != null) {
+         Switch(
+             checked = checked,
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/Text.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/Text.kt
+index ab7e12aae064..43ba26b988a8 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/Text.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/ui/Text.kt
+@@ -31,9 +31,11 @@ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.tooling.preview.Preview
+ import androidx.compose.ui.unit.dp
+ import com.android.settingslib.spa.framework.compose.contentDescription
++import com.android.settingslib.spa.framework.theme.AngelSpa
+ import com.android.settingslib.spa.framework.theme.SettingsDimension
+ import com.android.settingslib.spa.framework.theme.SettingsOpacity.alphaForEnabled
+ import com.android.settingslib.spa.framework.theme.SettingsTheme
++import com.android.settingslib.spa.framework.theme.isAngelIos
+ import com.android.settingslib.spa.framework.theme.toMediumWeight
+ 
+ @Composable
+@@ -47,7 +49,9 @@ fun SettingsTitle(
+         modifier = Modifier
+             .padding(vertical = SettingsDimension.paddingTiny)
+             .contentDescription(contentDescription),
+-        style = MaterialTheme.typography.titleMedium.withWeight(useMediumWeight),
++        style =
++            if (isAngelIos) AngelSpa.rowText
++            else MaterialTheme.typography.titleMedium.withWeight(useMediumWeight),
+     )
+ }
+ 
 diff --git a/packages/SystemUI/Android.bp b/packages/SystemUI/Android.bp
 index 9382f88c38ef..e56425c13870 100644
 --- a/packages/SystemUI/Android.bp
@@ -535,6 +2388,146 @@ index cd3198c8edf3..c66fe0b00d88 100644
      <!-- Internet Dialog -->
      <style name="InternetDialog">
          <item name="android:layout_width">wrap_content</item>
+diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardPINView.java b/packages/SystemUI/src/com/android/keyguard/KeyguardPINView.java
+index 4bfb3b30fe76..bee9a8ec38b9 100644
+--- a/packages/SystemUI/src/com/android/keyguard/KeyguardPINView.java
++++ b/packages/SystemUI/src/com/android/keyguard/KeyguardPINView.java
+@@ -30,8 +30,10 @@ import android.animation.ValueAnimator;
+ import android.annotation.Nullable;
+ import android.content.Context;
+ import android.content.res.Configuration;
++import android.graphics.Canvas;
+ import android.util.AttributeSet;
+ import android.util.MathUtils;
++import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.animation.AnimationUtils;
+ import android.view.animation.Interpolator;
+@@ -42,6 +44,7 @@ import androidx.constraintlayout.widget.ConstraintSet;
+ 
+ import com.android.app.animation.Interpolators;
+ import com.android.settingslib.animation.DisappearAnimationUtils;
++import com.android.systemui.angel.AngelPasscode;
+ import com.android.systemui.res.R;
+ import com.android.systemui.statusbar.policy.DevicePostureController.DevicePostureInt;
+ 
+@@ -55,6 +58,7 @@ import java.util.List;
+  */
+ public class KeyguardPINView extends KeyguardPinBasedInputView {
+ 
++    private AngelPasscode mAngelPasscode;
+     ValueAnimator mAppearAnimator = ValueAnimator.ofFloat(0f, 1f);
+     private final DisappearAnimationUtils mDisappearAnimationUtils;
+     private final DisappearAnimationUtils mDisappearAnimationUtilsLocked;
+@@ -249,9 +253,33 @@ public class KeyguardPINView extends KeyguardPinBasedInputView {
+         }
+     }
+ 
++    @Override
++    protected void dispatchDraw(Canvas canvas) {
++        if (mAngelPasscode != null && mAngelPasscode.isOn()) {
++            mAngelPasscode.draw(canvas);
++        } else {
++            super.dispatchDraw(canvas);
++        }
++    }
++
++    @Override
++    public boolean onInterceptTouchEvent(MotionEvent event) {
++        return mAngelPasscode.isOn() || super.onInterceptTouchEvent(event);
++    }
++
++    @Override
++    public boolean onTouchEvent(MotionEvent event) {
++        return mAngelPasscode.isOn() ? mAngelPasscode.touch(event) : super.onTouchEvent(event);
++    }
++
++    AngelPasscode getAngelPasscode() {
++        return mAngelPasscode;
++    }
++
+     @Override
+     protected void onFinishInflate() {
+         super.onFinishInflate();
++        mAngelPasscode = new AngelPasscode(this);
+ 
+         mBouncerMessageArea = findViewById(R.id.bouncer_message_area);
+         mViews = new View[][]{
+diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardPasswordView.java b/packages/SystemUI/src/com/android/keyguard/KeyguardPasswordView.java
+index 413e525977f3..0223c4fbbcc0 100644
+--- a/packages/SystemUI/src/com/android/keyguard/KeyguardPasswordView.java
++++ b/packages/SystemUI/src/com/android/keyguard/KeyguardPasswordView.java
+@@ -38,6 +38,7 @@ import android.animation.ValueAnimator;
+ import android.app.ActivityManager;
+ import android.content.Context;
+ import android.content.res.ColorStateList;
++import android.graphics.Canvas;
+ import android.graphics.Insets;
+ import android.graphics.Rect;
+ import android.os.Trace;
+@@ -55,6 +56,7 @@ import com.android.app.animation.Interpolators;
+ import com.android.internal.widget.LockscreenCredential;
+ import com.android.internal.widget.TextViewInputDisabler;
+ import com.android.systemui.DejankUtils;
++import com.android.systemui.angel.AngelPassphrase;
+ import com.android.systemui.res.R;
+ import com.android.systemui.statusbar.policy.DevicePostureController;
+ 
+@@ -64,6 +66,7 @@ import com.android.systemui.statusbar.policy.DevicePostureController;
+  */
+ public class KeyguardPasswordView extends KeyguardAbsKeyInputView {
+ 
++    private AngelPassphrase mAngelPassphrase;
+     private TextView mPasswordEntry;
+     private TextViewInputDisabler mPasswordEntryDisabler;
+     private DisappearAnimationListener mDisappearAnimationListener;
+@@ -165,11 +168,21 @@ public class KeyguardPasswordView extends KeyguardAbsKeyInputView {
+         }
+     }
+ 
++    @Override
++    protected void onDraw(Canvas canvas) {
++        super.onDraw(canvas);
++        if (mAngelPassphrase != null) {
++            mAngelPassphrase.draw(canvas);
++        }
++    }
++
+     @Override
+     protected void onFinishInflate() {
+         super.onFinishInflate();
+ 
+         mPasswordEntry = findViewById(getPasswordTextViewId());
++        mAngelPassphrase = new AngelPassphrase(this);
++        mAngelPassphrase.dress();
+         mPasswordEntryDisabler = new TextViewInputDisabler(mPasswordEntry);
+ 
+         // EditText cursor can fail screenshot tests, so disable it when testing
+@@ -216,6 +229,7 @@ public class KeyguardPasswordView extends KeyguardAbsKeyInputView {
+ 
+     @Override
+     public void startAppearAnimation() {
++        mAngelPassphrase.dress();
+         // Reset state, and let IME animation reveal the view as it slides in, if one exists.
+         // It is possible for an IME to have no view, so provide a default animation since no
+         // calls to animateForIme would occur
+diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardPinViewController.java b/packages/SystemUI/src/com/android/keyguard/KeyguardPinViewController.java
+index 22d119a2cb28..81029a14e678 100644
+--- a/packages/SystemUI/src/com/android/keyguard/KeyguardPinViewController.java
++++ b/packages/SystemUI/src/com/android/keyguard/KeyguardPinViewController.java
+@@ -170,6 +170,12 @@ public class KeyguardPinViewController
+         } else {
+             mOkButton.setVisibility(View.VISIBLE);
+         }
++        mView.getAngelPasscode().setUp(
++                mOkButton.getVisibility() == View.VISIBLE ? 0 : (int) mPinLength,
++                () -> {
++                    getKeyguardSecurityCallback().reset();
++                    getKeyguardSecurityCallback().onCancelClicked();
++                });
+     }
+ 
+     /**
 diff --git a/packages/SystemUI/src/com/android/systemui/back/domain/interactor/BackActionInteractor.kt b/packages/SystemUI/src/com/android/systemui/back/domain/interactor/BackActionInteractor.kt
 index b8135343b243..6979285e02ad 100644
 --- a/packages/SystemUI/src/com/android/systemui/back/domain/interactor/BackActionInteractor.kt
@@ -601,6 +2594,78 @@ index 6463529a8901..33fab4712290 100644
      /** Inject into BiometricNotificationService */
      @Binds
      @IntoMap
+diff --git a/packages/SystemUI/src/com/android/systemui/dreams/DreamOverlayService.java b/packages/SystemUI/src/com/android/systemui/dreams/DreamOverlayService.java
+index cdcec2c9762b..d93adf583e95 100644
+--- a/packages/SystemUI/src/com/android/systemui/dreams/DreamOverlayService.java
++++ b/packages/SystemUI/src/com/android/systemui/dreams/DreamOverlayService.java
+@@ -634,7 +634,10 @@ public class DreamOverlayService extends android.service.dreams.DreamOverlayServ
+         // Touch monitor are also used with SceneContainer. See individual touch handlers for
+         // handling of SceneContainer.
+         mTouchMonitor = ambientTouchComponent.getTouchMonitor();
+-        mTouchMonitor.init();
++        final ComponentName angelDream = getDreamComponent();
++        if (angelDream == null || !angelDream.getPackageName().equals("org.theangelos.studio")) {
++            mTouchMonitor.init();
++        }
+ 
+         mStateController.setShouldShowComplications(shouldShowComplications());
+ 
+diff --git a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
+index 47fba2553467..5145dce28642 100644
+--- a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
++++ b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
+@@ -130,6 +130,7 @@ import com.android.keyguard.KeyguardUpdateMonitor;
+ import com.android.systemui.Flags;
+ import com.android.systemui.FontStyles;
+ import com.android.systemui.MultiListLayout.MultiListAdapter;
++import com.android.systemui.angel.AngelPower;
+ import com.android.systemui.animation.DialogCuj;
+ import com.android.systemui.animation.DialogTransitionAnimator;
+ import com.android.systemui.animation.Expandable;
+@@ -627,6 +628,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+      */
+     public void showOrHideDialog(boolean keyguardShowing, boolean isDeviceProvisioned,
+             @Nullable Expandable expandable, int displayId) {
++        if (AngelPower.toggle(mContext, mWindowManagerFuncs, true /* orHide */)) return;
+         mKeyguardShowing = keyguardShowing;
+         mDeviceProvisioned = isDeviceProvisioned;
+         if (mDelegate != null && mDelegate.isShowing()) {
+diff --git a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsImpl.java b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsImpl.java
+index 3e79acdbda8e..6060689605ec 100644
+--- a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsImpl.java
++++ b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsImpl.java
+@@ -18,6 +18,7 @@ import static android.app.StatusBarManager.DISABLE2_GLOBAL_ACTIONS;
+ 
+ import android.content.Context;
+ 
++import com.android.systemui.angel.AngelPower;
+ import com.android.systemui.plugins.GlobalActions;
+ import com.android.systemui.shade.ShadeController;
+ import com.android.systemui.statusbar.CommandQueue;
+@@ -63,6 +64,7 @@ public class GlobalActionsImpl implements GlobalActions, CommandQueue.Callbacks
+     @Override
+     public void showOrHideGlobalActions(GlobalActionsManager manager) {
+         if (mDisabled) return;
++        if (AngelPower.toggle(mContext, manager, true /* orHide */)) return;
+         mGlobalActionsDialog.showOrHideDialog(mKeyguardStateController.isShowing(),
+                 mDeviceProvisionedController.isDeviceProvisioned(), null /* view */,
+                 mContext.getDisplayId());
+@@ -71,6 +73,7 @@ public class GlobalActionsImpl implements GlobalActions, CommandQueue.Callbacks
+     @Override
+     public void showGlobalActions(GlobalActionsManager manager) {
+         if (mDisabled) return;
++        if (AngelPower.toggle(mContext, manager, false /* orHide */)) return;
+         mGlobalActionsDialog.showDialog(mKeyguardStateController.isShowing(),
+                 mDeviceProvisionedController.isDeviceProvisioned(), null /* view */,
+                 mContext.getDisplayId());
+@@ -87,6 +90,7 @@ public class GlobalActionsImpl implements GlobalActions, CommandQueue.Callbacks
+         if (displayId != mContext.getDisplayId() || disabled == mDisabled) return;
+         mDisabled = disabled;
+         if (disabled) {
++            AngelPower.dismiss();
+             mGlobalActionsDialog.dismissDialog();
+         }
+     }
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt b/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt
 index 2e1ae2ffbe3e..f62918f521a1 100644
 --- a/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt
@@ -732,6 +2797,30 @@ index b5763f1a01eb..3953f73de4ea 100644
                      }
  
                      @Override
+diff --git a/packages/SystemUI/src/com/android/systemui/media/controls/ui/view/MediaHost.kt b/packages/SystemUI/src/com/android/systemui/media/controls/ui/view/MediaHost.kt
+index f4174eda3c0d..2a9233d03472 100644
+--- a/packages/SystemUI/src/com/android/systemui/media/controls/ui/view/MediaHost.kt
++++ b/packages/SystemUI/src/com/android/systemui/media/controls/ui/view/MediaHost.kt
+@@ -20,6 +20,7 @@ import android.graphics.Rect
+ import android.util.ArraySet
+ import android.view.View
+ import android.view.View.OnAttachStateChangeListener
++import com.android.systemui.angel.AngelPanel
+ import com.android.systemui.media.controls.domain.pipeline.MediaDataManager
+ import com.android.systemui.media.controls.ui.controller.MediaCarouselController
+ import com.android.systemui.media.controls.ui.controller.MediaCarouselControllerLogger
+@@ -181,7 +182,10 @@ class MediaHost(
+     fun updateViewVisibility() {
+         val oldState = state.visible
+         state.visible =
+-            if (mediaCarouselController.isLockedAndHidden()) {
++            if (
++                mediaCarouselController.isLockedAndHidden() ||
++                    AngelPanel.hidesPlayer(hostView.context)
++            ) {
+                 false
+             } else if (showsOnlyActiveMedia) {
+                 mediaDataManager.hasActiveMedia()
 diff --git a/packages/SystemUI/src/com/android/systemui/media/remedia/ui/compose/Media.kt b/packages/SystemUI/src/com/android/systemui/media/remedia/ui/compose/Media.kt
 index e794506f7928..798732b0fd8d 100644
 --- a/packages/SystemUI/src/com/android/systemui/media/remedia/ui/compose/Media.kt
@@ -821,6 +2910,67 @@ index 8a083c19ad3a..9a0a6499c6d9 100644
  
          // Reduce the default touch slop to ensure that we can intercept the gesture
          // before the app starts to react to it.
+diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/NavigationHandle.java b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/NavigationHandle.java
+index 1b985d20cf78..235262b920df 100644
+--- a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/NavigationHandle.java
++++ b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/NavigationHandle.java
+@@ -99,9 +99,28 @@ public class NavigationHandle extends View implements ButtonInterface {
+         }
+     }
+ 
++    private boolean mAtHome;
++    private float mShown = 1f;
++    private android.animation.ValueAnimator mShowing;
++
++    /** It fades away there, where there is nothing to leave. */
++    public void setAtHome(boolean atHome) {
++        if (mAtHome == atHome) return;
++        mAtHome = atHome;
++        if (mShowing != null) mShowing.cancel();
++        mShowing = android.animation.ValueAnimator.ofFloat(mShown, atHome ? 0f : 1f);
++        mShowing.setDuration(220);
++        mShowing.addUpdateListener(a -> {
++            mShown = (float) a.getAnimatedValue();
++            invalidate();
++        });
++        mShowing.start();
++    }
++
+     @Override
+     protected void onDraw(Canvas canvas) {
+         super.onDraw(canvas);
++        if (mShown <= 0f) return;
+ 
+         // Draw that bar
+         int navHeight = getHeight();
+@@ -120,7 +139,10 @@ public class NavigationHandle extends View implements ButtonInterface {
+         float x = -additionalWidth;
+         float y = navHeight - mBottom - height + (additionalHeight / 2);
+         float adjustedRadius = height / 2;
++        final int alpha = mPaint.getAlpha();
++        mPaint.setAlpha((int) (alpha * mShown));
+         canvas.drawRoundRect(x, y, width, y + height, adjustedRadius, adjustedRadius, mPaint);
++        mPaint.setAlpha(alpha);
+     }
+ 
+     @Override
+diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java b/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
+index 75a441c0de2d..fed134282f9c 100644
+--- a/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
++++ b/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
+@@ -1213,6 +1213,12 @@ public class NavigationBar extends ViewController<NavigationBarView> implements
+         if (displayId != mDisplayId) {
+             return;
+         }
++        if (mView.getHomeHandle().getCurrentView()
++                instanceof com.android.systemui.navigationbar.gestural.NavigationHandle handle) {
++            handle.setAtHome("com.android.launcher3".equals(packageName)
++                    && android.provider.Settings.Secure.getInt(
++                            mContext.getContentResolver(), "angel_home_ios", 0) == 1);
++        }
+         boolean nbModeChanged = false;
+         if (mAppearance != appearance) {
+             mAppearance = appearance;
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 index 7e5adc5b30bf..5de1b721d25f 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
@@ -969,8 +3119,59 @@ index e990d9d110d5..e9712cb82a58 100644
      Column(modifier) {
          gridLayout.EditTileGrid(
              tiles,
+diff --git a/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ScreenshotShelfViewBinder.kt b/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ScreenshotShelfViewBinder.kt
+index 8499653bf93e..8cc473a1ee58 100644
+--- a/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ScreenshotShelfViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ScreenshotShelfViewBinder.kt
+@@ -20,6 +20,7 @@ import android.content.res.Configuration
+ import android.graphics.Bitmap
+ import android.graphics.Matrix
+ import android.graphics.Rect
++import android.graphics.drawable.GradientDrawable
+ import android.util.LayoutDirection
+ import android.view.LayoutInflater
+ import android.view.View
+@@ -39,6 +40,7 @@ import com.android.systemui.screenshot.ui.SwipeGestureListener
+ import com.android.systemui.screenshot.ui.viewmodel.ActionButtonViewModel
+ import com.android.systemui.screenshot.ui.viewmodel.AnimationState
+ import com.android.systemui.screenshot.ui.viewmodel.ScreenshotViewModel
++import com.android.internal.app.AngelDialog
+ import com.android.systemui.util.children
+ import javax.inject.Inject
+ import kotlinx.coroutines.Dispatchers
+@@ -70,6 +72,21 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
+         val previewViewBlur: ImageView = view.requireViewById(R.id.screenshot_preview_blur)
+         val previewBorder = view.requireViewById<View>(R.id.screenshot_preview_border)
+         previewView.clipToOutline = true
++        if (AngelDialog.isOn(view.context)) {
++            val dp = view.resources.displayMetrics.density
++            for (picture in listOf(previewView, previewViewBlur)) {
++                picture.background =
++                    GradientDrawable().apply {
++                        cornerRadius = 13 * dp
++                        setColor(android.graphics.Color.WHITE)
++                    }
++            }
++            previewBorder.background =
++                GradientDrawable().apply {
++                    cornerRadius = 17 * dp
++                    setColor(android.graphics.Color.WHITE)
++                }
++        }
+         previewViewBlur.clipToOutline = true
+         val actionsContainer: LinearLayout = view.requireViewById(R.id.screenshot_actions)
+         val scrollingScrim: ImageView = view.requireViewById(R.id.screenshot_scrolling_scrim)
+@@ -167,6 +184,8 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
+         view: ScreenshotShelfView,
+         layoutInflater: LayoutInflater,
+     ) {
++        // In iOS there is only the picture: a touch opens it.
++        if (AngelDialog.isOn(view.context)) return
+         val actionsContainer: LinearLayout = view.requireViewById(R.id.screenshot_actions)
+         val visibleActions =
+             actions.filter {
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
-index 90f9eeb1868e..d0ab6f20dc90 100644
+index 90f9eeb1868e..f01335fdf23e 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 +++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 @@ -99,6 +99,7 @@ import com.android.keyguard.KeyguardUnfoldTransition;
@@ -981,7 +3182,16 @@ index 90f9eeb1868e..d0ab6f20dc90 100644
  import com.android.systemui.Dumpable;
  import com.android.systemui.Flags;
  import com.android.systemui.Gefingerpoken;
-@@ -1832,6 +1833,9 @@ public final class NotificationPanelViewController implements
+@@ -1594,6 +1595,8 @@ public final class NotificationPanelViewController implements
+     }
+ 
+     private boolean shouldExpandWhenNotFlinging() {
++        // The grid is whole at half the way, so it stays from half of that.
++        if (AngelPanel.hidesNotices) return getExpandedFraction() > 0.25f;
+         if (getExpandedFraction() > 0.5f) {
+             return true;
+         }
+@@ -1832,6 +1835,9 @@ public final class NotificationPanelViewController implements
  
      @VisibleForTesting
      boolean canCollapsePanelOnTouch() {
@@ -991,7 +3201,7 @@ index 90f9eeb1868e..d0ab6f20dc90 100644
          if (!mQsController.getExpanded() && mBarState == KEYGUARD) {
              return true;
          }
-@@ -1844,6 +1848,11 @@ public final class NotificationPanelViewController implements
+@@ -1844,6 +1850,11 @@ public final class NotificationPanelViewController implements
      }
  
      int getMaxPanelHeight() {
@@ -1003,7 +3213,7 @@ index 90f9eeb1868e..d0ab6f20dc90 100644
          int min = mStatusBarMinHeight;
          if (!(mBarState == KEYGUARD)
                  && mNotificationStackScrollLayoutController.getNotGoneChildCount() == 0) {
-@@ -1913,6 +1922,9 @@ public final class NotificationPanelViewController implements
+@@ -1913,6 +1924,9 @@ public final class NotificationPanelViewController implements
              } else if (isKeyguardShowing()) {
                  // On Keyguard, interpolate the QS expansion linearly to the panel expansion
                  qsExpansionFraction = expandedHeight / (getMaxPanelHeight());
@@ -1218,6 +3428,58 @@ index 65c933463bfc..eb62744dbe9a 100644
          return (state == StatusBarState.SHADE || state == StatusBarState.SHADE_LOCKED) &&
              !keyguardStateController.isKeyguardFadingAway
      }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/chips/ui/compose/OngoingActivityChips.kt b/packages/SystemUI/src/com/android/systemui/statusbar/chips/ui/compose/OngoingActivityChips.kt
+index ddbb47938059..ae9947611729 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/chips/ui/compose/OngoingActivityChips.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/chips/ui/compose/OngoingActivityChips.kt
+@@ -63,6 +63,12 @@ fun OngoingActivityChips(
+         }
+     }
+ 
++    val context = androidx.compose.ui.platform.LocalContext.current
++    if (com.android.systemui.angel.AngelIsland.takesChips(context)) {
++        com.android.systemui.angel.AngelIsland.Follow(chips.active, iconViewStore)
++        return
++    }
++
+     val activeChips = chips.active
+     if (activeChips.isNotEmpty()) {
+         // For performance reasons, only create the Row if we have chips. See b/401241197.
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/events/SystemEventCoordinator.kt b/packages/SystemUI/src/com/android/systemui/statusbar/events/SystemEventCoordinator.kt
+index ffe29916f2a7..61176b051a84 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/events/SystemEventCoordinator.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/events/SystemEventCoordinator.kt
+@@ -112,7 +112,13 @@ constructor(
+     fun notifyPrivacyItemsChanged(showAnimation: Boolean = true) {
+         // Disabling animation in case that the privacy indicator is implemented as a status bar
+         // chip
+-        val shouldShowAnimation = showAnimation && !Flags.expandedPrivacyIndicatorsOnLargeScreen()
++        val dotAlone =
++            com.android.systemui.angel.AngelDot.takes(
++                context,
++                privacyStateListener.currentPrivacyItems,
++            )
++        val shouldShowAnimation =
++            showAnimation && !dotAlone && !Flags.expandedPrivacyIndicatorsOnLargeScreen()
+         val event = PrivacyEvent(shouldShowAnimation)
+         event.privacyItems = privacyStateListener.currentPrivacyItems
+         event.contentDescription = run {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/events/ui/view/PrivacyDotView.kt b/packages/SystemUI/src/com/android/systemui/statusbar/events/ui/view/PrivacyDotView.kt
+index d051ec1bd400..a97237574646 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/events/ui/view/PrivacyDotView.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/events/ui/view/PrivacyDotView.kt
+@@ -31,6 +31,11 @@ class PrivacyDotView(context: Context, attrs: AttributeSet) :
+ 
+     private val boundsRect = Rect()
+ 
++    override fun setVisibility(visibility: Int) {
++        super.setVisibility(visibility)
++        com.android.systemui.angel.AngelDot.tint(this)
++    }
++
+     override fun shouldInterceptTouch(): Boolean =
+         Flags.statusBarScreenDecorTouchHandlingFix() && isVisible
+ 
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayoutController.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayoutController.java
 index f65c4fdebb24..ad844bf8cde2 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayoutController.java
@@ -1248,7 +3510,7 @@ index f65c4fdebb24..ad844bf8cde2 100644
          }
      }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
-index 433bccf4c010..0d20a7a2d485 100644
+index 433bccf4c010..4fdc3acdbb25 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 @@ -57,6 +57,7 @@ import com.android.keyguard.KeyguardUpdateMonitor;
@@ -1259,11 +3521,14 @@ index 433bccf4c010..0d20a7a2d485 100644
  import com.android.systemui.animation.ShadeInterpolation;
  import com.android.systemui.bouncer.shared.constants.KeyguardBouncerConstants;
  import com.android.systemui.bouncer.ui.BouncerColors;
-@@ -1086,6 +1087,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -1086,6 +1087,14 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                                          mPanelExpansionFraction);
                      }
                  }
-+                if (AngelPanel.hidesNotices) mNotificationsAlpha = 0;
++                if (AngelPanel.hidesNotices) {
++                    mNotificationsAlpha = 0;
++                    mBehindAlpha = Math.min(1, mBehindAlpha * AngelPanel.getVeil());
++                }
 +                if (AngelPanel.coversShade()) {
 +                    mBehindAlpha = 0;
 +                    mNotificationsAlpha = 0;
@@ -1271,7 +3536,7 @@ index 433bccf4c010..0d20a7a2d485 100644
                  mBehindTint = mState.getBehindTint();
                  mInFrontAlpha = 0;
              }
-@@ -1342,8 +1348,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -1342,8 +1351,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
          }
  
          setScrimAlpha(mScrimInFront, mInFrontAlpha);
@@ -1282,7 +3547,7 @@ index 433bccf4c010..0d20a7a2d485 100644
  
          // The animation could have all already finished, let's call onFinished just in case
          onFinished(mState);
-@@ -1480,6 +1486,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -1480,6 +1489,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
      }
  
      private float getCurrentScrimAlpha(View scrim) {
@@ -1315,6 +3580,26 @@ index 7366cbce9081..d1d0ce95969c 100644
          }
  
          /**
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/binder/HomeStatusBarViewBinder.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/binder/HomeStatusBarViewBinder.kt
+index dc70408bf5b6..3773cbf651c0 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/binder/HomeStatusBarViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/binder/HomeStatusBarViewBinder.kt
+@@ -352,7 +352,14 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
+ 
+                 launch {
+                     viewModel.isNotificationIconContainerVisible.collect {
+-                        notificationIconsArea.adjustVisibility(it)
++                        val bare =
++                            android.provider.Settings.Secure.getInt(
++                                notificationIconsArea.context.contentResolver,
++                                "angel_home_ios",
++                                0,
++                            ) == 1
++                        if (bare) notificationIconsArea.visibility = View.GONE
++                        else notificationIconsArea.adjustVisibility(it)
+                     }
+                 }
+ 
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java b/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
 index 0922292e6fe5..9bd339aa72f3 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
@@ -1386,6 +3671,88 @@ index 0922292e6fe5..9bd339aa72f3 100644
          }
      }
  
+diff --git a/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java b/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
+index ea7a1925d5ef..c250a0fbbcd7 100644
+--- a/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
++++ b/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
+@@ -68,6 +68,8 @@ import androidx.annotation.NonNull;
+ import androidx.annotation.VisibleForTesting;
+ 
+ import com.android.systemui.CoreStartable;
++import com.android.systemui.angel.AngelApps;
++import com.android.systemui.angel.AngelPaint;
+ import com.android.systemui.Dumpable;
+ import com.android.systemui.broadcast.BroadcastDispatcher;
+ import com.android.systemui.dagger.SysUISingleton;
+@@ -521,6 +523,18 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+                     }
+                 },
+                 UserHandle.USER_ALL);
++        mSecureSettings.registerContentObserverForUserSync(
++                AngelPaint.WORN,
++                false,
++                new ContentObserver(mBgHandler) {
++                    @Override
++                    public void onChange(boolean selfChange) {
++                        reevaluateSystemTheme(true /* forceReload */);
++                        AngelApps.apply(mContext, mUserTracker.getUserId());
++                    }
++                },
++                UserHandle.USER_ALL);
++        mBgHandler.post(() -> AngelApps.apply(mContext, mUserTracker.getUserId()));
+         int userId = mUserTracker.getUserId();
+         UiModeManager uiModeManager = mUiModeManagerProvider.forUser(UserHandle.of(userId));
+         uiModeManager.addContrastChangeListener(mMainExecutor, mContrastChangeListener);
+@@ -734,9 +748,11 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+             String prefix = "android:color/system_" + p.first;
+ 
+             overlay.setResourceValue(prefix + "_light", TYPE_INT_COLOR_ARGB8,
+-                    p.second.getArgb(mLightColorScheme.getMaterialScheme()), null);
++                    AngelPaint.of(mContext, p.first, false,
++                            p.second.getArgb(mLightColorScheme.getMaterialScheme())), null);
+             overlay.setResourceValue(prefix + "_dark", TYPE_INT_COLOR_ARGB8,
+-                    p.second.getArgb(mDarkColorScheme.getMaterialScheme()), null);
++                    AngelPaint.of(mContext, p.first, true,
++                            p.second.getArgb(mDarkColorScheme.getMaterialScheme())), null);
+         });
+     }
+ 
+@@ -746,6 +762,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+      * @param managedProfiles List of managed profiles for this user.
+      */
+     private boolean colorSchemeIsApplied(Set<UserHandle> managedProfiles) {
++        if (AngelPaint.isWorn(mContext)) return AngelPaint.isApplied(mContext);
+         final ArraySet<UserHandle> allProfiles = new ArraySet<>(managedProfiles);
+         allProfiles.add(UserHandle.SYSTEM);
+         for (UserHandle userHandle : allProfiles) {
+diff --git a/packages/SystemUI/src/com/android/systemui/volume/dialog/domain/interactor/VolumeDialogVisibilityInteractor.kt b/packages/SystemUI/src/com/android/systemui/volume/dialog/domain/interactor/VolumeDialogVisibilityInteractor.kt
+index 847059777f7a..40750b39555a 100644
+--- a/packages/SystemUI/src/com/android/systemui/volume/dialog/domain/interactor/VolumeDialogVisibilityInteractor.kt
++++ b/packages/SystemUI/src/com/android/systemui/volume/dialog/domain/interactor/VolumeDialogVisibilityInteractor.kt
+@@ -20,6 +20,7 @@ import android.annotation.SuppressLint
+ import android.provider.Settings
+ import android.view.accessibility.AccessibilityManager
+ import com.android.systemui.accessibility.data.repository.AccessibilityRepository
++import com.android.systemui.angel.AngelVolume
+ import com.android.systemui.plugins.VolumeDialogController
+ import com.android.systemui.shade.domain.interactor.ShadeInteractor
+ import com.android.systemui.shared.settings.data.repository.SecureSettingsRepository
+@@ -88,6 +89,7 @@ constructor(
+             .stateIn(coroutineScope, SharingStarted.Eagerly, Invisible)
+ 
+     init {
++        AngelVolume.follow(coroutineScope, stateInteractor.volumeDialogState)
+         merge(
+                 mutableDismissDialogEvents.mapLatest {
+                     delay(computeTimeout())
+@@ -97,6 +99,7 @@ constructor(
+             )
+             .mapNotNull { event ->
+                 val visibilityModel = event.toVisibilityModel()
++                if (visibilityModel is Visible && AngelVolume.show(controller)) return@mapNotNull null
+ 
+                 // If volume slider in QS is not supposed to be shown, or if the event doesn't map
+                 // to a Visible state, then we don't need to check for QS visibility.
 diff --git a/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt b/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt
 index 3b5a8e93db81..ebb3880a20af 100644
 --- a/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt

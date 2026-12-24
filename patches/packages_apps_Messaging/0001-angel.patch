@@ -1,0 +1,1663 @@
+diff --git a/res/drawable/angel_compose.xml b/res/drawable/angel_compose.xml
+new file mode 100644
+index 0000000..e211e1b
+--- /dev/null
++++ b/res/drawable/angel_compose.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M11,5H7A3,3 0,0 0,4 8V17A3,3 0,0 0,7 20H16A3,3 0,0 0,19 17V13M9.6,14.4L10.3,11.5L18.2,3.6A1.55,1.55 0,0 1,20.4 5.8L12.5,13.7Z"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2.2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/res/drawable/angel_find.xml b/res/drawable/angel_find.xml
+new file mode 100644
+index 0000000..0dee7f8
+--- /dev/null
++++ b/res/drawable/angel_find.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M10.6,4A6.6,6.6 0,1 1,10.6 17.2A6.6,6.6 0,1 1,10.6 4ZM15.4,15.4L20,20"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2.2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/res/drawable/angel_go.xml b/res/drawable/angel_go.xml
+new file mode 100644
+index 0000000..88f2c30
+--- /dev/null
++++ b/res/drawable/angel_go.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M9,5L16,12L9,19"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2.2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/res/drawable/angel_plus.xml b/res/drawable/angel_plus.xml
+new file mode 100644
+index 0000000..0503ced
+--- /dev/null
++++ b/res/drawable/angel_plus.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,5.5V18.5M5.5,12H18.5"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2.2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/res/drawable/angel_up.xml b/res/drawable/angel_up.xml
+new file mode 100644
+index 0000000..4421552
+--- /dev/null
++++ b/res/drawable/angel_up.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,18V6.4M7,11.2L12,6.2L17,11.2"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2.2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/res/values-es/angel_strings.xml b/res/values-es/angel_strings.xml
+new file mode 100644
+index 0000000..3115f5f
+--- /dev/null
++++ b/res/values-es/angel_strings.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="angel_search">Buscar</string>
++</resources>
+diff --git a/res/values/angel_ids.xml b/res/values/angel_ids.xml
+new file mode 100644
+index 0000000..b0fdb29
+--- /dev/null
++++ b/res/values/angel_ids.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <item name="angel_dressed" type="id" />
++    <item name="angel_face" type="id" />
++</resources>
+diff --git a/res/values/angel_strings.xml b/res/values/angel_strings.xml
+new file mode 100644
+index 0000000..e218cbb
+--- /dev/null
++++ b/res/values/angel_strings.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="angel_search">Search</string>
++</resources>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 4dee609..06ae4f2 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -17,7 +17,7 @@
+ -->
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <!-- The name of the application as it appears under the main Launcher icon and in various activity titles -->
+-    <string name="app_name">Messaging</string>
++    <string name="app_name">Messages</string>
+ 
+     <!-- The name of the application as it appears in external share intent dialogs -->
+     <string name="share_intent_label">Messaging</string>
+diff --git a/src/com/android/messaging/AngelSheet.java b/src/com/android/messaging/AngelSheet.java
+new file mode 100644
+index 0000000..611c584
+--- /dev/null
++++ b/src/com/android/messaging/AngelSheet.java
+@@ -0,0 +1,501 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.messaging;
++
++import android.app.Activity;
++import android.app.Application;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Rect;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.InsetDrawable;
++import android.graphics.drawable.RippleDrawable;
++import android.graphics.drawable.StateListDrawable;
++import android.os.Bundle;
++import android.provider.Settings;
++import android.util.TypedValue;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.WindowInsetsController;
++import android.widget.CompoundButton;
++import android.widget.ImageButton;
++import android.widget.ImageView;
++import android.widget.RelativeLayout;
++import android.widget.TextView;
++
++import androidx.preference.ListPreference;
++import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++import androidx.preference.PreferenceGroupAdapter;
++import androidx.recyclerview.widget.RecyclerView;
++
++import com.google.android.material.appbar.AppBarLayout;
++import com.google.android.material.appbar.CollapsingToolbarLayout;
++import com.google.android.material.materialswitch.MaterialSwitch;
++
++import java.util.Collections;
++import java.util.Set;
++import java.util.WeakHashMap;
++
++/** The pages of settings of this app: rows in cards over a ground, as in the rest of the phone. */
++@SuppressWarnings("RestrictedApi")
++public final class AngelSheet implements Application.ActivityLifecycleCallbacks {
++    private final Set<View> mSeen = Collections.newSetFromMap(new WeakHashMap<>());
++
++    private AngelSheet() {}
++
++    public static void watch(Application app) {
++        app.registerActivityLifecycleCallbacks(new AngelSheet());
++    }
++
++    private static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static int dp(Context context, float value) {
++        return Math.round(value * context.getResources().getDisplayMetrics().density);
++    }
++
++    private static int ink(Context context) {
++        return isDark(context) ? Color.WHITE : Color.BLACK;
++    }
++
++    private static int grey(Context context) {
++        return isDark(context) ? 0xFF98989F : 0xFF85858B;
++    }
++
++    private static int ground(Context context) {
++        return isDark(context) ? Color.BLACK : 0xFFF2F2F7;
++    }
++
++    @Override
++    public void onActivityResumed(Activity activity) {
++        final String name = activity.getClass().getSimpleName();
++        if (!name.contains("Setting") && !name.contains("Preference")) return;
++        if (Settings.Secure.getInt(activity.getContentResolver(), "angel_home_ios", 0) != 1) return;
++        final View decor = activity.getWindow().getDecorView();
++        if (!mSeen.add(decor)) return;
++        decor.getViewTreeObserver().addOnPreDrawListener(() -> {
++            final RecyclerView list = list(decor);
++            if (list != null) {
++                page(activity, decor, list);
++                rows(list, (PreferenceGroupAdapter) list.getAdapter());
++            }
++            return true;
++        });
++    }
++
++    private static RecyclerView list(View view) {
++        if (view instanceof RecyclerView) {
++            final RecyclerView list = (RecyclerView) view;
++            return list.getAdapter() instanceof PreferenceGroupAdapter ? list : null;
++        }
++        if (!(view instanceof ViewGroup) || view.getVisibility() != View.VISIBLE) return null;
++        for (int i = ((ViewGroup) view).getChildCount() - 1; i >= 0; i--) {
++            final RecyclerView found = list(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    // The page
++
++    private void page(Activity activity, View decor, RecyclerView list) {
++        if (mSeen.add(list)) {
++            final int ground = ground(activity);
++            activity.getWindow().setStatusBarColor(Color.TRANSPARENT);
++            activity.getWindow().setNavigationBarColor(Color.TRANSPARENT);
++            activity.getWindow().setNavigationBarContrastEnforced(false);
++            final int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
++            decor.getWindowInsetsController()
++                    .setSystemBarsAppearance(isDark(activity) ? 0 : light, light);
++            decor.setBackgroundColor(ground);
++            for (View up = list; up != decor && up != null; up = (View) up.getParent()) {
++                up.setBackgroundColor(ground);
++                if (up == list) continue;
++                // Each app leaves a different margin at the sides, and the cards bring theirs.
++                up.setPadding(0, up.getPaddingTop(), 0, up.getPaddingBottom());
++                if (up.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
++                    final ViewGroup.MarginLayoutParams lp =
++                            (ViewGroup.MarginLayoutParams) up.getLayoutParams();
++                    if (lp.getMarginStart() != 0 || lp.leftMargin != 0) {
++                        lp.setMarginStart(0);
++                        lp.leftMargin = 0;
++                        up.setLayoutParams(lp);
++                    }
++                }
++            }
++            list.setPadding(0, 0, 0, Math.max(list.getPaddingBottom(), dp(activity, 40)));
++            list.setClipToPadding(false);
++            list.setVerticalScrollBarEnabled(false);
++            while (list.getItemDecorationCount() > 0) list.removeItemDecorationAt(0);
++            list.addItemDecoration(new Cards(activity));
++        }
++        final ViewGroup bar = bar(decor);
++        if (bar != null) bar(activity, decor, bar);
++    }
++
++    private static ViewGroup bar(View view) {
++        if (!(view instanceof ViewGroup) || view instanceof RecyclerView) return null;
++        if (view instanceof android.widget.Toolbar
++                || view instanceof androidx.appcompat.widget.Toolbar) {
++            return view.getVisibility() == View.VISIBLE ? (ViewGroup) view : null;
++        }
++        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++            final ViewGroup found = bar(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    private void bar(Activity activity, View decor, ViewGroup bar) {
++        final int ink = ink(activity);
++        if (mSeen.add(bar)) {
++            for (View up = bar; up != decor && up.getParent() instanceof View;
++                    up = (View) up.getParent()) {
++                up.setBackgroundColor(ground(activity));
++                up.setElevation(0);
++                up.setStateListAnimator(null);
++                if (up instanceof CollapsingToolbarLayout) {
++                    final CollapsingToolbarLayout large = (CollapsingToolbarLayout) up;
++                    large.setTitleEnabled(false);
++                    large.setContentScrim(null);
++                    large.setStatusBarScrim(null);
++                    final ViewGroup.LayoutParams lp = large.getLayoutParams();
++                    lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
++                    if (lp instanceof AppBarLayout.LayoutParams) {
++                        ((AppBarLayout.LayoutParams) lp).setScrollFlags(0);
++                    }
++                    large.setLayoutParams(lp);
++                }
++            }
++        }
++        for (int i = 0; i < bar.getChildCount(); i++) {
++            final View child = bar.getChildAt(i);
++            if (child instanceof ImageButton) {
++                if (!mSeen.add(child)) continue;
++                final GradientDrawable disc = new GradientDrawable();
++                disc.setShape(GradientDrawable.OVAL);
++                disc.setColor(isDark(activity) ? 0xFF1F1F22 : Color.WHITE);
++                disc.setStroke(Math.max(1, dp(activity, 0.7f)),
++                        isDark(activity) ? 0x30FFFFFF : 0x14000000);
++                final int in = dp(activity, 7);
++                child.setBackground(new InsetDrawable(disc, in));
++                child.setPadding(0, 0, 0, 0);
++                child.setTranslationX(dp(activity, 8));
++                ((ImageButton) child).setScaleType(ImageView.ScaleType.CENTER);
++                ((ImageButton) child).setImageDrawable(new Sign(activity, ink, true));
++            } else if (child instanceof TextView) {
++                final TextView title = (TextView) child;
++                if (title.getTypeface() == null || title.getTypeface().getWeight() != 600) {
++                    title.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++                    title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++                    title.setTextColor(ink);
++                }
++                final float to = bar.getWidth() / 2f - title.getLeft() - title.getWidth() / 2f;
++                if (Math.abs(to - title.getTranslationX()) > 1) title.setTranslationX(to);
++            }
++        }
++    }
++
++    // The rows
++
++    private static boolean isRow(PreferenceGroupAdapter adapter, int at) {
++        return at >= 0 && at < adapter.getItemCount()
++                && !(adapter.getItem(at) instanceof PreferenceCategory);
++    }
++
++    private static boolean leads(Preference row) {
++        return row.isSelectable() && (row.getFragment() != null || row.getIntent() != null
++                || row.getOnPreferenceClickListener() != null || row instanceof ListPreference);
++    }
++
++    private void rows(RecyclerView list, PreferenceGroupAdapter adapter) {
++        for (int i = 0; i < list.getChildCount(); i++) {
++            final View row = list.getChildAt(i);
++            final int at = list.getChildAdapterPosition(row);
++            if (at < 0 || at >= adapter.getItemCount()) continue;
++            final Preference what = adapter.getItem(at);
++            final Context context = row.getContext();
++            final TextView title = row.findViewById(android.R.id.title);
++            final TextView words = row.findViewById(android.R.id.summary);
++            if (what instanceof PreferenceCategory) {
++                if (row.getBackground() != null) row.setBackground(null);
++                if (title == null) continue;
++                row.setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 6));
++                row.setMinimumHeight(0);
++                look(title, grey(context), 15, 600);
++                continue;
++            }
++            final boolean top = !isRow(adapter, at - 1);
++            final boolean bottom = !isRow(adapter, at + 1);
++            // The bindings put their own ground back.
++            if (!(row.getBackground() instanceof Plate)
++                    || !((Plate) row.getBackground()).is(top, bottom)) {
++                row.setBackground(new Plate(context, top, bottom));
++            }
++            final CompoundButton turn = turn(row);
++            if (turn != null) dress(turn);
++            final int end = turn == null && leads(what) ? 36 : 14;
++            if (row.getPaddingRight() != dp(context, end)) {
++                row.setPadding(dp(context, 16), 0, dp(context, end), 0);
++            }
++            row.setMinimumHeight(dp(context, 52));
++            if (title != null) look(title, ink(context), 17, 400);
++            if (words == null) continue;
++            final boolean aside = turn == null && title != null
++                    && words.getVisibility() == View.VISIBLE
++                    && words.length() > 0 && words.length() < 18 && title.length() < 24;
++            look(words, grey(context), aside ? 17 : 13, 400);
++            place(title, words, aside);
++        }
++    }
++
++    /** What is chosen goes at the end of the row, if it fits. */
++    private static void place(TextView title, TextView words, boolean aside) {
++        if (!(words.getLayoutParams() instanceof RelativeLayout.LayoutParams)
++                || !(title.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
++            return;
++        }
++        final RelativeLayout.LayoutParams lp =
++                (RelativeLayout.LayoutParams) words.getLayoutParams();
++        final boolean now = lp.getRule(RelativeLayout.ALIGN_PARENT_END) == RelativeLayout.TRUE;
++        if (now == aside) return;
++        final RelativeLayout.LayoutParams own =
++                (RelativeLayout.LayoutParams) title.getLayoutParams();
++        if (aside) {
++            lp.removeRule(RelativeLayout.BELOW);
++            lp.removeRule(RelativeLayout.ALIGN_START);
++            lp.removeRule(RelativeLayout.ALIGN_LEFT);
++            lp.addRule(RelativeLayout.ALIGN_PARENT_END);
++            lp.addRule(RelativeLayout.CENTER_VERTICAL);
++            own.addRule(RelativeLayout.CENTER_VERTICAL);
++        } else {
++            lp.removeRule(RelativeLayout.ALIGN_PARENT_END);
++            lp.removeRule(RelativeLayout.CENTER_VERTICAL);
++            own.removeRule(RelativeLayout.CENTER_VERTICAL);
++            lp.addRule(RelativeLayout.BELOW, title.getId());
++            lp.addRule(RelativeLayout.ALIGN_START, title.getId());
++        }
++        words.setLayoutParams(lp);
++        title.setLayoutParams(own);
++    }
++
++    private static void look(TextView view, int color, int size, int weight) {
++        final float px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size,
++                view.getResources().getDisplayMetrics());
++        if (Math.abs(view.getTextSize() - px) > 0.5f) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
++        final int shown = view.isEnabled() ? color : (color & 0xFFFFFF) | 0x59000000;
++        if (view.getCurrentTextColor() != shown) view.setTextColor(shown);
++        if (view.getTypeface() == null || view.getTypeface().getWeight() != weight) {
++            view.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++        }
++        if (view.isAllCaps()) view.setAllCaps(false);
++    }
++
++    private static CompoundButton turn(View view) {
++        if (view instanceof androidx.appcompat.widget.SwitchCompat
++                || view instanceof android.widget.Switch) {
++            return (CompoundButton) view;
++        }
++        if (!(view instanceof ViewGroup)) return null;
++        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++            final CompoundButton found = turn(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    private void dress(CompoundButton turn) {
++        if (!mSeen.add(turn)) return;
++        final Context context = turn.getContext();
++        final boolean dark = isDark(context);
++        final StateListDrawable track = new StateListDrawable();
++        track.addState(new int[] {android.R.attr.state_checked},
++                pill(context, 64, 28, dark ? 0xFF30D158 : 0xFF34C759));
++        track.addState(new int[] {}, pill(context, 64, 28, dark ? 0xFF39393D : 0xFFE4E4E7));
++        track.setExitFadeDuration(220);
++        final int edge = dp(context, 2);
++        final Drawable thumb =
++                new InsetDrawable(pill(context, 28, 24, Color.WHITE), edge, edge, edge, edge);
++        turn.setBackground(null);
++        if (turn instanceof MaterialSwitch) {
++            ((MaterialSwitch) turn).setTrackDecorationDrawable(null);
++            ((MaterialSwitch) turn).setThumbIconDrawable(null);
++        }
++        if (turn instanceof androidx.appcompat.widget.SwitchCompat) {
++            final androidx.appcompat.widget.SwitchCompat view =
++                    (androidx.appcompat.widget.SwitchCompat) turn;
++            view.setTrackTintList(null);
++            view.setThumbTintList(null);
++            view.setTrackDrawable(track);
++            view.setThumbDrawable(thumb);
++            view.setSwitchMinWidth(dp(context, 64));
++        } else {
++            final android.widget.Switch view = (android.widget.Switch) turn;
++            view.setTrackTintList(null);
++            view.setThumbTintList(null);
++            view.setTrackDrawable(track);
++            view.setThumbDrawable(thumb);
++            view.setSwitchMinWidth(dp(context, 64));
++        }
++    }
++
++    private static Drawable pill(Context context, int width, int height, int color) {
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setColor(color);
++        shape.setCornerRadius(dp(context, height / 2f));
++        shape.setSize(dp(context, width), dp(context, height));
++        return shape;
++    }
++
++    /** The ground of a row, round where the card ends. */
++    private static final class Plate extends RippleDrawable {
++        private final boolean mTop;
++        private final boolean mBottom;
++
++        Plate(Context context, boolean top, boolean bottom) {
++            super(ColorStateList.valueOf(isDark(context) ? 0x24FFFFFF : 0x1A000000),
++                    shape(context, top, bottom), null);
++            mTop = top;
++            mBottom = bottom;
++        }
++
++        boolean is(boolean top, boolean bottom) {
++            return mTop == top && mBottom == bottom;
++        }
++
++        private static Drawable shape(Context context, boolean top, boolean bottom) {
++            final GradientDrawable plate = new GradientDrawable();
++            plate.setColor(isDark(context) ? 0xFF1C1C1E : Color.WHITE);
++            final float t = top ? dp(context, 26) : 0;
++            final float b = bottom ? dp(context, 26) : 0;
++            plate.setCornerRadii(new float[] {t, t, t, t, b, b, b, b});
++            return plate;
++        }
++    }
++
++    /** The room around the cards, the lines between their rows and the signs at their end. */
++    private static final class Cards extends RecyclerView.ItemDecoration {
++        private final Paint mLine = new Paint();
++        private final Sign mSign;
++
++        Cards(Context context) {
++            mLine.setColor(isDark(context) ? 0xFF38383A : 0xFFE0E0E4);
++            mSign = new Sign(context, isDark(context) ? 0xFF5E5E63 : 0xFFC2C2C6, false);
++        }
++
++        @Override
++        public void getItemOffsets(Rect out, View view, RecyclerView list,
++                RecyclerView.State state) {
++            final Context context = view.getContext();
++            final int at = list.getChildAdapterPosition(view);
++            out.set(dp(context, 16), at == 0 ? dp(context, 10) : 0, dp(context, 16), 0);
++        }
++
++        @Override
++        public void onDrawOver(Canvas canvas, RecyclerView list, RecyclerView.State state) {
++            if (!(list.getAdapter() instanceof PreferenceGroupAdapter)) return;
++            final PreferenceGroupAdapter adapter = (PreferenceGroupAdapter) list.getAdapter();
++            final Context context = list.getContext();
++            for (int i = 0; i < list.getChildCount(); i++) {
++                final View row = list.getChildAt(i);
++                final int at = list.getChildAdapterPosition(row);
++                if (!isRow(adapter, at)) continue;
++                final float y = row.getY();
++                if (isRow(adapter, at - 1)) {
++                    canvas.drawRect(row.getLeft() + dp(context, 16), y,
++                            row.getRight() - dp(context, 16), y + 1, mLine);
++                }
++                if (leads(adapter.getItem(at)) && turn(row) == null) {
++                    final int side = dp(context, 24);
++                    final int right = row.getRight() - dp(context, 10);
++                    final int top = Math.round(y + (row.getHeight() - side) / 2f);
++                    mSign.setBounds(right - side, top, right, top + side);
++                    mSign.draw(canvas);
++                }
++            }
++        }
++    }
++
++    /** The angle that goes back, for the bars of the app. */
++    public static Drawable back(Context context, int ink) {
++        return new Sign(context, ink, true);
++    }
++
++    /** The angle that goes on, or the one that goes back. */
++    private static final class Sign extends Drawable {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final float mDensity;
++        private final boolean mBack;
++
++        Sign(Context context, int color, boolean back) {
++            mDensity = context.getResources().getDisplayMetrics().density;
++            mBack = back;
++            mPaint.setColor(color);
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++            mPaint.setStrokeWidth((back ? 2.3f : 2f) * mDensity);
++        }
++
++        @Override
++        public int getIntrinsicWidth() {
++            return Math.round(24 * mDensity);
++        }
++
++        @Override
++        public int getIntrinsicHeight() {
++            return Math.round(24 * mDensity);
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            final float x = getBounds().exactCenterX();
++            final float y = getBounds().exactCenterY();
++            final float h = (mBack ? 7.5f : 5) * mDensity;
++            final float to = mBack ? x - h * 0.55f : x + h * 0.5f;
++            final float from = mBack ? x + h * 0.45f : x - h * 0.5f;
++            canvas.drawLine(from, y - h, to, y, mPaint);
++            canvas.drawLine(to, y, from, y + h, mPaint);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(android.graphics.ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return android.graphics.PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    @Override
++    public void onActivityCreated(Activity activity, Bundle state) {}
++
++    @Override
++    public void onActivityStarted(Activity activity) {}
++
++    @Override
++    public void onActivityPaused(Activity activity) {}
++
++    @Override
++    public void onActivityStopped(Activity activity) {}
++
++    @Override
++    public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
++
++    @Override
++    public void onActivityDestroyed(Activity activity) {}
++}
+diff --git a/src/com/android/messaging/BugleApplication.java b/src/com/android/messaging/BugleApplication.java
+index 829d4f5..40e87d1 100644
+--- a/src/com/android/messaging/BugleApplication.java
++++ b/src/com/android/messaging/BugleApplication.java
+@@ -55,6 +55,7 @@ public class BugleApplication extends Application implements UncaughtExceptionHa
+     public void onCreate() {
+         Trace.beginSection("app.onCreate");
+         super.onCreate();
++        AngelSheet.watch(this);
+ 
+         FactoryImpl.register(getApplicationContext(), this);
+ 
+diff --git a/src/com/android/messaging/datamodel/media/AvatarRequest.java b/src/com/android/messaging/datamodel/media/AvatarRequest.java
+index d3915fe..32ecda7 100644
+--- a/src/com/android/messaging/datamodel/media/AvatarRequest.java
++++ b/src/com/android/messaging/datamodel/media/AvatarRequest.java
+@@ -120,6 +120,7 @@ public class AvatarRequest extends UriImageRequest<AvatarRequestDescriptor> {
+     }
+ 
+     private Bitmap renderDefaultAvatar(final int width, final int height) {
++        if (com.android.messaging.ui.AngelTalk.isOn(mContext)) return renderFace(width, height, null);
+         final Bitmap bitmap = getBitmapPool().createOrReuseBitmap(width, height,
+                 getBackgroundColor(AvatarUriUtil.getIdentifier(mDescriptor.uri)));
+         final Canvas canvas = new Canvas(bitmap);
+@@ -135,7 +136,16 @@ public class AvatarRequest extends UriImageRequest<AvatarRequestDescriptor> {
+         return bitmap;
+     }
+ 
++    private Bitmap renderFace(final int width, final int height, final String name) {
++        final Bitmap face = getBitmapPool().createOrReuseBitmap(width, height, 0xFFA9B0BF);
++        com.android.messaging.ui.AngelTalk.drawFace(new Canvas(face), width, height, name);
++        return face;
++    }
++
+     private Bitmap renderLetterTile(final String name, final int width, final int height) {
++        if (com.android.messaging.ui.AngelTalk.isOn(mContext)) {
++            return renderFace(width, height, name);
++        }
+         final float halfWidth = width / 2;
+         final float halfHeight = height / 2;
+         final int minOfWidthAndHeight = Math.min(width, height);
+diff --git a/src/com/android/messaging/ui/AngelFind.java b/src/com/android/messaging/ui/AngelFind.java
+new file mode 100644
+index 0000000..466ee70
+--- /dev/null
++++ b/src/com/android/messaging/ui/AngelFind.java
+@@ -0,0 +1,227 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.messaging.ui;
++
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.database.Cursor;
++import android.database.CursorWrapper;
++import android.graphics.Color;
++import android.graphics.Rect;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.text.Editable;
++import android.text.TextWatcher;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.WindowInsets;
++import android.view.inputmethod.EditorInfo;
++import android.view.inputmethod.InputMethodManager;
++import android.widget.EditText;
++import android.widget.FrameLayout;
++
++import com.android.messaging.R;
++
++import java.text.Normalizer;
++import java.util.Arrays;
++import java.util.Locale;
++
++/** The search at the foot of the list of conversations, beside the button to write. */
++public final class AngelFind {
++    private static final int NAME = 1;
++    private static final int WORDS = 3;
++
++    private final Runnable mChanged;
++    private String mWanted = "";
++    private Cursor mAll;
++
++    private AngelFind(final Runnable changed) {
++        mChanged = changed;
++    }
++
++    /** Puts it in {@code root}, or gives back null without the theme. */
++    public static AngelFind put(final ViewGroup root, final View write, final Runnable changed) {
++        final Context context = root.getContext();
++        if (!AngelTalk.isOn(context)) return null;
++        final AngelFind find = new AngelFind(changed);
++        final boolean dark = (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++        final EditText box = new EditText(context);
++        final GradientDrawable plate = new GradientDrawable();
++        plate.setColor(dark ? 0xFF1F1F22 : 0xFFFCFCFE);
++        plate.setCornerRadius(dp(context, 25));
++        plate.setStroke(Math.max(1, dp(context, 0.7f)), dark ? 0x30FFFFFF : 0x14000000);
++        box.setBackground(plate);
++        box.setHint(R.string.angel_search);
++        box.setHintTextColor(0xFF8E8E93);
++        box.setTextColor(dark ? Color.WHITE : Color.BLACK);
++        box.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++        box.setSingleLine();
++        box.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
++        box.setGravity(Gravity.CENTER_VERTICAL);
++        box.setPaddingRelative(dp(context, 15), 0, dp(context, 15), 0);
++        final Drawable glass = context.getDrawable(R.drawable.angel_find).mutate();
++        glass.setBounds(0, 0, dp(context, 22), dp(context, 22));
++        glass.setTintList(ColorStateList.valueOf(dark ? Color.WHITE : Color.BLACK));
++        box.setCompoundDrawablesRelative(glass, null, null, null);
++        box.setCompoundDrawablePadding(dp(context, 8));
++        box.setOnEditorActionListener((v, action, event) -> {
++            context.getSystemService(InputMethodManager.class)
++                    .hideSoftInputFromWindow(v.getWindowToken(), 0);
++            v.clearFocus();
++            return true;
++        });
++        box.addTextChangedListener(new TextWatcher() {
++            @Override
++            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
++
++            @Override
++            public void onTextChanged(CharSequence s, int start, int before, int count) {}
++
++            @Override
++            public void afterTextChanged(Editable text) {
++                find.mWanted = plain(text.toString().trim());
++                find.mChanged.run();
++            }
++        });
++        final FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 50), Gravity.BOTTOM);
++        lp.setMarginStart(dp(context, 24));
++        lp.setMarginEnd(dp(context, 24 + 50 + 10));
++        lp.bottomMargin = dp(context, 14);
++        root.addView(box, lp);
++        // The list does not take the focus back, but the keyboard should not come on its own.
++        root.setFocusableInTouchMode(true);
++
++        final Rect seen = new Rect();
++        box.getViewTreeObserver().addOnPreDrawListener(() -> {
++            // Both ride on the keyboard, whether the window shrinks for it or not.
++            final WindowInsets insets = root.getRootWindowInsets();
++            float up = 0;
++            if (insets != null && root.getGlobalVisibleRect(seen)) {
++                final int[] at = new int[2];
++                root.getLocationInWindow(at);
++                final int below = root.getRootView().getHeight() - at[1] - root.getHeight();
++                up = -Math.max(0, insets.getInsets(WindowInsets.Type.ime()).bottom - below);
++            }
++            if (box.getTranslationY() != up) {
++                box.setTranslationY(up);
++                write.setTranslationY(up);
++            }
++            return true;
++        });
++        return find;
++    }
++
++    /** Keeps {@code all} and gives back only what is being looked for. */
++    public Cursor filter(final Cursor all) {
++        mAll = all;
++        return filter();
++    }
++
++    public Cursor filter() {
++        if (mAll == null || mAll.isClosed() || mWanted.isEmpty()) return mAll;
++        final int[] rows = new int[mAll.getCount()];
++        int count = 0;
++        for (int i = 0; i < rows.length; i++) {
++            if (!mAll.moveToPosition(i)) break;
++            if (plain(mAll.getString(NAME)).contains(mWanted)
++                    || plain(mAll.getString(WORDS)).contains(mWanted)) {
++                rows[count++] = i;
++            }
++        }
++        return new Found(mAll, Arrays.copyOf(rows, count));
++    }
++
++    private static String plain(final String text) {
++        if (text == null) return "";
++        return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}+", "")
++                .toLowerCase(Locale.getDefault());
++    }
++
++    private static int dp(final Context context, final float value) {
++        return Math.round(value * context.getResources().getDisplayMetrics().density);
++    }
++
++    /** Some of the rows of another one. */
++    private static final class Found extends CursorWrapper {
++        private final int[] mRows;
++        private int mAt = -1;
++
++        Found(final Cursor all, final int[] rows) {
++            super(all);
++            mRows = rows;
++        }
++
++        @Override
++        public int getCount() {
++            return mRows.length;
++        }
++
++        @Override
++        public int getPosition() {
++            return mAt;
++        }
++
++        @Override
++        public boolean moveToPosition(final int position) {
++            if (position < 0 || position >= mRows.length) {
++                mAt = position < 0 ? -1 : mRows.length;
++                return false;
++            }
++            mAt = position;
++            return super.moveToPosition(mRows[position]);
++        }
++
++        @Override
++        public boolean move(final int offset) {
++            return moveToPosition(mAt + offset);
++        }
++
++        @Override
++        public boolean moveToFirst() {
++            return moveToPosition(0);
++        }
++
++        @Override
++        public boolean moveToLast() {
++            return moveToPosition(mRows.length - 1);
++        }
++
++        @Override
++        public boolean moveToNext() {
++            return moveToPosition(mAt + 1);
++        }
++
++        @Override
++        public boolean moveToPrevious() {
++            return moveToPosition(mAt - 1);
++        }
++
++        @Override
++        public boolean isFirst() {
++            return mAt == 0 && mRows.length > 0;
++        }
++
++        @Override
++        public boolean isLast() {
++            return mAt == mRows.length - 1 && mRows.length > 0;
++        }
++
++        @Override
++        public boolean isBeforeFirst() {
++            return mRows.length == 0 || mAt < 0;
++        }
++
++        @Override
++        public boolean isAfterLast() {
++            return mRows.length == 0 || mAt >= mRows.length;
++        }
++    }
++}
+diff --git a/src/com/android/messaging/ui/AngelTalk.java b/src/com/android/messaging/ui/AngelTalk.java
+new file mode 100644
+index 0000000..98c1e54
+--- /dev/null
++++ b/src/com/android/messaging/ui/AngelTalk.java
+@@ -0,0 +1,534 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.messaging.ui;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Color;
++import android.graphics.Typeface;
++import android.graphics.drawable.ColorDrawable;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.InsetDrawable;
++import android.provider.Settings;
++import android.telephony.SubscriptionManager;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.WindowInsetsController;
++import android.widget.ImageButton;
++import android.widget.ImageView;
++import android.widget.TextView;
++
++import androidx.appcompat.app.ActionBar;
++
++import com.android.messaging.R;
++import com.android.messaging.datamodel.data.MessageData;
++
++/** A conversation while the iOS theme is worn. */
++public final class AngelTalk {
++    private static final int GREEN = 0xFF34C759;
++
++    private AngelTalk() {}
++
++    public static boolean isOn(final Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
++    }
++
++    private static boolean isDark(final Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static int dp(final Context context, final float value) {
++        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
++                context.getResources().getDisplayMetrics()));
++    }
++
++    /** Grey for what comes and green for what goes, or null for the usual bubble. */
++    public static Drawable bubble(final Context context, final boolean selected,
++            final boolean incoming) {
++        if (!isOn(context)) return null;
++        final GradientDrawable shape = new GradientDrawable();
++        final int usual = incoming ? (isDark(context) ? 0xFF262629 : 0xFFE9E9EB) : GREEN;
++        shape.setColor(selected
++                ? androidx.core.graphics.ColorUtils.blendARGB(usual, Color.BLACK, 0.2f) : usual);
++        shape.setCornerRadius(dp(context, 18.5f));
++        return shape;
++    }
++
++    /** Colour of the words in a bubble. */
++    public static int words(final Context context, final boolean incoming) {
++        return incoming && !isDark(context) ? Color.BLACK : Color.WHITE;
++    }
++
++    /** Nothing under a message that went well: neither the hour nor the name. */
++    public static boolean isBare(final Context context, final int status,
++            final boolean selected) {
++        return !selected && isOn(context)
++                && (status == MessageData.BUGLE_STATUS_INCOMING_COMPLETE
++                || status == MessageData.BUGLE_STATUS_OUTGOING_COMPLETE);
++    }
++
++    public static void dressText(final TextView text, final View box) {
++        final Context context = text.getContext();
++        if (!isOn(context)) return;
++        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++        box.setMinimumHeight(dp(context, 36));
++        box.setPadding(dp(context, 14), dp(context, 7), dp(context, 14), dp(context, 8));
++    }
++
++    /** The bar over the conversation, plain and with the name in the middle. */
++    public static boolean dressBar(final Activity activity, final ActionBar bar) {
++        if (!isOn(activity)) return false;
++        final boolean dark = isDark(activity);
++        final int ground = dark ? Color.BLACK : Color.WHITE;
++        bar.setBackgroundDrawable(new ColorDrawable(ground));
++        bar.setElevation(0);
++        activity.getWindow().setStatusBarColor(ground);
++        activity.getWindow().setNavigationBarColor(ground);
++        activity.getWindow().setNavigationBarContrastEnforced(false);
++        final WindowInsetsController insets = activity.getWindow().getInsetsController();
++        if (insets != null) {
++            insets.setSystemBarsAppearance(
++                    dark ? 0 : WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
++                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
++        }
++        activity.getWindow().setBackgroundDrawable(new ColorDrawable(ground));
++        final View root = activity.findViewById(android.R.id.content);
++        if (root != null) root.setBackgroundColor(ground);
++        activity.getWindow().getDecorView().post(() -> {
++            TextView name = activity.findViewById(R.id.conversation_title);
++            if (name == null) {
++                name = titleIn((ViewGroup) activity.getWindow().getDecorView());
++            }
++            if (name != null) dressTitle(name);
++            if (name != null) tint((ViewGroup) activity.getWindow().getDecorView(), name);
++        });
++        return true;
++    }
++
++    /** The angle that goes back, or none for the arrow of the app. */
++    public static android.graphics.drawable.Drawable back(final Activity activity) {
++        return isOn(activity) ? com.android.messaging.AngelSheet.back(
++                activity, isDark(activity) ? Color.WHITE : Color.BLACK) : null;
++    }
++
++    /** The name of the conversation, or of the page. */
++    public static void dressTitle(final TextView name) {
++        final Context context = name.getContext();
++        if (!isOn(context)) return;
++        name.setTextColor(isDark(context) ? Color.WHITE : Color.BLACK);
++        name.setTextSize(TypedValue.COMPLEX_UNIT_SP,
++                name.getBackground() instanceof Capsule ? 13 : 17);
++        name.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++        name.setGravity(Gravity.CENTER);
++        name.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
++        if (name.getTag(R.id.angel_dressed) != null) return;
++        name.setTag(R.id.angel_dressed, true);
++        // The arrow and the menu do not weigh the same: it is centred on the screen.
++        name.getViewTreeObserver().addOnPreDrawListener(() -> {
++            final int[] at = new int[2];
++            name.getLocationInWindow(at);
++            final float middle = at[0] - name.getTranslationX() + name.getWidth() / 2f;
++            final float far = name.getRootView().getWidth() / 2f - middle;
++            if (Math.abs(far - name.getTranslationX()) > 1f) name.setTranslationX(far);
++            return true;
++        });
++    }
++
++    /** The bar over the list of conversations. */
++    public static void dressListBar(final Activity activity, final ActionBar bar) {
++        if (!dressBar(activity, bar)) return;
++        activity.getWindow().getDecorView().post(() -> {
++            final TextView title = titleIn((ViewGroup) activity.getWindow().getDecorView());
++            if (title == null) return;
++            dressTitle(title);
++            tint((ViewGroup) activity.getWindow().getDecorView(), title);
++        });
++    }
++
++    private static TextView titleIn(final ViewGroup root) {
++        for (int i = 0; i < root.getChildCount(); i++) {
++            final View child = root.getChildAt(i);
++            if (root instanceof androidx.appcompat.widget.Toolbar && child instanceof TextView) {
++                return (TextView) child;
++            }
++            if (child instanceof ViewGroup) {
++                final TextView found = titleIn((ViewGroup) child);
++                if (found != null) return found;
++            }
++        }
++        return null;
++    }
++
++    /** A round button to write, without words. */
++    public static void dressNew(
++            final com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton b) {
++        final Context context = b.getContext();
++        if (!isOn(context)) return;
++        final boolean dark = isDark(context);
++        final int side = dp(context, 50);
++        b.setText("");
++        b.setContentDescription(context.getString(R.string.start_new_conversation));
++        b.setIconResource(R.drawable.angel_compose);
++        b.setIconSize(dp(context, 24));
++        b.setIconPadding(0);
++        b.setIconTint(ColorStateList.valueOf(dark ? Color.WHITE : Color.BLACK));
++        b.setBackgroundTintList(ColorStateList.valueOf(dark ? 0xFF1F1F22 : 0xFFFCFCFE));
++        b.setStrokeColor(ColorStateList.valueOf(dark ? 0x30FFFFFF : 0x14000000));
++        b.setStrokeWidth(Math.max(1, dp(context, 0.7f)));
++        b.setCornerRadius(side / 2);
++        b.setInsetTop(0);
++        b.setInsetBottom(0);
++        b.setMinWidth(0);
++        b.setMinimumWidth(0);
++        b.setMinHeight(0);
++        b.setMinimumHeight(0);
++        final int in = (side - dp(context, 24)) / 2;
++        b.setPaddingRelative(in, in, in, in);
++        final ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) b.getLayoutParams();
++        lp.width = side;
++        lp.height = side;
++        lp.setMargins(0, 0, dp(context, 24), dp(context, 14));
++        b.setLayoutParams(lp);
++    }
++
++    public static void dressRowName(final TextView name) {
++        final Context context = name.getContext();
++        if (!isOn(context)) return;
++        name.setTextColor(isDark(context) ? Color.WHITE : Color.BLACK);
++        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++        name.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++    }
++
++    /** A conversation of the list: the hour at the right and a blue dot if it is new. */
++    public static void dressRow(final View row, final TextView name, final TextView words,
++            final TextView hour, final View face, final boolean unread) {
++        final Context context = row.getContext();
++        if (!isOn(context)) return;
++        final int grey = isDark(context) ? 0xFF8E8E93 : 0xFF86868B;
++        dressRowName(name);
++        words.setTextColor(grey);
++        words.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
++        words.setTypeface(Typeface.DEFAULT);
++        words.setLines(2);
++        hour.setTextColor(grey);
++        hour.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
++        hour.setTypeface(Typeface.DEFAULT);
++        if (row.getTag(R.id.angel_dressed) == null) {
++            row.setTag(R.id.angel_dressed, true);
++            row.setPadding(dp(context, 28), dp(context, 9), dp(context, 14), dp(context, 5));
++            final ViewGroup line = (ViewGroup) name.getParent().getParent();
++            ((ViewGroup) hour.getParent()).removeView(hour);
++            final Drawable go = context.getDrawable(R.drawable.angel_go).mutate();
++            go.setTint(isDark(context) ? 0xFF545458 : 0xFFC4C4C7);
++            go.setBounds(0, 0, dp(context, 13), dp(context, 13));
++            hour.setCompoundDrawablesRelative(null, null, go, null);
++            hour.setCompoundDrawablePadding(dp(context, 3));
++            line.addView(hour);
++            final ViewGroup.LayoutParams lp = face.getLayoutParams();
++            lp.width = lp.height = dp(context, 45);
++            face.setLayoutParams(lp);
++        }
++        row.setForeground(new Edge(context, unread));
++    }
++
++    /** The line under a conversation and the dot of the new ones. */
++    private static final class Edge extends Drawable {
++        private final android.graphics.Paint mPaint =
++                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
++        private final Context mContext;
++        private final boolean mUnread;
++
++        Edge(final Context context, final boolean unread) {
++            mContext = context;
++            mUnread = unread;
++        }
++
++        @Override
++        public void draw(final android.graphics.Canvas canvas) {
++            final android.graphics.Rect box = getBounds();
++            mPaint.setColor(isDark(mContext) ? 0xFF2F2F32 : 0xFFD9D9DC);
++            canvas.drawRect(box.left + dp(mContext, 85), box.bottom - dp(mContext, 0.5f),
++                    box.right, box.bottom, mPaint);
++            if (!mUnread) return;
++            mPaint.setColor(isDark(mContext) ? 0xFF0A84FF : 0xFF007AFF);
++            canvas.drawCircle(box.left + dp(mContext, 14), box.top + dp(mContext, 31.5f),
++                    dp(mContext, 5.5f), mPaint);
++        }
++
++        @Override
++        public void setAlpha(final int alpha) {}
++
++        @Override
++        public void setColorFilter(final android.graphics.ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return android.graphics.PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    /** The arrow, the call and the menu: each one in its disc. */
++    private static void tint(final ViewGroup root, final View name) {
++        View bar = name;
++        while (bar.getParent() instanceof View && bar != root
++                && !(bar instanceof androidx.appcompat.widget.Toolbar)) {
++            bar = (View) bar.getParent();
++        }
++        if (!(bar instanceof androidx.appcompat.widget.Toolbar)) return;
++        if (bar.getTag(R.id.angel_dressed) != null) return;
++        bar.setTag(R.id.angel_dressed, true);
++        final ViewGroup tools = (ViewGroup) bar;
++        // The menu brings its buttons later, and again each time that it changes.
++        tools.getViewTreeObserver().addOnPreDrawListener(() -> {
++            for (int i = 0; i < tools.getChildCount(); i++) {
++                final View child = tools.getChildAt(i);
++                if (child instanceof ImageView) {
++                    disc(child);
++                } else if (child instanceof androidx.appcompat.widget.ActionMenuView) {
++                    for (int j = 0; j < ((ViewGroup) child).getChildCount(); j++) {
++                        disc(((ViewGroup) child).getChildAt(j));
++                    }
++                }
++            }
++            return true;
++        });
++    }
++
++    private static void disc(final View button) {
++        if (button.getTag(R.id.angel_dressed) != null) return;
++        button.setTag(R.id.angel_dressed, true);
++        final Context context = button.getContext();
++        final boolean dark = isDark(context);
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setShape(GradientDrawable.OVAL);
++        shape.setColor(dark ? 0xFF1F1F22 : 0xFFF7F7F9);
++        shape.setStroke(Math.max(1, dp(context, 0.7f)), dark ? 0x30FFFFFF : 0x14000000);
++        shape.setSize(dp(context, 40), dp(context, 40));
++        final android.graphics.drawable.LayerDrawable ground =
++                new android.graphics.drawable.LayerDrawable(new Drawable[] {shape});
++        ground.setLayerGravity(0, Gravity.CENTER);
++        ground.setLayerSize(0, dp(context, 40), dp(context, 40));
++        final int left = button.getPaddingLeft();
++        final int right = button.getPaddingRight();
++        button.setBackground(ground);
++        button.setPadding(left, 0, right, 0);
++        final ColorStateList ink = ColorStateList.valueOf(dark ? Color.WHITE : Color.BLACK);
++        if (button instanceof ImageView) {
++            ((ImageView) button).setImageTintList(ink);
++        } else if (button instanceof TextView) {
++            ((TextView) button).setCompoundDrawableTintList(ink);
++            ((TextView) button).setTextColor(ink);
++        }
++    }
++
++    /** Who the conversation is with: the face in the middle and the name under it. */
++    public static void dressTop(final TextView name, final android.net.Uri photo,
++            final View.OnClickListener open) {
++        final Context context = name.getContext();
++        if (!isOn(context) || !(name.getParent() instanceof android.widget.RelativeLayout)) return;
++        final android.widget.RelativeLayout box = (android.widget.RelativeLayout) name.getParent();
++        ImageView face = box.findViewById(R.id.angel_face);
++        if (face == null) {
++            face = new ImageView(context);
++            face.setId(R.id.angel_face);
++            face.setScaleType(ImageView.ScaleType.CENTER_CROP);
++            face.setOutlineProvider(new android.view.ViewOutlineProvider() {
++                @Override
++                public void getOutline(final View view, final android.graphics.Outline outline) {
++                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
++                }
++            });
++            face.setClipToOutline(true);
++            final android.widget.RelativeLayout.LayoutParams at =
++                    new android.widget.RelativeLayout.LayoutParams(
++                            dp(context, 52), dp(context, 52));
++            at.addRule(android.widget.RelativeLayout.CENTER_HORIZONTAL);
++            at.topMargin = dp(context, 4);
++            box.addView(face, 0, at);
++            final android.widget.RelativeLayout.LayoutParams under =
++                    (android.widget.RelativeLayout.LayoutParams) name.getLayoutParams();
++            under.removeRule(android.widget.RelativeLayout.CENTER_VERTICAL);
++            under.topMargin = dp(context, 53);
++            under.height = dp(context, 26);
++            name.setLayoutParams(under);
++            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
++            name.setPadding(dp(context, 24), 0, dp(context, 24), 0);
++            name.setBackground(new Capsule(name));
++            box.setMinimumHeight(dp(context, 82));
++            final ImageView over = face;
++            name.getViewTreeObserver().addOnPreDrawListener(() -> {
++                over.setTranslationX(name.getTranslationX());
++                View up = box;
++                while (up.getParent() instanceof View
++                        && !(up instanceof androidx.appcompat.widget.Toolbar)) {
++                    up = (View) up.getParent();
++                }
++                if (!(up instanceof androidx.appcompat.widget.Toolbar)) return true;
++                final int tall = dp(context, 86);
++                if (up.getLayoutParams().height != tall) {
++                    up.getLayoutParams().height = tall;
++                    up.requestLayout();
++                }
++                // The bar would centre it as if it were one more button.
++                final float y = -box.getTop();
++                if (box.getTranslationY() != y) box.setTranslationY(y);
++                return true;
++            });
++        }
++        box.setOnClickListener(open);
++        face.setImageDrawable(new android.graphics.drawable.BitmapDrawable(context.getResources(),
++                face(dp(context, 52), String.valueOf(name.getText()))));
++        if (photo != null) {
++            try (java.io.InputStream in = context.getContentResolver().openInputStream(photo)) {
++                final android.graphics.Bitmap own =
++                        android.graphics.BitmapFactory.decodeStream(in);
++                if (own != null) face.setImageBitmap(own);
++            } catch (java.io.IOException | RuntimeException e) {
++                // It stays with its letters.
++            }
++        }
++    }
++
++    /** The first letters of a name over a grey that fades, or the shape of somebody. */
++    public static android.graphics.Bitmap face(final int side, final String name) {
++        final android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(
++                side, side, android.graphics.Bitmap.Config.ARGB_8888);
++        drawFace(new android.graphics.Canvas(out), side, side, name);
++        return out;
++    }
++
++    public static void drawFace(final android.graphics.Canvas canvas, final int width,
++            final int height, final String name) {
++        final android.graphics.Paint paint =
++                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
++        paint.setShader(new android.graphics.LinearGradient(0, 0, 0, height,
++                0xFFA9B0BF, 0xFF7F879A, android.graphics.Shader.TileMode.CLAMP));
++        canvas.drawRect(0, 0, width, height, paint);
++        paint.setShader(null);
++        paint.setColor(Color.WHITE);
++        final StringBuilder letters = new StringBuilder();
++        if (name != null) {
++            for (final String word : name.trim().split("\\s+")) {
++                if (word.isEmpty() || !Character.isLetter(word.codePointAt(0))) continue;
++                if (letters.codePointCount(0, letters.length()) == 2) break;
++                letters.appendCodePoint(Character.toUpperCase(word.codePointAt(0)));
++            }
++        }
++        final float x = width / 2f;
++        final float y = height / 2f;
++        final float r = Math.min(width, height) / 2f;
++        if (letters.length() == 0) {
++            canvas.drawCircle(x, y - r * 0.2f, r * 0.38f, paint);
++            canvas.drawOval(x - r * 0.72f, y + r * 0.32f, x + r * 0.72f, y + r * 1.6f, paint);
++            return;
++        }
++        paint.setTextAlign(android.graphics.Paint.Align.CENTER);
++        paint.setTypeface(Typeface.create("sans-serif-rounded", Typeface.BOLD));
++        paint.setTextSize(r * 0.86f);
++        canvas.drawText(letters.toString(), x, y - (paint.ascent() + paint.descent()) / 2, paint);
++    }
++
++    /** The glass around the name, as wide as its words, with the sign that it opens. */
++    private static final class Capsule extends Drawable {
++        private final android.graphics.Paint mPaint =
++                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
++        private final TextView mName;
++
++        Capsule(final TextView name) {
++            mName = name;
++        }
++
++        @Override
++        public void draw(final android.graphics.Canvas canvas) {
++            if (mName.getLayout() == null || mName.getLayout().getLineCount() == 0) return;
++            final Context context = mName.getContext();
++            final boolean dark = isDark(context);
++            final float half = mName.getLayout().getLineWidth(0) / 2f;
++            final float x = mName.getWidth() / 2f;
++            final float h = mName.getHeight();
++            final float left = x - half - dp(context, 11);
++            final float right = x + half + dp(context, 18);
++            mPaint.setStyle(android.graphics.Paint.Style.FILL);
++            mPaint.setColor(dark ? 0xFF1F1F22 : 0xFFF7F7F9);
++            canvas.drawRoundRect(left, 0, right, h, h / 2, h / 2, mPaint);
++            mPaint.setStyle(android.graphics.Paint.Style.STROKE);
++            mPaint.setStrokeWidth(Math.max(1, dp(context, 0.7f)));
++            mPaint.setColor(dark ? 0x30FFFFFF : 0x14000000);
++            canvas.drawRoundRect(left, 0.5f, right, h - 0.5f, h / 2, h / 2, mPaint);
++            mPaint.setColor(dark ? 0xFF98989F : 0xFF8A8A8E);
++            mPaint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
++            mPaint.setStrokeWidth(dp(context, 1.6f));
++            final float a = dp(context, 3.2f);
++            final float to = right - dp(context, 8);
++            canvas.drawLine(to - a, h / 2 - a, to, h / 2, mPaint);
++            canvas.drawLine(to, h / 2, to - a, h / 2 + a, mPaint);
++        }
++
++        @Override
++        public void setAlpha(final int alpha) {}
++
++        @Override
++        public void setColorFilter(final android.graphics.ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return android.graphics.PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    /** The plus, the outlined box and the green arrow. */
++    public static void dressCompose(final ImageButton attach, final TextView box,
++            final ImageButton send, final View self) {
++        final Context context = box.getContext();
++        if (!isOn(context)) return;
++        final boolean dark = isDark(context);
++        final GradientDrawable pill = new GradientDrawable();
++        pill.setColor(dark ? 0xFF1C1C1E : Color.WHITE);
++        pill.setCornerRadius(dp(context, 19));
++        pill.setStroke(Math.max(1, dp(context, 0.7f)), dark ? 0xFF3A3A3C : 0xFFD1D1D6);
++        box.setBackground(pill);
++        box.setMinHeight(dp(context, 38));
++        box.setPadding(dp(context, 14), dp(context, 7), dp(context, 14), dp(context, 7));
++        box.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++        box.setTextColor(dark ? Color.WHITE : Color.BLACK);
++        box.setHintTextColor(dark ? 0xFF8E8E93 : 0xFFA1A1A6);
++        if (box.getTextCursorDrawable() != null) {
++            box.getTextCursorDrawable().setTint(dark ? 0xFF0A84FF : 0xFF007AFF);
++        }
++        final GradientDrawable round = new GradientDrawable();
++        round.setShape(GradientDrawable.OVAL);
++        round.setColor(dark ? 0xFF2C2C2E : 0xFFE9E9EB);
++        final int side = dp(context, 7);
++        attach.setBackground(new InsetDrawable(round, side));
++        attach.setImageResource(R.drawable.angel_plus);
++        attach.setImageTintList(ColorStateList.valueOf(dark ? 0xFFAEAEB2 : 0xFF6C6C70));
++        final GradientDrawable go = new GradientDrawable();
++        go.setShape(GradientDrawable.OVAL);
++        go.setColor(GREEN);
++        send.setBackground(new InsetDrawable(go, dp(context, 8)));
++        // The theme of the app would paint it with another green.
++        send.setBackgroundTintList(null);
++        send.setImageResource(R.drawable.angel_up);
++        send.setImageTintList(ColorStateList.valueOf(Color.WHITE));
++        // With only one line there is nothing to choose.
++        int lines = 1;
++        try {
++            lines = SubscriptionManager.from(context).getActiveSubscriptionInfoCount();
++        } catch (SecurityException e) {
++            // Without the permission of the phone there is no choice to offer either.
++        }
++        if (lines < 2) {
++            final ViewGroup.LayoutParams lp = self.getLayoutParams();
++            lp.width = 0;
++            self.setLayoutParams(lp);
++        }
++    }
++}
+diff --git a/src/com/android/messaging/ui/ConversationDrawables.java b/src/com/android/messaging/ui/ConversationDrawables.java
+index a9f30c4..e52870f 100644
+--- a/src/com/android/messaging/ui/ConversationDrawables.java
++++ b/src/com/android/messaging/ui/ConversationDrawables.java
+@@ -110,6 +110,8 @@ public class ConversationDrawables {
+ 
+     public Drawable getBubbleDrawable(final boolean selected, final boolean incoming,
+                                       final boolean isError, final String identifier) {
++        final Drawable angel = AngelTalk.bubble(mContext, selected, incoming);
++        if (angel != null) return angel;
+         final Drawable protoDrawable;
+         if (incoming) {
+             protoDrawable = mIncomingBubbleNoArrowDrawable;
+diff --git a/src/com/android/messaging/ui/conversation/ComposeMessageView.java b/src/com/android/messaging/ui/conversation/ComposeMessageView.java
+index 9204fa0..51d2cb5 100644
+--- a/src/com/android/messaging/ui/conversation/ComposeMessageView.java
++++ b/src/com/android/messaging/ui/conversation/ComposeMessageView.java
+@@ -293,6 +293,8 @@ public class ComposeMessageView extends LinearLayout
+ 
+         mMessageBodySize = findViewById(R.id.message_body_size);
+         mMmsIndicator = findViewById(R.id.mms_indicator);
++        com.android.messaging.ui.AngelTalk.dressCompose(
++                mAttachMediaButton, mComposeEditText, mSendButton, mSelfSendIcon);
+     }
+ 
+     private void hideAttachmentsWhenShowingSims(final boolean simPickerVisible) {
+diff --git a/src/com/android/messaging/ui/conversation/ConversationFragment.java b/src/com/android/messaging/ui/conversation/ConversationFragment.java
+index 68fbb21..afb9617 100644
+--- a/src/com/android/messaging/ui/conversation/ConversationFragment.java
++++ b/src/com/android/messaging/ui/conversation/ConversationFragment.java
+@@ -1467,6 +1467,7 @@ public class ConversationFragment extends Fragment implements ConversationDataLi
+     }
+ 
+     private void updateActionAndStatusBarColor(final ActionBar actionBar) {
++        if (com.android.messaging.ui.AngelTalk.dressBar(getActivity(), actionBar)) return;
+         final int themeColor = ConversationDrawables.get().getConversationThemeColor();
+         actionBar.setBackgroundDrawable(new ColorDrawable(themeColor));
+         UiUtils.setStatusBarColor(getActivity(), themeColor);
+@@ -1480,7 +1481,8 @@ public class ConversationFragment extends Fragment implements ConversationDataLi
+             actionBar.setDisplayOptions(ActionBar.DISPLAY_SHOW_CUSTOM);
+             actionBar.setDisplayHomeAsUpEnabled(true);
+             // Reset the back arrow to its default
+-            actionBar.setHomeAsUpIndicator(0);
++            actionBar.setHomeAsUpIndicator(
++                    com.android.messaging.ui.AngelTalk.back(getActivity()));
+             View customView = actionBar.getCustomView();
+             if (customView == null || customView.getId() != R.id.conversation_title_container) {
+                 final LayoutInflater inflator = (LayoutInflater)
+@@ -1515,6 +1517,15 @@ public class ConversationFragment extends Fragment implements ConversationDataLi
+                 getActivity().setTitle(appName);
+             }
+ 
++            com.android.messaging.ui.AngelTalk.dressTitle(conversationNameView);
++            final ParticipantData angelOther =
++                    mBinding.isBound() ? mBinding.getData().getOtherParticipant() : null;
++            com.android.messaging.ui.AngelTalk.dressTop(conversationNameView,
++                    angelOther == null || angelOther.getProfilePhotoUri() == null ? null
++                            : android.net.Uri.parse(angelOther.getProfilePhotoUri()),
++                    v -> UIIntents.get().launchPeopleAndOptionsActivity(
++                            getActivity(), mConversationId));
++
+             // When conversation is showing and media picker is not showing, then hide the action
+             // bar only when we are in landscape mode, with IME open.
+             if (mHost.isImeOpen() && UiUtils.isLandscapeMode()) {
+diff --git a/src/com/android/messaging/ui/conversation/ConversationMessageView.java b/src/com/android/messaging/ui/conversation/ConversationMessageView.java
+index c58dd0e..3229626 100644
+--- a/src/com/android/messaging/ui/conversation/ConversationMessageView.java
++++ b/src/com/android/messaging/ui/conversation/ConversationMessageView.java
+@@ -53,6 +53,7 @@ import com.android.messaging.datamodel.media.ImageRequestDescriptor;
+ import com.android.messaging.datamodel.media.MessagePartImageRequestDescriptor;
+ import com.android.messaging.datamodel.media.UriImageRequestDescriptor;
+ import com.android.messaging.sms.MmsUtils;
++import com.android.messaging.ui.AngelTalk;
+ import com.android.messaging.ui.AsyncImageView;
+ import com.android.messaging.ui.AsyncImageView.AsyncImageViewDelayLoader;
+ import com.android.messaging.ui.AudioAttachmentView;
+@@ -160,7 +161,9 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+     @Override
+     protected void onMeasure(final int widthMeasureSpec, final int heightMeasureSpec) {
+         final int horizontalSpace = MeasureSpec.getSize(widthMeasureSpec);
+-        final int iconSize = getResources()
++        final boolean angel = AngelTalk.isOn(getContext());
++        // There, only in a group is it said who speaks, and never oneself.
++        final int iconSize = angel && (mOneOnOne || !mData.getIsIncoming()) ? 0 : getResources()
+                 .getDimensionPixelSize(R.dimen.conversation_message_contact_icon_size);
+ 
+         final int unspecifiedMeasureSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+@@ -174,7 +177,8 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+         // We need to subtract contact icon width twice from the horizontal space to get
+         // the max leftover space because we want the message bubble to extend no further than the
+         // starting position of the message bubble in the opposite direction.
+-        final int maxLeftoverSpace = horizontalSpace - mContactIconView.getMeasuredWidth() * 2
++        final int maxLeftoverSpace = horizontalSpace
++                - (angel ? horizontalSpace / 4 + iconSize : mContactIconView.getMeasuredWidth() * 2)
+                 - arrowWidth - getPaddingStart() - getPaddingEnd();
+         final int messageContentWidthMeasureSpec = MeasureSpec.makeMeasureSpec(maxLeftoverSpace,
+                 MeasureSpec.AT_MOST);
+@@ -451,7 +455,8 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+ 
+         final boolean metadataVisible = senderNameVisible || statusVisible
+                 || deliveredBadgeVisible || simNameVisible;
+-        mMessageMetadataView.setVisibility(metadataVisible ? View.VISIBLE : View.GONE);
++        mMessageMetadataView.setVisibility(metadataVisible
++                && !AngelTalk.isBare(getContext(), mData.getStatus(), isSelected()) ? View.VISIBLE : View.GONE);
+ 
+         final boolean messageTextAndOrInfoVisible = titleVisible || subjectVisible
+                 || mData.hasText() || metadataVisible;
+@@ -762,6 +767,7 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+         mMessageMetadataView.setPadding(0, metadataTopPadding, 0, 0);
+ 
+         updateTextAppearance();
++        if (textBackground != null) AngelTalk.dressText(mMessageTextView, mMessageTextAndInfoView);
+ 
+         requestLayout();
+     }
+@@ -950,7 +956,9 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+             }
+         }
+         final Resources.Theme theme = getContext().getTheme();
+-        final int messageColor = getResources().getColor(messageColorResId, theme);
++        final int messageColor = AngelTalk.isOn(getContext())
++                ? AngelTalk.words(getContext(), mData.getIsIncoming())
++                : getResources().getColor(messageColorResId, theme);
+         mMessageTextView.setTextColor(messageColor);
+         mMessageTextView.setLinkTextColor(messageColor);
+         mSubjectText.setTextColor(messageColor);
+diff --git a/src/com/android/messaging/ui/conversationlist/ConversationListActivity.java b/src/com/android/messaging/ui/conversationlist/ConversationListActivity.java
+index d20173c..3ddf617 100644
+--- a/src/com/android/messaging/ui/conversationlist/ConversationListActivity.java
++++ b/src/com/android/messaging/ui/conversationlist/ConversationListActivity.java
+@@ -53,6 +53,7 @@ public class ConversationListActivity extends AbstractConversationListActivity {
+         actionBar.setNavigationMode(ActionBar.NAVIGATION_MODE_STANDARD);
+         actionBar.setBackgroundDrawable(new ColorDrawable(
+                 getResources().getColor(R.color.action_bar_background_color)));
++        com.android.messaging.ui.AngelTalk.dressListBar(this, actionBar);
+         actionBar.show();
+         super.updateActionBar(actionBar);
+     }
+diff --git a/src/com/android/messaging/ui/conversationlist/ConversationListFragment.java b/src/com/android/messaging/ui/conversationlist/ConversationListFragment.java
+index bfafae0..8c81769 100644
+--- a/src/com/android/messaging/ui/conversationlist/ConversationListFragment.java
++++ b/src/com/android/messaging/ui/conversationlist/ConversationListFragment.java
+@@ -220,10 +220,14 @@ public class ConversationListFragment extends Fragment implements ConversationLi
+         }
+ 
+         mStartNewConversationButton = rootView.findViewById(R.id.start_new_conversation_button);
++        com.android.messaging.ui.AngelTalk.dressNew(mStartNewConversationButton);
+         if (mArchiveMode || mForwardMessageMode) {
+             mStartNewConversationButton.setVisibility(View.GONE);
+         } else {
+             mStartNewConversationButton.setVisibility(View.VISIBLE);
++            mAngelFind = com.android.messaging.ui.AngelFind.put(
++                    rootView, mStartNewConversationButton,
++                    () -> mAdapter.swapCursor(mAngelFind.filter()));
+             mStartNewConversationButton.setOnClickListener(clickView ->
+                     mHost.onCreateConversationClick());
+         }
+@@ -266,11 +270,14 @@ public class ConversationListFragment extends Fragment implements ConversationLi
+         mListBinding.getData().setScrolledToNewestConversation(false);
+     }
+ 
++    private com.android.messaging.ui.AngelFind mAngelFind;
++
+     @Override
+     public void onConversationListCursorUpdated(final ConversationListData data,
+             final Cursor cursor) {
+         mListBinding.ensureBound(data);
+-        final Cursor oldCursor = mAdapter.swapCursor(cursor);
++        final Cursor oldCursor =
++                mAdapter.swapCursor(mAngelFind == null ? cursor : mAngelFind.filter(cursor));
+         updateEmptyListUi(cursor == null || cursor.getCount() == 0);
+         if (mListState != null && cursor != null && oldCursor == null) {
+             mRecyclerView.getLayoutManager().onRestoreInstanceState(mListState);
+diff --git a/src/com/android/messaging/ui/conversationlist/ConversationListItemView.java b/src/com/android/messaging/ui/conversationlist/ConversationListItemView.java
+index e36f782..98ff6ce 100644
+--- a/src/com/android/messaging/ui/conversationlist/ConversationListItemView.java
++++ b/src/com/android/messaging/ui/conversationlist/ConversationListItemView.java
+@@ -215,6 +215,7 @@ public class ConversationListItemView extends FrameLayout implements OnClickList
+                 TextDirectionHeuristicsCompat.LTR);
+ 
+         mConversationNameView.setText(bidiFormattedName);
++        com.android.messaging.ui.AngelTalk.dressRowName(mConversationNameView);
+     }
+ 
+     private static String getPlusOneString() {
+@@ -512,6 +513,9 @@ public class ConversationListItemView extends FrameLayout implements OnClickList
+             mCrossSwipeArchiveLeftImageView.setImageDrawable(archiveDrawable);
+             mCrossSwipeArchiveRightImageView.setImageDrawable(archiveDrawable);
+         }
++        com.android.messaging.ui.AngelTalk.dressRow(mSwipeableContent, mConversationNameView,
++                mSnippetTextView, mTimestampTextView, mContactIconView,
++                !mData.getIsRead() && !mData.getShowDraft());
+     }
+ 
+     public boolean isSwipeAnimatable() {

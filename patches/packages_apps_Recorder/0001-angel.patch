@@ -1,0 +1,1033 @@
+diff --git a/app/Android.bp b/app/Android.bp
+index 0d32d36..a8bfa2e 100644
+--- a/app/Android.bp
++++ b/app/Android.bp
+@@ -10,6 +10,7 @@ android_app {
+     resource_dirs: ["src/main/res"],
+ 
+     srcs: [
++        "src/main/java/**/*.java",
+         "src/main/java/**/*.kt",
+     ],
+ 
+diff --git a/app/src/main/java/org/lineageos/recorder/DialogActivity.kt b/app/src/main/java/org/lineageos/recorder/DialogActivity.kt
+index 1e59dea..697858c 100644
+--- a/app/src/main/java/org/lineageos/recorder/DialogActivity.kt
++++ b/app/src/main/java/org/lineageos/recorder/DialogActivity.kt
+@@ -10,6 +10,7 @@ import android.widget.CompoundButton
+ import androidx.appcompat.app.AppCompatActivity
+ import com.google.android.material.dialog.MaterialAlertDialogBuilder
+ import com.google.android.material.materialswitch.MaterialSwitch
++import org.lineageos.recorder.ui.AngelMemos
+ import org.lineageos.recorder.utils.PermissionManager
+ import org.lineageos.recorder.utils.PreferencesManager
+ 
+@@ -36,9 +37,11 @@ class DialogActivity : AppCompatActivity() {
+         val isRecording = intent.getBooleanExtra(EXTRA_IS_RECORDING, false)
+         locationSwitch = dialog.findViewById(R.id.locationSwitch)!!
+ 
++        AngelMemos.dressSwitch(locationSwitch)
+         setupLocationSwitch(locationSwitch, isRecording)
+ 
+         highQualitySwitch = dialog.findViewById(R.id.highQualitySwitch)!!
++        AngelMemos.dressSwitch(highQualitySwitch)
+         setupHighQualitySwitch(highQualitySwitch, isRecording)
+     }
+ 
+diff --git a/app/src/main/java/org/lineageos/recorder/RecorderActivity.kt b/app/src/main/java/org/lineageos/recorder/RecorderActivity.kt
+index 4f7288f..af993af 100644
+--- a/app/src/main/java/org/lineageos/recorder/RecorderActivity.kt
++++ b/app/src/main/java/org/lineageos/recorder/RecorderActivity.kt
+@@ -35,17 +35,23 @@ import androidx.core.view.WindowCompat
+ import androidx.core.view.WindowInsetsCompat
+ import androidx.core.view.isVisible
+ import androidx.core.view.updatePadding
++import androidx.lifecycle.Lifecycle
+ import androidx.lifecycle.lifecycleScope
++import androidx.lifecycle.repeatOnLifecycle
+ import com.google.android.material.dialog.MaterialAlertDialogBuilder
+ import com.google.android.material.floatingactionbutton.FloatingActionButton
++import kotlinx.coroutines.flow.collectLatest
+ import kotlinx.coroutines.launch
++import org.lineageos.recorder.models.Recording
+ import org.lineageos.recorder.models.UiStatus
+ import org.lineageos.recorder.service.SoundRecorderService
++import org.lineageos.recorder.ui.AngelMemos
+ import org.lineageos.recorder.ui.WaveFormView
+ import org.lineageos.recorder.utils.LocationHelper
+ import org.lineageos.recorder.utils.OnBoardingHelper
+ import org.lineageos.recorder.utils.PermissionManager
+ import org.lineageos.recorder.utils.PreferencesManager
++import org.lineageos.recorder.utils.RecordIntentHelper
+ import org.lineageos.recorder.utils.Utils
+ import org.lineageos.recorder.viewmodels.RecordingsViewModel
+ import java.time.LocalDateTime
+@@ -78,6 +84,8 @@ class RecorderActivity : AppCompatActivity(R.layout.activity_main) {
+ 
+     private var uiStatus = UiStatus.READY
+ 
++    private var memos: AngelMemos? = null
++
+     private val telephonyReceiver = object : BroadcastReceiver() {
+         override fun onReceive(context: Context, intent: Intent) {
+             if (TelephonyManager.ACTION_PHONE_STATE_CHANGED == intent.action) {
+@@ -137,11 +145,37 @@ class RecorderActivity : AppCompatActivity(R.layout.activity_main) {
+         openSoundListImageView.setOnClickListener { openList() }
+         settingsImageView.setOnClickListener { openSettings() }
+ 
++        memos = AngelMemos.dress(this, object : AngelMemos.Actions {
++            override fun record() = toggleSoundRecorder()
++
++            override fun pause() = togglePause()
++
++            override fun settings() = openSettings()
++
++            override fun share(recording: Recording) =
++                startActivity(RecordIntentHelper.getShareIntent(recording.uri, "audio/*"))
++
++            override fun rename(recording: Recording, name: String) {
++                lifecycleScope.launch { model.renameRecording(recording, name) }
++            }
++
++            override fun delete(recording: Recording) {
++                lifecycleScope.launch { model.deleteRecordings(recording) }
++            }
++        })
++        memos?.let { page ->
++            lifecycleScope.launch {
++                repeatOnLifecycle(Lifecycle.State.STARTED) {
++                    model.recordings.collectLatest { page.setRecordings(it) }
++                }
++            }
++        }
++
+         ViewCompat.setOnApplyWindowInsetsListener(contentView) { _, windowInsets ->
+             val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+ 
+             contentView.updatePadding(
+-                bottom = insets.bottom,
++                bottom = if (memos == null) insets.bottom else 0,
+             )
+ 
+             windowInsets
+@@ -155,8 +189,10 @@ class RecorderActivity : AppCompatActivity(R.layout.activity_main) {
+ 
+         doBindService()
+ 
+-        OnBoardingHelper.onBoardList(this, openSoundListImageView)
+-        OnBoardingHelper.onBoardSettings(this, settingsImageView)
++        if (memos == null) {
++            OnBoardingHelper.onBoardList(this, openSoundListImageView)
++            OnBoardingHelper.onBoardSettings(this, settingsImageView)
++        }
+     }
+ 
+     public override fun onDestroy() {
+@@ -207,10 +243,12 @@ class RecorderActivity : AppCompatActivity(R.layout.activity_main) {
+     }
+ 
+     private fun setVisualizerAmplitude(amplitude: Int) {
++        memos?.setAmplitude(amplitude)
+         recordingWaveFormView.post { recordingWaveFormView.setAmplitude(amplitude) }
+     }
+ 
+     private fun setElapsedTime(seconds: Long) {
++        memos?.setElapsed(seconds)
+         elapsedTimeText.post {
+             elapsedTimeText.text = DateUtils.formatElapsedTime(seconds)
+         }
+@@ -259,6 +297,7 @@ class RecorderActivity : AppCompatActivity(R.layout.activity_main) {
+     }
+ 
+     private fun applyUiStatus(status: UiStatus) {
++        memos?.setStatus(status)
+         uiStatus = status
+         if (UiStatus.READY == status) {
+             titleTextView.text = getString(R.string.main_sound_action)
+diff --git a/app/src/main/java/org/lineageos/recorder/ui/AngelMemos.java b/app/src/main/java/org/lineageos/recorder/ui/AngelMemos.java
+new file mode 100644
+index 0000000..9ac47e8
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/recorder/ui/AngelMemos.java
+@@ -0,0 +1,855 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.recorder.ui;
++
++import android.animation.ValueAnimator;
++import android.app.Activity;
++import android.app.AlertDialog;
++import android.content.Context;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.RectF;
++import android.graphics.Typeface;
++import android.graphics.drawable.GradientDrawable;
++import android.media.MediaPlayer;
++import android.net.Uri;
++import android.os.SystemClock;
++import android.provider.Settings;
++import android.text.format.DateFormat;
++import android.text.format.DateUtils;
++import android.util.Log;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.MotionEvent;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.WindowInsets;
++import android.view.animation.PathInterpolator;
++import android.widget.AbsListView;
++import android.widget.BaseAdapter;
++import android.widget.EditText;
++import android.widget.FrameLayout;
++import android.widget.LinearLayout;
++import android.widget.ListView;
++import android.widget.PopupMenu;
++import android.widget.TextView;
++
++import org.lineageos.recorder.R;
++import org.lineageos.recorder.models.Recording;
++import org.lineageos.recorder.models.UiStatus;
++
++import java.io.IOException;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Locale;
++
++/** The recorder as the voice memos of iOS: one list, with the red button under it. */
++public final class AngelMemos extends FrameLayout {
++    private static final String TAG = "AngelMemos";
++    private static final int RED = 0xFFFF3B30;
++    private static final int BLUE = 0xFF0A84FF;
++    private static final int LOW = 128;
++    private static final int HIGH = 356;
++
++    /** What only the activity can do. */
++    public interface Actions {
++        void record();
++
++        void pause();
++
++        void settings();
++
++        void share(Recording recording);
++
++        void rename(Recording recording, String name);
++
++        void delete(Recording recording);
++    }
++
++    private final Actions mActions;
++    private final boolean mDark;
++    private final int mInk;
++    private final int mSoft;
++    private final int mLine;
++    private final List<Recording> mItems = new ArrayList<>();
++    private final Rows mRows = new Rows();
++    private final TextView mSmallTitle;
++    private final TextView mEmpty;
++    private final FrameLayout mHead;
++    private final ListView mList;
++    private final FrameLayout mSheet;
++    private final LinearLayout mLive;
++    private final TextView mClock;
++    private final Waves mWaves;
++    private final Sign mRecord;
++    private final Sign mPause;
++
++    private Uri mOpen;
++    private MediaPlayer mPlayer;
++    private UiStatus mStatus = UiStatus.READY;
++    private long mCounted;
++    private long mSince;
++    private int mBottom;
++    private ValueAnimator mGrowth;
++
++    public static boolean isOn(Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
++    }
++
++    /** Covers the page, or gives nothing when another theme is worn. */
++    public static AngelMemos dress(Activity activity, Actions actions) {
++        if (!isOn(activity)) return null;
++        final AngelMemos memos = new AngelMemos(activity, actions);
++        ((ViewGroup) activity.findViewById(android.R.id.content)).addView(memos,
++                new ViewGroup.LayoutParams(-1, -1));
++        return memos;
++    }
++
++    private AngelMemos(Context context, Actions actions) {
++        super(context);
++        mActions = actions;
++        mDark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
++                == Configuration.UI_MODE_NIGHT_YES;
++        mInk = mDark ? Color.WHITE : Color.BLACK;
++        mSoft = mDark ? 0x99EBEBF5 : 0x993C3C43;
++        mLine = mDark ? 0x99545458 : 0x4A3C3C43;
++        final int ground = mDark ? Color.BLACK : Color.WHITE;
++        setBackgroundColor(ground);
++        setClickable(true);
++
++        mList = new ListView(context);
++        mList.setDivider(null);
++        mList.setSelector(android.R.color.transparent);
++        mList.setClipToPadding(false);
++        mList.setVerticalScrollBarEnabled(false);
++        final TextView title = text(34, 700, mInk);
++        title.setText(R.string.angel_all);
++        title.setPadding(dp(20), dp(4), dp(20), dp(10));
++        mList.addHeaderView(title, null, false);
++        mList.setAdapter(mRows);
++        addView(mList, new LayoutParams(-1, -1));
++
++        mEmpty = text(17, 400, mSoft);
++        mEmpty.setText(R.string.angel_empty);
++        mEmpty.setGravity(Gravity.CENTER);
++        mEmpty.setVisibility(GONE);
++        addView(mEmpty, new LayoutParams(-1, -2, Gravity.CENTER));
++
++        mHead = new FrameLayout(context);
++        mHead.setBackgroundColor(ground);
++        mSmallTitle = text(17, 600, mInk);
++        mSmallTitle.setText(R.string.angel_all);
++        mSmallTitle.setAlpha(0);
++        mHead.addView(mSmallTitle, new LayoutParams(-2, -2, Gravity.CENTER));
++        final Sign more = new Sign(context, Sign.MORE, mInk);
++        more.setBackground(plate(mDark ? 0xFF1F1F22 : 0xFFF4F4F7, 22));
++        more.setContentDescription(context.getString(R.string.settings_title));
++        more.setOnClickListener(v -> mActions.settings());
++        final LayoutParams end = new LayoutParams(dp(44), dp(44),
++                Gravity.CENTER_VERTICAL | Gravity.END);
++        end.setMarginEnd(dp(16));
++        mHead.addView(more, end);
++        addView(mHead, new LayoutParams(-1, dp(52)));
++        mList.setOnScrollListener(new AbsListView.OnScrollListener() {
++            @Override
++            public void onScrollStateChanged(AbsListView view, int state) {}
++
++            @Override
++            public void onScroll(AbsListView view, int first, int shown, int total) {
++                final boolean gone = first > 0 || (shown > 0 && view.getChildAt(0) != null
++                        && view.getPaddingTop() - view.getChildAt(0).getTop() > dp(38));
++                mSmallTitle.animate().alpha(gone ? 1 : 0).setDuration(150);
++            }
++        });
++
++        mSheet = new FrameLayout(context);
++        mSheet.setClickable(true);
++        final GradientDrawable cover = plate(mDark ? 0xFF1C1C1E : 0xFFF2F2F7, 0);
++        final float round = dp(34);
++        cover.setCornerRadii(new float[] {round, round, round, round, 0, 0, 0, 0});
++        mSheet.setBackground(cover);
++        addView(mSheet, new LayoutParams(-1, dp(LOW), Gravity.BOTTOM));
++
++        mLive = new LinearLayout(context);
++        mLive.setOrientation(LinearLayout.VERTICAL);
++        mLive.setGravity(Gravity.CENTER_HORIZONTAL);
++        mLive.setPadding(0, dp(26), 0, 0);
++        mLive.setVisibility(GONE);
++        final TextView name = text(22, 700, mInk);
++        name.setText(R.string.angel_new);
++        name.setGravity(Gravity.CENTER);
++        mLive.addView(name, new LinearLayout.LayoutParams(-1, -2));
++        mClock = text(17, 400, mSoft);
++        mClock.setGravity(Gravity.CENTER);
++        mClock.setFontFeatureSettings("tnum");
++        mLive.addView(mClock, new LinearLayout.LayoutParams(-1, -2));
++        mWaves = new Waves(context);
++        final LinearLayout.LayoutParams tall = new LinearLayout.LayoutParams(-1, dp(120));
++        tall.topMargin = dp(14);
++        mLive.addView(mWaves, tall);
++        mSheet.addView(mLive, new LayoutParams(-1, -2, Gravity.TOP));
++
++        mRecord = new Sign(context, Sign.RECORD, RED);
++        mRecord.setContentDescription(context.getString(R.string.main_sound_action));
++        mRecord.setOnClickListener(v -> {
++            stop();
++            mActions.record();
++        });
++        mSheet.addView(mRecord, new LayoutParams(dp(68), dp(68),
++                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
++        mPause = new Sign(context, Sign.PAUSE, RED);
++        mPause.setVisibility(GONE);
++        mPause.setOnClickListener(v -> mActions.pause());
++        final LayoutParams side = new LayoutParams(dp(56), dp(56), Gravity.BOTTOM | Gravity.START);
++        side.setMarginStart(dp(48));
++        mSheet.addView(mPause, side);
++    }
++
++    private int dp(float value) {
++        return Math.round(value * getResources().getDisplayMetrics().density);
++    }
++
++    private TextView text(float size, int weight, int color) {
++        final TextView text = new TextView(getContext());
++        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
++        text.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++        text.setTextColor(color);
++        text.setIncludeFontPadding(false);
++        return text;
++    }
++
++    private GradientDrawable plate(int color, float radius) {
++        final GradientDrawable plate = new GradientDrawable();
++        plate.setColor(color);
++        plate.setCornerRadius(dp(radius));
++        return plate;
++    }
++
++    @Override
++    public WindowInsets onApplyWindowInsets(WindowInsets insets) {
++        final int top = insets.getInsets(WindowInsets.Type.systemBars()
++                | WindowInsets.Type.displayCutout()).top;
++        mBottom = insets.getInsets(WindowInsets.Type.systemBars()).bottom;
++        mHead.setPadding(0, top, 0, 0);
++        mHead.getLayoutParams().height = top + dp(52);
++        mList.setPadding(0, top + dp(52), 0, mBottom + dp(LOW));
++        ((LayoutParams) mRecord.getLayoutParams()).bottomMargin = mBottom + dp(26);
++        ((LayoutParams) mPause.getLayoutParams()).bottomMargin = mBottom + dp(32);
++        if (mGrowth == null) {
++            mSheet.getLayoutParams().height =
++                    mBottom + dp(mStatus == UiStatus.READY ? LOW - 8 : HIGH);
++        }
++        requestLayout();
++        return insets;
++    }
++
++    @Override
++    protected void onDetachedFromWindow() {
++        super.onDetachedFromWindow();
++        stop();
++    }
++
++    public void setRecordings(List<Recording> items) {
++        mItems.clear();
++        mItems.addAll(items);
++        mItems.sort((a, b) -> b.getDateAdded().compareTo(a.getDateAdded()));
++        mEmpty.setVisibility(mItems.isEmpty() ? VISIBLE : GONE);
++        mRows.notifyDataSetChanged();
++    }
++
++    public void setStatus(UiStatus status) {
++        if (status == mStatus) return;
++        final boolean was = mStatus != UiStatus.READY;
++        final boolean now = status != UiStatus.READY;
++        if (mStatus == UiStatus.RECORDING) mCounted += SystemClock.uptimeMillis() - mSince;
++        if (!was) {
++            mCounted = 0;
++            mWaves.clear();
++        }
++        mStatus = status;
++        mSince = SystemClock.uptimeMillis();
++        mRecord.setSign(now ? Sign.STOP : Sign.RECORD);
++        mPause.setSign(status == UiStatus.PAUSED ? Sign.RECORD_SMALL : Sign.PAUSE);
++        mPause.setContentDescription(getContext().getString(
++                status == UiStatus.PAUSED ? R.string.resume : R.string.pause));
++        if (was != now) grow(now);
++        tick();
++    }
++
++    /** The plate of the button rises to make room for what is being recorded. */
++    private void grow(boolean tall) {
++        if (mGrowth != null) mGrowth.cancel();
++        final int from = mSheet.getLayoutParams().height;
++        final int to = mBottom + dp(tall ? HIGH : LOW - 8);
++        mLive.setVisibility(VISIBLE);
++        mPause.setVisibility(VISIBLE);
++        final float shown = mLive.getAlpha() * (tall ? 0 : 1);
++        final ValueAnimator growth = ValueAnimator.ofFloat(0, 1);
++        growth.setDuration(480);
++        growth.setInterpolator(new PathInterpolator(0.2f, 0.9f, 0.25f, 1));
++        growth.addUpdateListener(a -> {
++            final float at = (float) a.getAnimatedValue();
++            mSheet.getLayoutParams().height = Math.round(from + (to - from) * at);
++            final float alpha = shown + ((tall ? 1 : 0) - shown) * at;
++            mLive.setAlpha(alpha);
++            mPause.setAlpha(alpha);
++            mSheet.requestLayout();
++            if (at >= 1) {
++                mGrowth = null;
++                mLive.setVisibility(tall ? VISIBLE : GONE);
++                mPause.setVisibility(tall ? VISIBLE : GONE);
++            }
++        });
++        mGrowth = growth;
++        growth.start();
++    }
++
++    private void tick() {
++        final long time = mCounted + (mStatus == UiStatus.RECORDING
++                ? SystemClock.uptimeMillis() - mSince : 0);
++        mClock.setText(String.format(Locale.ROOT, "%02d:%02d.%02d", time / 60000,
++                time / 1000 % 60, time / 10 % 100));
++        if (mStatus == UiStatus.RECORDING && isAttachedToWindow()) {
++            mWaves.invalidate();
++            postOnAnimation(this::tick);
++        }
++    }
++
++    /** The service counts whole seconds, also those from before the page was opened. */
++    public void setElapsed(long seconds) {
++        if (mStatus != UiStatus.RECORDING) {
++            if (Math.abs(mCounted - seconds * 1000) > 1500) mCounted = seconds * 1000;
++            return;
++        }
++        final long time = mCounted + SystemClock.uptimeMillis() - mSince;
++        if (Math.abs(time - seconds * 1000) > 1500) mCounted += seconds * 1000 - time;
++    }
++
++    public void setAmplitude(int amplitude) {
++        if (mStatus == UiStatus.RECORDING) mWaves.add(amplitude);
++    }
++
++    private void open(Recording recording) {
++        final boolean same = recording.getUri().equals(mOpen);
++        stop();
++        mOpen = same ? null : recording.getUri();
++        mRows.notifyDataSetChanged();
++    }
++
++    private void stop() {
++        if (mPlayer == null) return;
++        mPlayer.release();
++        mPlayer = null;
++    }
++
++    private MediaPlayer player(Recording recording) {
++        if (mPlayer != null) return mPlayer;
++        final MediaPlayer player = new MediaPlayer();
++        try {
++            player.setDataSource(getContext(), recording.getUri());
++            player.prepare();
++        } catch (IOException | IllegalStateException | SecurityException e) {
++            Log.w(TAG, "This recording cannot be played", e);
++            player.release();
++            return null;
++        }
++        mPlayer = player;
++        return player;
++    }
++
++    private static String clock(long millis) {
++        return DateUtils.formatElapsedTime(Math.max(0, millis) / 1000);
++    }
++
++    private void more(View anchor, Recording recording) {
++        final PopupMenu menu = new PopupMenu(getContext(), anchor);
++        menu.getMenu().add(0, 1, 0, R.string.share);
++        menu.getMenu().add(0, 2, 1, R.string.rename);
++        menu.getMenu().add(0, 3, 2, R.string.delete);
++        menu.setOnMenuItemClickListener(item -> {
++            switch (item.getItemId()) {
++                case 1:
++                    mActions.share(recording);
++                    break;
++                case 2:
++                    rename(recording);
++                    break;
++                default:
++                    delete(recording);
++                    break;
++            }
++            return true;
++        });
++        menu.show();
++    }
++
++    private void rename(Recording recording) {
++        final EditText name = new EditText(getContext());
++        name.setText(recording.getTitle());
++        name.setSingleLine();
++        name.selectAll();
++        final FrameLayout room = new FrameLayout(getContext());
++        room.setPadding(dp(20), dp(8), dp(20), 0);
++        room.addView(name);
++        new AlertDialog.Builder(getContext())
++                .setTitle(R.string.rename)
++                .setView(room)
++                .setNegativeButton(R.string.cancel, null)
++                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
++                    final String text = name.getText().toString().trim();
++                    if (!text.isEmpty()) mActions.rename(recording, text);
++                })
++                .show();
++        name.requestFocus();
++    }
++
++    private void delete(Recording recording) {
++        new AlertDialog.Builder(getContext())
++                .setTitle(R.string.delete_title)
++                .setMessage(R.string.delete_recording_message)
++                .setNegativeButton(R.string.cancel, null)
++                .setPositiveButton(R.string.delete, (dialog, which) -> {
++                    stop();
++                    mOpen = null;
++                    mActions.delete(recording);
++                })
++                .show();
++    }
++
++    private final class Rows extends BaseAdapter {
++        @Override
++        public int getCount() {
++            return mItems.size();
++        }
++
++        @Override
++        public Recording getItem(int position) {
++            return mItems.get(position);
++        }
++
++        @Override
++        public long getItemId(int position) {
++            return position;
++        }
++
++        @Override
++        public View getView(int position, View old, ViewGroup parent) {
++            final Recording recording = getItem(position);
++            final boolean open = recording.getUri().equals(mOpen);
++            final LinearLayout row = new LinearLayout(getContext());
++            row.setOrientation(LinearLayout.VERTICAL);
++            row.setPadding(dp(20), dp(11), dp(20), 0);
++            row.setOnClickListener(v -> open(recording));
++            row.setOnLongClickListener(v -> {
++                more(v, recording);
++                return true;
++            });
++            final TextView title = text(17, 600, mInk);
++            title.setText(recording.getTitle());
++            title.setSingleLine();
++            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
++            row.addView(title, new LinearLayout.LayoutParams(-1, -2));
++            final LinearLayout under = new LinearLayout(getContext());
++            final TextView date = text(15, 400, mSoft);
++            final long when = recording.getDateAdded().getTime();
++            date.setText(DateUtils.isToday(when)
++                    ? DateFormat.getTimeFormat(getContext()).format(recording.getDateAdded())
++                    : DateUtils.formatDateTime(getContext(), when, DateUtils.FORMAT_SHOW_DATE
++                            | DateUtils.FORMAT_ABBREV_MONTH));
++            under.addView(date, new LinearLayout.LayoutParams(0, -2, 1));
++            if (!open) {
++                final TextView length = text(15, 400, mSoft);
++                length.setText(clock(recording.getDuration()));
++                under.addView(length);
++            }
++            final LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, -2);
++            gap.topMargin = dp(5);
++            row.addView(under, gap);
++            if (open) row.addView(new Deck(recording), new LinearLayout.LayoutParams(-1, -2));
++            final View line = new View(getContext());
++            line.setBackgroundColor(mLine);
++            final LinearLayout.LayoutParams thin =
++                    new LinearLayout.LayoutParams(-1, Math.max(1, dp(0.33f)));
++            thin.topMargin = dp(11);
++            row.addView(line, thin);
++            return row;
++        }
++    }
++
++    /** What an open recording shows under its name. */
++    private final class Deck extends LinearLayout {
++        private final Recording mRecording;
++        private final Rail mRail;
++        private final TextView mPast;
++        private final TextView mLeft;
++        private final Sign mPlay;
++
++        Deck(Recording recording) {
++            super(AngelMemos.this.getContext());
++            mRecording = recording;
++            setOrientation(VERTICAL);
++            setPadding(0, dp(14), 0, dp(4));
++            mRail = new Rail(getContext(), this::seek);
++            addView(mRail, new LayoutParams(-1, dp(24)));
++            final FrameLayout times = new FrameLayout(getContext());
++            mPast = text(12, 400, mSoft);
++            mLeft = text(12, 400, mSoft);
++            times.addView(mPast, new FrameLayout.LayoutParams(-2, -2, Gravity.START));
++            times.addView(mLeft, new FrameLayout.LayoutParams(-2, -2, Gravity.END));
++            addView(times, new LayoutParams(-1, -2));
++
++            final FrameLayout keys = new FrameLayout(getContext());
++            final Sign more = key(keys, Sign.MORE, BLUE, Gravity.START, 0);
++            more.setContentDescription(getContext().getString(R.string.list_item_menu));
++            more.setOnClickListener(v -> AngelMemos.this.more(v, recording));
++            key(keys, Sign.BACK, mInk, Gravity.CENTER_HORIZONTAL, -68)
++                    .setOnClickListener(v -> skip(-15000));
++            mPlay = key(keys, Sign.PLAY, mInk, Gravity.CENTER_HORIZONTAL, 0);
++            mPlay.setContentDescription(getContext().getString(R.string.play));
++            mPlay.setOnClickListener(v -> toggle());
++            key(keys, Sign.AHEAD, mInk, Gravity.CENTER_HORIZONTAL, 68)
++                    .setOnClickListener(v -> skip(15000));
++            final Sign bin = key(keys, Sign.BIN, BLUE, Gravity.END, 0);
++            bin.setContentDescription(getContext().getString(R.string.delete));
++            bin.setOnClickListener(v -> delete(recording));
++            addView(keys, new LayoutParams(-1, dp(52)));
++            update();
++        }
++
++        private Sign key(FrameLayout keys, int sign, int color, int side, int shift) {
++            final Sign key = new Sign(getContext(), sign, color);
++            final FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(dp(44), dp(44),
++                    side | Gravity.BOTTOM);
++            keys.addView(key, at);
++            key.setTranslationX(dp(shift));
++            return key;
++        }
++
++        private void toggle() {
++            final MediaPlayer player = player(mRecording);
++            if (player == null) return;
++            if (player.isPlaying()) {
++                player.pause();
++            } else {
++                player.start();
++            }
++            update();
++        }
++
++        private void skip(int by) {
++            final MediaPlayer player = player(mRecording);
++            if (player == null) return;
++            player.seekTo(Math.max(0, Math.min(player.getDuration(),
++                    player.getCurrentPosition() + by)));
++            postDelayed(this::update, 60);
++        }
++
++        private void seek(float at) {
++            final MediaPlayer player = player(mRecording);
++            if (player == null) return;
++            player.seekTo(Math.round(player.getDuration() * at));
++            update();
++        }
++
++        private void update() {
++            // Another row may have been opened since.
++            final MediaPlayer player = mRecording.getUri().equals(mOpen) ? mPlayer : null;
++            final long all = player != null ? player.getDuration() : mRecording.getDuration();
++            final long past = player != null ? player.getCurrentPosition() : 0;
++            mPast.setText(clock(past));
++            mLeft.setText("-" + clock(all - past));
++            mRail.set(all > 0 ? past / (float) all : 0);
++            final boolean playing = player != null && player.isPlaying();
++            mPlay.setSign(playing ? Sign.HOLD : Sign.PLAY);
++            if (playing && isAttachedToWindow()) postOnAnimation(this::update);
++        }
++
++        @Override
++        protected void onAttachedToWindow() {
++            super.onAttachedToWindow();
++            update();
++        }
++    }
++
++    private interface Seek {
++        void to(float at);
++    }
++
++    private final class Rail extends View {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Seek mSeek;
++        private float mAt;
++
++        Rail(Context context, Seek seek) {
++            super(context);
++            mSeek = seek;
++        }
++
++        void set(float at) {
++            mAt = at;
++            invalidate();
++        }
++
++        @Override
++        public boolean onTouchEvent(MotionEvent event) {
++            getParent().requestDisallowInterceptTouchEvent(true);
++            if (getWidth() > 0) {
++                mSeek.to(Math.max(0, Math.min(1, event.getX() / getWidth())));
++            }
++            return true;
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float y = getHeight() / 2f;
++            final float half = dp(3) / 2f;
++            mPaint.setColor(mDark ? 0x5C787880 : 0x33787880);
++            canvas.drawRoundRect(0, y - half, getWidth(), y + half, half, half, mPaint);
++            mPaint.setColor(mSoft | 0xFF000000);
++            final float x = dp(4) + (getWidth() - dp(8)) * mAt;
++            canvas.drawRoundRect(0, y - half, x, y + half, half, half, mPaint);
++            canvas.drawCircle(x, y, dp(4), mPaint);
++        }
++    }
++
++    /** Red bars that walk to the left, with the present in the middle. */
++    private final class Waves extends View {
++        private static final int STEP = 60;
++
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final List<Float> mBars = new ArrayList<>();
++        private float mLoud;
++
++        Waves(Context context) {
++            super(context);
++        }
++
++        void clear() {
++            mBars.clear();
++            mLoud = 0;
++        }
++
++        void add(int amplitude) {
++            mLoud = (float) Math.sqrt(Math.min(1, amplitude / 12000f));
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final long time = mCounted + (mStatus == UiStatus.RECORDING
++                    ? SystemClock.uptimeMillis() - mSince : 0);
++            final int count = (int) (time / STEP);
++            // A page opened in the middle of a recording knows nothing of its past.
++            while (mBars.size() < count) {
++                mBars.add(count - mBars.size() > 20 ? 0
++                        : mLoud * (0.65f + 0.35f * (float) Math.random()));
++            }
++            final float wide = dp(2);
++            final float step = dp(4);
++            final float middle = getWidth() / 2f;
++            final float y = getHeight() / 2f;
++            final float part = (time % STEP) / (float) STEP;
++            mPaint.setColor(RED);
++            for (int i = mBars.size() - 1; i >= 0; i--) {
++                final float x = middle - (mBars.size() - 1 - i + part) * step;
++                if (x < 0) break;
++                final float half = Math.max(wide / 2, mBars.get(i) * (y - dp(8)));
++                canvas.drawRoundRect(x - wide / 2, y - half, x + wide / 2, y + half,
++                        wide / 2, wide / 2, mPaint);
++            }
++            mPaint.setColor(mLine);
++            for (float x = middle + step; x < getWidth(); x += step) {
++                canvas.drawCircle(x, y, wide / 2, mPaint);
++            }
++            mPaint.setColor(BLUE);
++            canvas.drawRect(middle - dp(0.5f), dp(4), middle + dp(0.5f), getHeight() - dp(4),
++                    mPaint);
++            canvas.drawCircle(middle, dp(4), dp(3), mPaint);
++            canvas.drawCircle(middle, getHeight() - dp(4), dp(3), mPaint);
++        }
++    }
++
++    private final class Sign extends View {
++        static final int MORE = 0;
++        static final int RECORD = 1;
++        static final int STOP = 2;
++        static final int PAUSE = 3;
++        static final int RECORD_SMALL = 4;
++        static final int PLAY = 5;
++        static final int HOLD = 6;
++        static final int BACK = 7;
++        static final int AHEAD = 8;
++        static final int BIN = 9;
++
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Path mPath = new Path();
++        private final RectF mBox = new RectF();
++        private final int mColor;
++        private int mSign;
++        private float mSquare;
++        private ValueAnimator mTurn;
++
++        Sign(Context context, int sign, int color) {
++            super(context);
++            mSign = sign;
++            mColor = color;
++            setClickable(true);
++        }
++
++        void setSign(int sign) {
++            if (sign == mSign) return;
++            mSign = sign;
++            if (sign == RECORD || sign == STOP) {
++                if (mTurn != null) mTurn.cancel();
++                mTurn = ValueAnimator.ofFloat(mSquare, sign == STOP ? 1 : 0);
++                mTurn.setDuration(260);
++                mTurn.addUpdateListener(a -> {
++                    mSquare = (float) a.getAnimatedValue();
++                    invalidate();
++                });
++                mTurn.start();
++            }
++            invalidate();
++        }
++
++        @Override
++        protected void drawableStateChanged() {
++            super.drawableStateChanged();
++            animate().alpha(isPressed() ? 0.5f : 1).setDuration(isPressed() ? 60 : 220);
++        }
++
++        private void stroke(float width) {
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeWidth(dp(width));
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++            mPaint.setStrokeJoin(Paint.Join.ROUND);
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float x = getWidth() / 2f;
++            final float y = getHeight() / 2f;
++            mPaint.setStyle(Paint.Style.FILL);
++            mPaint.setColor(mColor);
++            mPath.rewind();
++            switch (mSign) {
++                case MORE:
++                    for (int i = -1; i <= 1; i++) {
++                        canvas.drawCircle(x + i * dp(6.5f), y, dp(1.9f), mPaint);
++                    }
++                    break;
++                case RECORD:
++                case STOP: {
++                    final float half = dp(28) + (dp(14) - dp(28)) * mSquare;
++                    final float round = dp(28) + (dp(6) - dp(28)) * mSquare;
++                    canvas.drawRoundRect(x - half, y - half, x + half, y + half, round, round,
++                            mPaint);
++                    mPaint.setColor(mDark ? Color.WHITE : 0xFF8E8E93);
++                    stroke(3.5f);
++                    canvas.drawCircle(x, y, x - dp(2), mPaint);
++                    break;
++                }
++                case PAUSE:
++                case HOLD: {
++                    final float tall = dp(mSign == PAUSE ? 12 : 11);
++                    for (int i = -1; i <= 1; i += 2) {
++                        final float at = x + i * dp(6);
++                        canvas.drawRoundRect(at - dp(3), y - tall, at + dp(3), y + tall, dp(1.5f),
++                                dp(1.5f), mPaint);
++                    }
++                    break;
++                }
++                case RECORD_SMALL:
++                    canvas.drawCircle(x, y, dp(12), mPaint);
++                    break;
++                case PLAY:
++                    mPath.moveTo(x - dp(7), y - dp(11));
++                    mPath.lineTo(x + dp(12), y);
++                    mPath.lineTo(x - dp(7), y + dp(11));
++                    mPath.close();
++                    canvas.drawPath(mPath, mPaint);
++                    stroke(2);
++                    canvas.drawPath(mPath, mPaint);
++                    break;
++                case BACK:
++                case AHEAD: {
++                    final int way = mSign == AHEAD ? 1 : -1;
++                    stroke(1.9f);
++                    final float r = dp(11);
++                    mBox.set(x - r, y - r, x + r, y + r);
++                    canvas.drawArc(mBox, -90, way * 312, false, mPaint);
++                    mPath.moveTo(x - way * dp(3.5f), y - r - dp(4));
++                    mPath.lineTo(x + way * dp(0.5f), y - r);
++                    mPath.lineTo(x - way * dp(3.5f), y - r + dp(4));
++                    canvas.drawPath(mPath, mPaint);
++                    mPaint.setStyle(Paint.Style.FILL);
++                    mPaint.setTextAlign(Paint.Align.CENTER);
++                    mPaint.setTextSize(dp(9.5f));
++                    mPaint.setTypeface(Typeface.create(Typeface.DEFAULT, 700, false));
++                    canvas.drawText("15", x, y + dp(3.5f), mPaint);
++                    break;
++                }
++                case BIN:
++                    stroke(1.7f);
++                    canvas.drawLine(x - dp(9), y - dp(7), x + dp(9), y - dp(7), mPaint);
++                    mPath.moveTo(x - dp(3.5f), y - dp(7));
++                    mPath.lineTo(x - dp(3), y - dp(10));
++                    mPath.lineTo(x + dp(3), y - dp(10));
++                    mPath.lineTo(x + dp(3.5f), y - dp(7));
++                    mPath.moveTo(x - dp(7), y - dp(7));
++                    mPath.lineTo(x - dp(6), y + dp(10));
++                    mPath.lineTo(x + dp(6), y + dp(10));
++                    mPath.lineTo(x + dp(7), y - dp(7));
++                    for (int i = -1; i <= 1; i++) {
++                        mPath.moveTo(x + i * dp(3), y - dp(3));
++                        mPath.lineTo(x + i * dp(2.8f), y + dp(6));
++                    }
++                    canvas.drawPath(mPath, mPaint);
++                    break;
++                default:
++                    break;
++            }
++        }
++    }
++
++    /** A switch of iOS: a wide green track and a flat pill that runs inside. */
++    public static void dressSwitch(
++            com.google.android.material.materialswitch.MaterialSwitch view) {
++        final android.content.Context context = view.getContext();
++        if (android.provider.Settings.Secure.getInt(
++                context.getContentResolver(), "angel_home_ios", 0) != 1) {
++            return;
++        }
++        final boolean dark = (context.getResources().getConfiguration().uiMode
++                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
++                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
++        final float d = context.getResources().getDisplayMetrics().density;
++        final android.graphics.drawable.StateListDrawable track =
++                new android.graphics.drawable.StateListDrawable();
++        track.addState(new int[] {android.R.attr.state_checked},
++                pill(d, 64, 28, dark ? 0xFF30D158 : 0xFF34C759));
++        track.addState(new int[] {}, pill(d, 64, 28, dark ? 0xFF39393D : 0xFFE4E4E7));
++        track.setExitFadeDuration(220);
++        view.setTrackDecorationDrawable(null);
++        view.setThumbIconDrawable(null);
++        view.setTrackTintList(null);
++        view.setThumbTintList(null);
++        view.setTrackDrawable(track);
++        view.setThumbDrawable(new android.graphics.drawable.InsetDrawable(
++                pill(d, 28, 24, 0xFFFFFFFF), Math.round(2 * d)));
++    }
++
++    private static android.graphics.drawable.Drawable pill(float d, int width, int height,
++            int color) {
++        final android.graphics.drawable.GradientDrawable shape =
++                new android.graphics.drawable.GradientDrawable();
++        shape.setColor(color);
++        shape.setCornerRadius(height * d / 2);
++        shape.setSize(Math.round(width * d), Math.round(height * d));
++        return shape;
++    }
++}
+diff --git a/app/src/main/res/values-es/angel_strings.xml b/app/src/main/res/values-es/angel_strings.xml
+new file mode 100644
+index 0000000..ee7a2e0
+--- /dev/null
++++ b/app/src/main/res/values-es/angel_strings.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="angel_all">Todas las grabaciones</string>
++    <string name="angel_new">Nueva grabación</string>
++    <string name="angel_empty">No hay grabaciones</string>
++</resources>
+diff --git a/app/src/main/res/values/angel_strings.xml b/app/src/main/res/values/angel_strings.xml
+new file mode 100644
+index 0000000..b066ff2
+--- /dev/null
++++ b/app/src/main/res/values/angel_strings.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="angel_all">All Recordings</string>
++    <string name="angel_new">New Recording</string>
++    <string name="angel_empty">No Recordings</string>
++</resources>

@@ -1,0 +1,468 @@
+diff --git a/res/drawable/angel_sums.xml b/res/drawable/angel_sums.xml
+new file mode 100644
+index 0000000..6b2bebc
+--- /dev/null
++++ b/res/drawable/angel_sums.xml
+@@ -0,0 +1,22 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M7,3H17A2.5,2.5 0,0 1,19.5 5.5V18.5A2.5,2.5 0,0 1,17 21H7A2.5,2.5 0,0 1,4.5 18.5V5.5A2.5,2.5 0,0 1,7 3ZM8,7.2H16"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.5"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++    <path
++        android:pathData="M8.4,11.6V11.6M12,11.6V11.6M15.6,11.6V11.6M8.4,14.6V14.6M12,14.6V14.6M15.6,14.6V14.6M8.4,17.6V17.6M12,17.6V17.6M15.6,17.6V17.6"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2"
++        android:strokeLineCap="round" />
++</vector>
+diff --git a/res/values-es/angel_strings.xml b/res/values-es/angel_strings.xml
+new file mode 100644
+index 0000000..67d77b7
+--- /dev/null
++++ b/res/values-es/angel_strings.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="angel_scientific">Teclas científicas</string>
++</resources>
+diff --git a/res/values/angel_strings.xml b/res/values/angel_strings.xml
+new file mode 100644
+index 0000000..1c12adc
+--- /dev/null
++++ b/res/values/angel_strings.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="angel_scientific">Scientific keys</string>
++</resources>
+diff --git a/src/com/android/calculator2/AngelScreen.java b/src/com/android/calculator2/AngelScreen.java
+new file mode 100644
+index 0000000..c417484
+--- /dev/null
++++ b/src/com/android/calculator2/AngelScreen.java
+@@ -0,0 +1,134 @@
++/*
++ * SPDX-FileCopyrightText: 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.calculator2;
++
++import android.animation.ValueAnimator;
++import android.app.Activity;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.ColorFilter;
++import android.graphics.Paint;
++import android.graphics.PixelFormat;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.animation.PathInterpolator;
++import android.widget.TextView;
++
++/**
++ * What the calculator says, right over the keys: the figures being typed and, once they are worked
++ * out, the result with the sum small and grey over it. The two lines of the app stay below without
++ * being seen, as they are the ones that are copied, dragged and read aloud.
++ */
++final class AngelScreen extends Drawable {
++    private static final int GREY = 0xFF8E8E93;
++
++    private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final float mDensity;
++    private String mBig = "0";
++    private String mSmall = "";
++    /** How far the sum has gone up to leave its place to the result. */
++    private float mUp = 1;
++    private ValueAnimator mRise;
++
++    private AngelScreen(float density) {
++        mDensity = density;
++        mPaint.setTypeface(Typeface.create(Typeface.DEFAULT, 300, false));
++        mPaint.setTextAlign(Paint.Align.RIGHT);
++    }
++
++    static void put(Activity activity) {
++        final ViewGroup display = activity.findViewById(R.id.display);
++        final TextView words = activity.findViewById(R.id.formula);
++        final TextView result = activity.findViewById(R.id.result);
++        final View lane = activity.findViewById(R.id.formula_scroll_view);
++        final AngelScreen screen =
++                new AngelScreen(activity.getResources().getDisplayMetrics().density);
++        display.getOverlay().add(screen);
++        display.getViewTreeObserver().addOnPreDrawListener(() -> {
++            if (lane != null) lane.setAlpha(0);
++            words.setAlpha(0);
++            result.setAlpha(0);
++            screen.setBounds(0, 0, display.getWidth(), display.getHeight());
++            screen.say(words.getText().toString(), result.getText().toString(),
++                    ((Calculator) activity).isResultLayout());
++            return true;
++        });
++    }
++
++    private void say(String words, String result, boolean isDone) {
++        final boolean done = isDone && !result.isEmpty();
++        final String big = done ? result : words.isEmpty() ? "0" : words;
++        final String small = done ? words : "";
++        if (big.equals(mBig) && small.equals(mSmall)) return;
++        final boolean rises = done && mSmall.isEmpty() && mBig.equals(words);
++        mBig = big;
++        mSmall = small;
++        if (mRise != null) mRise.cancel();
++        mUp = 1;
++        if (rises) {
++            mRise = ValueAnimator.ofFloat(0, 1);
++            mRise.setDuration(300);
++            mRise.setInterpolator(new PathInterpolator(0.2f, 0.9f, 0.3f, 1));
++            mRise.addUpdateListener(a -> {
++                mUp = (float) a.getAnimatedValue();
++                invalidateSelf();
++            });
++            mRise.start();
++        }
++        invalidateSelf();
++    }
++
++    /** The size at which [words] fit, starting at [size]. */
++    private float fit(String words, float size, float least) {
++        mPaint.setTextSize(size);
++        final float room = getBounds().width() - 44 * mDensity;
++        final float wide = mPaint.measureText(words);
++        return wide <= room ? size : Math.max(least, size * room / wide);
++    }
++
++    private void line(Canvas canvas, String words, float size, float y, int color, float alpha) {
++        mPaint.setColor(color);
++        mPaint.setAlpha(Math.round(255 * Math.max(0, Math.min(1, alpha))));
++        mPaint.setTextSize(size);
++        String shown = words;
++        final float room = getBounds().width() - 44 * mDensity;
++        if (mPaint.measureText(shown) > room) {
++            // The end is what has just been typed.
++            final int fits = mPaint.breakText(shown, false, room - mPaint.measureText("…"), null);
++            shown = "…" + shown.substring(shown.length() - fits);
++        }
++        canvas.drawText(shown, getBounds().right - 22 * mDensity, y, mPaint);
++    }
++
++    @Override
++    public void draw(Canvas canvas) {
++        final float base = getBounds().bottom - 18 * mDensity;
++        final float big = fit(mBig, 72 * mDensity, 34 * mDensity);
++        if (mSmall.isEmpty()) {
++            line(canvas, mBig, big, base, Color.WHITE, 1);
++            return;
++        }
++        final float from = fit(mSmall, 72 * mDensity, 34 * mDensity);
++        final float to = fit(mSmall, 32 * mDensity, 20 * mDensity);
++        final float top = base - big * 0.8f - 14 * mDensity;
++        final int tone = androidx.core.graphics.ColorUtils.blendARGB(Color.WHITE, GREY, mUp);
++        line(canvas, mSmall, from + (to - from) * mUp, base + (top - base) * mUp, tone, 1);
++        line(canvas, mBig, big * (0.7f + 0.3f * mUp), base, Color.WHITE, mUp * 1.4f - 0.4f);
++    }
++
++    @Override
++    public void setAlpha(int alpha) {}
++
++    @Override
++    public void setColorFilter(ColorFilter filter) {}
++
++    @Override
++    public int getOpacity() {
++        return PixelFormat.TRANSLUCENT;
++    }
++}
+diff --git a/src/com/android/calculator2/AngelSums.java b/src/com/android/calculator2/AngelSums.java
+new file mode 100644
+index 0000000..40fb56f
+--- /dev/null
++++ b/src/com/android/calculator2/AngelSums.java
+@@ -0,0 +1,224 @@
++/*
++ * SPDX-FileCopyrightText: 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.calculator2;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Color;
++import android.graphics.drawable.ColorDrawable;
++import android.provider.Settings;
++import android.util.TypedValue;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.TextView;
++
++import androidx.constraintlayout.motion.widget.MotionLayout;
++import androidx.constraintlayout.widget.ConstraintLayout;
++import androidx.constraintlayout.widget.ConstraintSet;
++
++import com.google.android.material.button.MaterialButton;
++
++/** The calculator while the iOS theme is worn: round keys on black, with or without the theme. */
++final class AngelSums {
++    private static final int ORANGE = 0xFFFF9F0A;
++    private static final int GREY = 0xFF5C5C5F;
++    private static final int DARK = 0xFF333336;
++    /** From one key to the next, and the key, in dp. */
++    private static final int CELL = 92;
++    private static final int KEY = 78;
++
++    private AngelSums() {}
++
++    static boolean isOn(Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1
++                && context.getResources().getConfiguration().orientation
++                        == Configuration.ORIENTATION_PORTRAIT;
++    }
++
++    private static int dp(Context context, float value) {
++        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
++                context.getResources().getDisplayMetrics()));
++    }
++
++    static void dress(Activity activity, MotionLayout main) {
++        if (!isOn(activity)) return;
++        activity.getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));
++        main.setBackgroundColor(Color.BLACK);
++        activity.findViewById(R.id.display).setBackgroundColor(Color.BLACK);
++        activity.findViewById(R.id.advanced_pad).setBackgroundColor(Color.BLACK);
++        final ConstraintLayout pad = activity.findViewById(R.id.input_pad);
++        pad.setBackgroundColor(Color.BLACK);
++        final int side = (activity.getResources().getDisplayMetrics().widthPixels
++                - 4 * dp(activity, CELL)) / 2;
++        pad.setPadding(Math.max(0, side), 0, Math.max(0, side), 0);
++
++        for (int i = 0; i < pad.getChildCount(); i++) {
++            if (!(pad.getChildAt(i) instanceof MaterialButton)) continue;
++            final MaterialButton key = (MaterialButton) pad.getChildAt(i);
++            final int id = key.getId();
++            final boolean order = id == R.id.op_div || id == R.id.op_mul || id == R.id.op_sub
++                    || id == R.id.op_add || id == R.id.eq;
++            final boolean top = id == R.id.clr || id == R.id.del || id == R.id.paren
++                    || id == R.id.op_pct;
++            paint(key, order ? ORANGE : top ? GREY : DARK);
++        }
++
++        // A button that begins out of sight may measure its text too late, so this one is drawn.
++        final MaterialButton all = activity.findViewById(R.id.clr);
++        final CharSequence letters = all.getText();
++        all.setText("");
++        all.setForeground(new Word(letters.toString(), dp(activity, KEY) * 0.4f));
++
++        // What is typed last is erased from the corner, where it says AC when there is nothing.
++        final View del = activity.findViewById(R.id.del);
++        final ConstraintLayout.LayoutParams corner = new ConstraintLayout.LayoutParams(
++                (ConstraintLayout.LayoutParams) activity.findViewById(R.id.clr).getLayoutParams());
++        del.setLayoutParams(corner);
++        move(activity.findViewById(R.id.dec_point), R.id.columnGuide2, R.id.columnGuide3);
++        move(activity.findViewById(R.id.digit_0), R.id.columnGuide1, R.id.columnGuide2);
++        final HapticButton more = new HapticButton(activity);
++        more.setId(View.generateViewId());
++        more.setIconResource(R.drawable.angel_sums);
++        more.setIconPadding(0);
++        more.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
++        more.setPadding(0, 0, 0, 0);
++        more.setInsetTop(0);
++        more.setInsetBottom(0);
++        more.setContentDescription(activity.getText(R.string.angel_scientific));
++        final ConstraintLayout.LayoutParams last = new ConstraintLayout.LayoutParams(0, 0);
++        last.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
++        last.endToStart = R.id.columnGuide1;
++        last.topToBottom = R.id.rowGuide4;
++        last.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
++        pad.addView(more, last);
++        paint(more, DARK);
++        final boolean[] whole = {false};
++        more.setOnClickListener(v -> {
++            whole[0] = !whole[0];
++            activity.findViewById(R.id.mode).setAlpha(whole[0] ? 1f : 0f);
++            android.transition.TransitionManager.beginDelayedTransition(main,
++                    new android.transition.ChangeBounds().setDuration(260));
++            arrange(main, whole[0]);
++        });
++        main.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
++            if (b - t != ob - ot) main.post(() -> arrange(main, whole[0]));
++        });
++        final TextView words = activity.findViewById(R.id.formula);
++        words.setTextColor(Color.WHITE);
++        for (int id : new int[] {R.id.drag_handle_view}) {
++            final View handle = activity.findViewById(id);
++            if (handle != null) handle.setAlpha(0f);
++        }
++        ((TextView) activity.findViewById(R.id.result)).setTextColor(0xFF8E8E93);
++        activity.findViewById(R.id.mode).setAlpha(0f);
++        AngelScreen.put(activity);
++        refresh(activity);
++    }
++
++    /** A word in the middle of a key. */
++    private static final class Word extends android.graphics.drawable.Drawable {
++        private final android.graphics.Paint mPaint =
++                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
++        private final String mWord;
++
++        Word(String word, float size) {
++            mWord = word;
++            mPaint.setColor(Color.WHITE);
++            mPaint.setTextSize(size);
++            mPaint.setTextAlign(android.graphics.Paint.Align.CENTER);
++        }
++
++        @Override
++        public void draw(android.graphics.Canvas canvas) {
++            canvas.drawText(mWord, getBounds().exactCenterX(), getBounds().exactCenterY()
++                    - (mPaint.ascent() + mPaint.descent()) / 2, mPaint);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(android.graphics.ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return android.graphics.PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    private static void move(View key, int from, int to) {
++        final ConstraintLayout.LayoutParams lp =
++                (ConstraintLayout.LayoutParams) key.getLayoutParams();
++        lp.startToStart = ConstraintLayout.LayoutParams.UNSET;
++        lp.startToEnd = from;
++        lp.endToStart = to;
++        key.setLayoutParams(lp);
++    }
++
++    private static void paint(MaterialButton key, int color) {
++        final Context context = key.getContext();
++        final ViewGroup.MarginLayoutParams lp =
++                (ViewGroup.MarginLayoutParams) key.getLayoutParams();
++        lp.width = lp.height = dp(context, KEY);
++        lp.setMargins(0, 0, 0, 0);
++        key.setLayoutParams(lp);
++        key.setGravity(android.view.Gravity.CENTER);
++        key.setPadding(0, 0, 0, 0);
++        key.setSingleLine(true);
++        // The key would choose this size while it is being placed, too late to measure its text.
++        key.setTextSize(TypedValue.COMPLEX_UNIT_PX, dp(context, KEY) * 0.4f);
++        key.setMinWidth(0);
++        key.setMinimumWidth(0);
++        key.setMinHeight(0);
++        key.setMinimumHeight(0);
++        key.setInsetTop(0);
++        key.setInsetBottom(0);
++        key.setCornerRadius(dp(context, KEY / 2f));
++        key.setStateListAnimator(null);
++        key.setBackgroundTintList(new ColorStateList(
++                new int[][] {{android.R.attr.state_pressed}, {}},
++                new int[] {androidx.core.graphics.ColorUtils.blendARGB(color, Color.WHITE, 0.4f),
++                    color}));
++        key.setRippleColor(ColorStateList.valueOf(Color.TRANSPARENT));
++        key.setTextColor(Color.WHITE);
++        key.setIconTint(ColorStateList.valueOf(Color.WHITE));
++        key.setIconSize(dp(context, 34));
++    }
++
++    /** The scientific keys come between the numbers and the screen, that makes room. */
++    private static void arrange(MotionLayout main, boolean whole) {
++        final float all = main.getHeight() - main.getPaddingTop() - main.getPaddingBottom();
++        if (all <= 0) return;
++        final float numbers = Math.min(0.7f, dp(main.getContext(), 5 * CELL + 6) / all);
++        final float more = whole ? 0.17f : 0.0001f;
++        for (int id : new int[] {R.id.start_state, R.id.end_state}) {
++            final ConstraintSet set = main.getConstraintSet(id);
++            if (set == null) continue;
++            set.constrainPercentHeight(R.id.input_pad, numbers);
++            set.constrainPercentHeight(R.id.advanced_pad, more);
++            set.constrainPercentHeight(R.id.display, 1 - numbers - more);
++            set.setVisibility(R.id.advanced_pad, whole ? View.VISIBLE : View.INVISIBLE);
++        }
++        main.updateState();
++        main.requestLayout();
++    }
++
++    /** After the text or the state change. */
++    static void refresh(Activity activity) {
++        if (!isOn(activity)) return;
++        final TextView words = activity.findViewById(R.id.formula);
++        final boolean typing =
++                words.length() > 0 && !((Calculator) activity).isResultLayout();
++        activity.findViewById(R.id.del).setVisibility(typing ? View.VISIBLE : View.INVISIBLE);
++        final View all = activity.findViewById(R.id.clr);
++        all.setVisibility(typing ? View.INVISIBLE : View.VISIBLE);
++        all.post(() -> {
++            all.forceLayout();
++            all.requestLayout();
++        });
++    }
++}
+diff --git a/src/com/android/calculator2/Calculator.java b/src/com/android/calculator2/Calculator.java
+index 6551570..144010b 100644
+--- a/src/com/android/calculator2/Calculator.java
++++ b/src/com/android/calculator2/Calculator.java
+@@ -200,6 +200,7 @@ public class Calculator extends AppCompatActivity
+ 
+         @Override
+         public void afterTextChanged(Editable editable) {
++            AngelSums.refresh(Calculator.this);
+             final ViewTreeObserver observer = mFormulaContainer.getViewTreeObserver();
+             if (observer.isAlive()) {
+                 observer.removeOnPreDrawListener(mPreDrawListener);
+@@ -304,6 +305,11 @@ public class Calculator extends AppCompatActivity
+ 
+     @Override
+     protected void onCreate(Bundle savedInstanceState) {
++        if (AngelSums.isOn(this)) {
++            // It is black by day as well.
++            getDelegate().setLocalNightMode(
++                    androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES);
++        }
+         super.onCreate(savedInstanceState);
+ 
+         setContentView(R.layout.activity_calculator);
+@@ -389,7 +395,9 @@ public class Calculator extends AppCompatActivity
+             mEvaluator.clearMain();
+             onInverseToggled(false);
+         }
++        AngelSums.dress(this, mMainCalculator);
+         restoreDisplay();
++        AngelSums.refresh(this);
+     }
+ 
+     @Override
+@@ -466,6 +474,7 @@ public class Calculator extends AppCompatActivity
+             }
+ 
+             invalidateOptionsMenu();
++            AngelSums.refresh(this);
+         }
+     }
+ 

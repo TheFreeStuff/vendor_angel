@@ -1,3 +1,490 @@
+diff --git a/iconloaderlib/src/com/android/launcher3/icons/AngelIconDresser.kt b/iconloaderlib/src/com/android/launcher3/icons/AngelIconDresser.kt
+new file mode 100644
+index 0000000..d5a576d
+--- /dev/null
++++ b/iconloaderlib/src/com/android/launcher3/icons/AngelIconDresser.kt
+@@ -0,0 +1,481 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.launcher3.icons
++
++import android.content.Context
++import android.content.res.Configuration
++import android.graphics.Bitmap
++import android.graphics.BlendMode
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.ColorFilter
++import android.graphics.ColorMatrixColorFilter
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.Shader
++import android.graphics.drawable.AdaptiveIconDrawable
++import android.provider.Settings
++import kotlin.math.max
++import kotlin.math.min
++
++/**
++ * Gives app icons the looks of the iOS UltraTheme: as they are, dark, clear or tinted. No app
++ * brings those versions, so they come from its layers: the drawing is kept and the ground changes.
++ *
++ * The clear and the tinted ones are stored without color. Red is how bright the drawing is, green
++ * where it is and blue the light on the rim, and a matrix mixes them when they are drawn. That way
++ * the sliders do not have to wait for any icon to be painted again.
++ */
++object AngelIconDresser {
++    const val KEY_WORN = "angel_home_ios"
++    /** 0 as they are, 1 dark, 2 clear and 3 tinted. */
++    const val KEY_LOOK = "angel_icon_look"
++    /** 0 light, 1 dark and 2 as the system. */
++    const val KEY_SHADE = "angel_icon_shade"
++    const val KEY_TINT = "angel_icon_tint"
++
++    /** A color that no icon has, to tell the ones that need the matrix. */
++    const val COLORLESS = 0xFF010203.toInt()
++
++    private const val PLAIN = 0
++    private const val DARK = 1
++    private const val MONO = 2
++
++    /** Only the launcher asks for it. The rest of the system gets the icons as they are. */
++    @JvmField @Volatile var enabled = false
++
++    /** Changes with the filter, so that the drawables know that theirs is old. */
++    @JvmField @Volatile var version = 0
++    @Volatile private var filter: ColorFilter? = null
++    @Volatile private var pressedFilter: ColorFilter? = null
++
++    private fun read(context: Context, key: String, default: Int) =
++        try {
++            Settings.Secure.getInt(context.contentResolver, key, default)
++        } catch (e: RuntimeException) {
++            default
++        }
++
++    private fun night(context: Context) =
++        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
++            Configuration.UI_MODE_NIGHT_YES
++
++    private fun dark(context: Context) =
++        when (read(context, KEY_SHADE, 2)) {
++            0 -> false
++            1 -> true
++            else -> night(context)
++        }
++
++    /** How the icons are painted, or -1 for the way of any other theme. */
++    private fun mode(context: Context): Int {
++        if (!enabled || read(context, KEY_WORN, 0) != 1) return -1
++        return when (read(context, KEY_LOOK, 0)) {
++            1 -> if (read(context, KEY_SHADE, 1) != 2 || night(context)) DARK else PLAIN
++            2,
++            3 -> MONO
++            else -> PLAIN
++        }
++    }
++
++    /** Part of what tells whether a stored icon is still good. */
++    @JvmStatic fun state(context: Context) = "ios" + mode(context)
++
++    /** These are kept with their mask, as each part of the edge has its own light. */
++    @JvmStatic
++    fun takes(context: Context, icon: Any?) = icon is AdaptiveIconDrawable && mode(context) >= 0
++
++    @JvmStatic
++    fun isColorless(context: Context, icon: Any?) =
++        icon is AdaptiveIconDrawable && mode(context) == MONO
++
++    /** Mixes the colors again. To be called whenever a setting changes. */
++    @JvmStatic
++    fun mix(context: Context) {
++        val dark = dark(context)
++        val light: FloatArray =
++            if (read(context, KEY_LOOK, 0) == 3) {
++                val tint = read(context, KEY_TINT, 0xFF2D6BE4.toInt())
++                fun part(shift: Int) = (tint shr shift and 0xFF) / 255f
++                val ground =
++                    floatArrayOf(part(16), part(8), part(0)).map {
++                        if (dark) it * 0.62f else it + (1 - it) * 0.12f
++                    }
++                val ink = floatArrayOf(part(16), part(8), part(0)).map { it + (1 - it) * 0.88f }
++                floatArrayOf(
++                    ink[0] - ground[0], 0f, 0.35f, ground[0], 0f,
++                    ink[1] - ground[1], 0f, 0.35f, ground[1], 0f,
++                    ink[2] - ground[2], 0f, 0.35f, ground[2], 0f,
++                    0f, 0.2f, 0.2f, 0.8f, 0f,
++                )
++            } else if (dark) {
++                floatArrayOf(
++                    0.94f, 0f, 0.8f, 0.04f, 0f,
++                    0.94f, 0f, 0.8f, 0.04f, 0f,
++                    0.94f, 0f, 0.8f, 0.04f, 0f,
++                    0f, 0.55f, 0.35f, 0.42f, 0f,
++                )
++            } else {
++                floatArrayOf(
++                    0f, 0f, 0f, 1f, 0f,
++                    0f, 0f, 0f, 1f, 0f,
++                    0f, 0f, 0f, 1f, 0f,
++                    0.7f, 0f, 0.45f, 0.27f, 0f,
++                )
++            }
++        filter = ColorMatrixColorFilter(light)
++        pressedFilter =
++            ColorMatrixColorFilter(FloatArray(20) { if (it < 15) light[it] * 0.55f else light[it] })
++        version++
++    }
++
++    /** What the widgets wear next to icons without color: their dark ground turns into glass. */
++    fun widgetFilter(context: Context): ColorFilter? {
++        if (mode(context) != MONO) return null
++        val ink = floatArrayOf(1f, 1f, 1f)
++        val ground = floatArrayOf(0.75f, 0.78f, 0.82f)
++        var low = 0.2f
++        if (read(context, KEY_LOOK, 0) == 3) {
++            val tint = read(context, KEY_TINT, 0xFF2D6BE4.toInt())
++            for (c in 0..2) {
++                val part = (tint shr (16 - 8 * c) and 0xFF) / 255f
++                ink[c] = part + (1 - part) * 0.88f
++                ground[c] = if (dark(context)) part * 0.62f else part + (1 - part) * 0.12f
++            }
++            low = 0.8f
++        } else if (dark(context)) {
++            ground.fill(0.06f)
++            low = 0.42f
++        }
++        val matrix = FloatArray(20)
++        val light = floatArrayOf(0.3f, 0.59f, 0.11f)
++        for (c in 0..2) {
++            for (i in 0..2) matrix[c * 5 + i] = (ink[c] - ground[c]) * light[i]
++            matrix[c * 5 + 4] = ground[c] * 255
++        }
++        for (i in 0..2) matrix[15 + i] = (1 - low) * light[i]
++        matrix[18] = low
++        return ColorMatrixColorFilter(matrix)
++    }
++
++    @JvmStatic
++    fun filterFor(info: BitmapInfo, asked: ColorFilter?): ColorFilter? =
++        if (info.color != COLORLESS) asked
++        else if (asked == null) filter
++        else pressedFilter
++
++    /** The icon with its mask, for a square of [size], or null to leave it alone. */
++    fun compose(context: Context, icon: AdaptiveIconDrawable, size: Int): Bitmap? {
++        val mode = mode(context)
++        if (mode < 0 || size < 8) return null
++        val ground = layer(size) { icon.background?.draw(it) }
++        val drawing = layer(size) { icon.foreground?.draw(it) }
++        val back = IntArray(size * size)
++        val front = IntArray(size * size)
++        ground.getPixels(back, 0, size, 0, 0, size, size)
++        drawing.getPixels(front, 0, size, 0, 0, size, size)
++        val flat = IntArray(size * size) { over(front[it], back[it]) }
++        val out =
++            when (mode) {
++                DARK -> Parted(flat, size).darken()
++                MONO -> {
++                    // Whoever made the app may have drawn it in one color. Some leave there a haze or
++                    // a whole plate, and these are better parted from the picture.
++                    val alone = if (icon is BitmapInfo.Extender) null else icon.monochrome?.let { single(it, size) }
++                    alone ?: Parted(flat, size).strip()
++                }
++                else -> flat
++            }
++        val whole = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
++        whole.setPixels(out, 0, size, 0, 0, size, size)
++
++        // The mask, and the light that catches its edge at two corners.
++        val result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
++        val canvas = Canvas(result)
++        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
++        canvas.drawPath(icon.iconMask, paint)
++        paint.blendMode = BlendMode.SRC_IN
++        canvas.drawBitmap(whole, 0f, 0f, paint)
++        paint.blendMode = BlendMode.SRC_ATOP
++        paint.style = Paint.Style.STROKE
++        // Half of the stroke falls outside of the mask.
++        paint.strokeWidth = size / 38f
++        val lit = if (mode == MONO) 0x0000FF else 0xFFFFFF
++        fun light(alpha: Float) = (alpha * 255).toInt() shl 24 or lit
++        val strong = if (mode == MONO) 1f else if (mode == DARK) 0.42f else 0.5f
++        val weak = if (mode == MONO) 0.28f else 0.08f
++        paint.shader =
++            LinearGradient(
++                size * 0.1f, 0f, size * 0.9f, size.toFloat(),
++                intArrayOf(light(strong), light(weak), light(weak), light(strong * 0.8f)),
++                floatArrayOf(0f, 0.4f, 0.62f, 1f),
++                Shader.TileMode.CLAMP,
++            )
++        canvas.drawPath(icon.iconMask, paint)
++        return result
++    }
++
++    private inline fun layer(size: Int, draw: (Canvas) -> Unit): Bitmap =
++        Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
++
++    private fun luma(color: Int) =
++        (Color.red(color) * 0.3f + Color.green(color) * 0.59f + Color.blue(color) * 0.11f) / 255f
++
++    private fun vividness(color: Int): Float {
++        val high = max(Color.red(color), max(Color.green(color), Color.blue(color)))
++        val low = min(Color.red(color), min(Color.green(color), Color.blue(color)))
++        return if (high == 0) 0f else (high - low) / high.toFloat()
++    }
++
++    private fun over(front: Int, back: Int): Int {
++        val a = front ushr 24
++        if (a == 255) return front
++        fun mix(shift: Int) =
++            ((front shr shift and 0xFF) * a + (back shr shift and 0xFF) * (255 - a)) / 255
++        val alpha = a + (back ushr 24) * (255 - a) / 255
++        return alpha shl 24 or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
++    }
++
++    private fun single(drawable: android.graphics.drawable.Drawable, size: Int): IntArray? {
++        val pixels = IntArray(size * size)
++        layer(size) { drawable.draw(it) }.getPixels(pixels, 0, size, 0, 0, size, size)
++        var covered = 0f
++        var haze = 0
++        for (p in pixels) {
++            val a = (p ushr 24) / 255f
++            covered += a
++            if (a > 0.004f && a < 0.25f) haze++
++        }
++        val part = covered / pixels.size
++        if (part < 0.02f || part > 0.5f || haze > pixels.size * 0.08f) return null
++        for (i in pixels.indices) {
++            val a = pixels[i] ushr 24
++            pixels[i] = Color.argb(255, a, a, 0)
++        }
++        return pixels
++    }
++
++    /**
++     * An icon, parted into its plate and what is drawn on it. The layers of the app are not enough,
++     * since many leave a piece of the drawing with the ground. The plate is a plane of color that
++     * fits the pixels near the edge, and the drawing is whatever is away from it.
++     */
++    private class Parted(private val flat: IntArray, private val size: Int) {
++        private val n = flat.size
++        private val ground = Array(3) { FloatArray(n) }
++        private val away = FloatArray(n)
++        private val shown = FloatArray(n)
++        private val outside = BooleanArray(n)
++        private val touched: BooleanArray
++        private val isPicture: Boolean
++        private val mean = FloatArray(3)
++
++        private fun part(color: Int, i: Int) = (color shr (16 - 8 * i) and 0xFF) / 255f
++
++        init {
++            fit()
++            val edge = ArrayList<Float>()
++            for (i in 0 until n) {
++                var sum = 0f
++                for (c in 0..2) {
++                    val d = part(flat[i], c) - ground[c][i]
++                    sum += d * d
++                    mean[c] += ground[c][i] / n
++                }
++                away[i] = kotlin.math.sqrt(sum)
++                if (inRing(i)) edge += away[i]
++            }
++            edge.sort()
++            isPicture = edge.isEmpty() || edge[edge.size * 4 / 5] > 0.09f
++            flood()
++            touched = around { outside[it] }
++            val highest = highest()
++            for (i in 0 until n) {
++                shown[i] =
++                    when {
++                        outside[i] -> ((away[i] - 0.03f) / max(highest[i], 0.1f)).coerceIn(0f, 1f)
++                        !touched[i] -> 1f
++                        else -> (away[i] / max(highest[i] * 0.92f, 0.1f)).coerceIn(0f, 1f)
++                    }
++            }
++        }
++
++        /** Near the edge, without its corners, which the mask of the icon takes. */
++        private fun inRing(i: Int): Boolean {
++            val u = kotlin.math.abs((i % size + 0.5f) / size * 2 - 1)
++            val v = kotlin.math.abs((i / size + 0.5f) / size * 2 - 1)
++            val d = max(u, v)
++            return d > 0.78f && d < 0.93f && !(u > 0.6f && v > 0.6f)
++        }
++
++        /** The plane c = a + bx + dy with the least error, for each of the three colors. */
++        private fun fit() {
++            val m = DoubleArray(9)
++            val sums = Array(3) { DoubleArray(3) }
++            for (i in 0 until n) {
++                if (!inRing(i)) continue
++                val row = doubleArrayOf(1.0, (i % size) / size.toDouble(), (i / size) / size.toDouble())
++                for (j in 0..2) {
++                    for (k in 0..2) m[j * 3 + k] += row[j] * row[k]
++                    for (c in 0..2) sums[c][j] += row[j] * part(flat[i], c)
++                }
++            }
++            fun det(a: DoubleArray) =
++                a[0] * (a[4] * a[8] - a[5] * a[7]) - a[1] * (a[3] * a[8] - a[5] * a[6]) +
++                    a[2] * (a[3] * a[7] - a[4] * a[6])
++            val whole = det(m)
++            for (c in 0..2) {
++                val k =
++                    DoubleArray(3) { column ->
++                        val other = m.copyOf()
++                        for (row in 0..2) other[row * 3 + column] = sums[c][row]
++                        if (whole == 0.0) 0.0 else det(other) / whole
++                    }
++                for (i in 0 until n) {
++                    val x = (i % size) / size.toDouble()
++                    val y = (i / size) / size.toDouble()
++                    ground[c][i] = (k[0] + k[1] * x + k[2] * y).toFloat().coerceIn(0f, 1f)
++                }
++            }
++        }
++
++        /** The plate that is reached from the edge. What is closed by the drawing belongs to it. */
++        private fun flood() {
++            val queue = IntArray(n)
++            var last = 0
++            fun visit(i: Int) {
++                if (outside[i] || away[i] >= 0.045f) return
++                outside[i] = true
++                queue[last++] = i
++            }
++            for (i in 0 until size) {
++                visit(i)
++                visit(n - 1 - i)
++                visit(i * size)
++                visit(i * size + size - 1)
++            }
++            var first = 0
++            while (first < last) {
++                val i = queue[first++]
++                val x = i % size
++                if (x > 0) visit(i - 1)
++                if (x < size - 1) visit(i + 1)
++                if (i >= size) visit(i - size)
++                if (i < n - size) visit(i + size)
++            }
++        }
++
++        private inline fun around(test: (Int) -> Boolean): BooleanArray {
++            val found = BooleanArray(n)
++            for (i in 0 until n) {
++                if (!test(i)) continue
++                val x = i % size
++                val y = i / size
++                for (b in max(0, y - 2)..min(size - 1, y + 2)) {
++                    for (a in max(0, x - 2)..min(size - 1, x + 2)) found[b * size + a] = true
++                }
++            }
++            return found
++        }
++
++        private fun highest(): FloatArray {
++            val wide = FloatArray(n)
++            for (i in 0 until n) {
++                val x = i % size
++                for (a in max(0, x - 2)..min(size - 1, x + 2)) wide[i] = max(wide[i], away[i - x + a])
++            }
++            return FloatArray(n) { i ->
++                val y = i / size
++                var top = 0f
++                for (b in max(0, y - 2)..min(size - 1, y + 2)) top = max(top, wide[b * size + i % size])
++                top
++            }
++        }
++
++        private fun isClosed(i: Int) = !outside[i] && away[i] < 0.045f
++
++        /** The color of the drawing alone, without the plate that its soft edge lets through. */
++        private fun color(i: Int, c: Int): Float {
++            val a = shown[i]
++            return ((part(flat[i], c) - (1 - a) * ground[c][i]) / max(a, 0.05f)).coerceIn(0f, 1f)
++        }
++
++        private fun light(r: Float, g: Float, b: Float) = r * 0.3f + g * 0.59f + b * 0.11f
++
++        fun darken(): IntArray {
++            val plate = light(mean[0], mean[1], mean[2])
++            if (isPicture) {
++                // A dark one is already fine, and the rest only lose some light.
++                val keep = if (plate < 0.25f) 1f else 0.8f
++                return IntArray(n) { scaled(flat[it], keep) }
++            }
++            var total = 0.001f
++            var vivid = 0f
++            var bright = 0f
++            for (i in 0 until n) {
++                val a = shown[i]
++                if (a == 0f || isClosed(i)) continue
++                val r = color(i, 0)
++                val g = color(i, 1)
++                val b = color(i, 2)
++                val high = max(r, max(g, b))
++                total += a
++                vivid += a * (high - min(r, min(g, b))) / max(high, 0.01f)
++                bright += a * light(r, g, b)
++            }
++            val high = max(mean[0], max(mean[1], mean[2]))
++            val hasColor = (high - min(mean[0], min(mean[1], mean[2]))) / max(high, 0.01f) > 0.25f && plate > 0.06f
++            // White over a color: the drawing takes the color that the plate loses.
++            val swapped = vivid / total < 0.2f && bright / total > 0.62f && hasColor
++            val raised = plate > 0.55f
++            return IntArray(n) { i ->
++                val night = (0x30 + (0x12 - 0x30) * (i / size) / size.toFloat()) / 255f
++                val a = shown[i]
++                val mine = floatArrayOf(color(i, 0), color(i, 1), color(i, 2))
++                if (swapped) {
++                    val l = min(light(mine[0], mine[1], mine[2]) * 1.05f, 1f)
++                    for (c in 0..2) mine[c] = mean[c] / high * max(high, 0.86f) * l
++                } else if (raised) {
++                    // What was dark over a light plate could not be seen over this one.
++                    val v = max(mine[0], max(mine[1], mine[2]))
++                    val much = ((0.75f - v) / 0.4f).coerceIn(0f, 1f)
++                    val to = v * (1 - much) + (0.38f + 0.62f * v) * much
++                    for (c in 0..2) mine[c] = if (v > 0.02f) mine[c] / v * to else to
++                }
++                fun mix(c: Int) =
++                    (((night + if (c == 2) 0.008f else 0f) * (1 - a) + mine[c] * a) * 255).toInt().coerceIn(0, 255)
++                Color.rgb(mix(0), mix(1), mix(2))
++            }
++        }
++
++        fun strip(): IntArray {
++            if (isPicture) {
++                val pale = light(mean[0], mean[1], mean[2]) > 0.6f
++                return IntArray(n) { i ->
++                    val l = luma(flat[i])
++                    val v = ((if (pale) 1f - l * 0.75f else l) * 255).toInt().coerceIn(0, 255)
++                    Color.argb(255, v, v, 0)
++                }
++            }
++            // The further from the plate, the more it shines.
++            val far = (0 until n).filter { shown[it] > 0.9f && !isClosed(it) }.map { away[it] }.sorted()
++            val top = max(if (far.isEmpty()) 1f else far[far.size * 9 / 10], 0.1f)
++            return IntArray(n) { i ->
++                val strength = 0.4f + 0.6f * (away[i] / top).coerceIn(0f, 1f)
++                val a = if (outside[i] || touched[i] && !isClosed(i)) shown[i] else (away[i] / 0.12f).coerceIn(0f, 1f)
++                val v = (a * strength * 255).toInt().coerceIn(0, 255)
++                Color.argb(255, v, v, 0)
++            }
++        }
++    }
++
++    private fun scaled(color: Int, by: Float) =
++        Color.rgb(
++            (Color.red(color) * by).toInt(),
++            (Color.green(color) * by).toInt(),
++            (Color.blue(color) * by).toInt(),
++        )
++}
 diff --git a/iconloaderlib/src/com/android/launcher3/icons/AngelIconPainter.kt b/iconloaderlib/src/com/android/launcher3/icons/AngelIconPainter.kt
 new file mode 100644
 index 0000000..90e9b38
@@ -167,19 +654,88 @@ index 0000000..90e9b38
 +    }
 +}
 diff --git a/iconloaderlib/src/com/android/launcher3/icons/BaseIconFactory.kt b/iconloaderlib/src/com/android/launcher3/icons/BaseIconFactory.kt
-index 1692e49..6780126 100644
+index 1692e49..937c614 100644
 --- a/iconloaderlib/src/com/android/launcher3/icons/BaseIconFactory.kt
 +++ b/iconloaderlib/src/com/android/launcher3/icons/BaseIconFactory.kt
-@@ -179,7 +179,8 @@ constructor(
+@@ -178,11 +178,16 @@ constructor(
+         }
          if (options.wrapNonAdaptiveIcon) tempIcon = wrapToAdaptiveIcon(tempIcon, options)
  
-         val drawFullBleed = options.drawFullBleed ?: drawFullBleedIcons
+-        val drawFullBleed = options.drawFullBleed ?: drawFullBleedIcons
 -        val bitmap = drawableToBitmap(tempIcon, drawFullBleed, options)
++        val drawFullBleed =
++            (options.drawFullBleed ?: drawFullBleedIcons) && !AngelIconDresser.takes(context, tempIcon)
 +        val bitmap =
 +            AngelIconPainter.paint(context, drawableToBitmap(tempIcon, drawFullBleed, options))
++        val colorless = !drawFullBleed && AngelIconDresser.isColorless(context, tempIcon)
          icon.bounds = oldBounds
  
-         val color = options.extractedColor ?: findDominantColorByHue(bitmap)
+-        val color = options.extractedColor ?: findDominantColorByHue(bitmap)
++        val color =
++            if (colorless) AngelIconDresser.COLORLESS
++            else options.extractedColor ?: findDominantColorByHue(bitmap)
+         var flagOp = getBitmapFlagOp(options)
+         if (drawFullBleed) {
+             flagOp = flagOp.addFlag(BitmapInfo.FLAG_FULL_BLEED)
+@@ -196,7 +201,7 @@ constructor(
+                 defaultIconShape = defaultIconShape,
+                 flags = flagOp.apply(0),
+             )
+-        if (icon is Extender) {
++        if (icon is Extender && !colorless) {
+             info = icon.getUpdatedBitmapInfo(info, this)
+         }
+ 
+@@ -301,7 +306,8 @@ constructor(
+             return createBitmap(options) { canvas, _ ->
+                 canvas.transformed {
+                     translate(offset.toFloat(), offset.toFloat())
+-                    if (options.addShadows && !drawFullBleed)
++                    val colorless = !drawFullBleed && AngelIconDresser.isColorless(context, icon)
++                    if (options.addShadows && !drawFullBleed && !colorless)
+                         shadowGenerator.addPathShadow(icon.iconMask, canvas)
+                     if (icon is Extender) icon.drawForPersistence()
+ 
+@@ -310,7 +316,8 @@ constructor(
+                         icon.background?.draw(canvas)
+                         icon.foreground?.draw(canvas)
+                     } else {
+-                        icon.draw(canvas)
++                        val dressed = AngelIconDresser.compose(context, icon, newBounds)
++                        if (dressed != null) drawBitmap(dressed, 0f, 0f, null) else icon.draw(canvas)
+                     }
+                 }
+             }
+diff --git a/iconloaderlib/src/com/android/launcher3/icons/FastBitmapDrawable.kt b/iconloaderlib/src/com/android/launcher3/icons/FastBitmapDrawable.kt
+index 63cc78c..5cfdcdd 100644
+--- a/iconloaderlib/src/com/android/launcher3/icons/FastBitmapDrawable.kt
++++ b/iconloaderlib/src/com/android/launcher3/icons/FastBitmapDrawable.kt
+@@ -106,7 +106,16 @@ constructor(
+         }
+     }
+ 
++    private var angelVersion = 0
++
+     private fun drawInternal(canvas: Canvas, bounds: Rect) {
++        if (
++            bitmapInfo.color == AngelIconDresser.COLORLESS &&
++                angelVersion != AngelIconDresser.version
++        ) {
++            angelVersion = AngelIconDresser.version
++            paint.colorFilter = AngelIconDresser.filterFor(bitmapInfo, paintFilter)
++        }
+         delegate.drawContent(bitmapInfo, iconShape, canvas, bounds, paint)
+         badge?.draw(canvas)
+     }
+@@ -229,7 +238,7 @@ constructor(
+     /** Updates the paint to reflect the current brightness and saturation. */
+     private fun updateFilter() {
+         val filter = if (isDisabled) getDisabledColorFilter(disabledAlpha) else paintFilter
+-        paint.colorFilter = filter
++        paint.colorFilter = AngelIconDresser.filterFor(bitmapInfo, filter)
+         badge?.colorFilter = filter
+         delegate.updateFilter(filter)
+         invalidateSelf()
 diff --git a/iconloaderlib/src/com/android/launcher3/icons/IconProvider.java b/iconloaderlib/src/com/android/launcher3/icons/IconProvider.java
 index c79bedd..6ea2fda 100644
 --- a/iconloaderlib/src/com/android/launcher3/icons/IconProvider.java

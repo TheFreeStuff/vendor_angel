@@ -1,0 +1,149 @@
+diff --git a/java/src/com/android/intentresolver/AngelShare.java b/java/src/com/android/intentresolver/AngelShare.java
+new file mode 100644
+index 0000000..be4b67e
+--- /dev/null
++++ b/java/src/com/android/intentresolver/AngelShare.java
+@@ -0,0 +1,100 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.intentresolver;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Color;
++import android.graphics.Outline;
++import android.graphics.Typeface;
++import android.graphics.drawable.GradientDrawable;
++import android.provider.Settings;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.ViewOutlineProvider;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++/** The share sheet with the iOS theme: it floats, has round corners and a cross at the right. */
++public final class AngelShare {
++    private AngelShare() {}
++
++    /** Whether the sheet on the screen is the one of iOS. */
++    public static volatile boolean sOn;
++
++    public static boolean isOn(Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
++    }
++
++    private static int dp(Context context, float value) {
++        return Math.round(value * context.getResources().getDisplayMetrics().density);
++    }
++
++    static void dress(Activity activity) {
++        sOn = isOn(activity);
++        final ViewGroup sheet = activity.findViewById(com.android.internal.R.id.contentPanel);
++        if (sheet == null || !sOn) return;
++        final boolean dark = (activity.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++        final int gap = dp(activity, 8);
++        sheet.setPadding(gap, sheet.getPaddingTop(), gap, sheet.getPaddingBottom());
++        final int[] top = {0};
++        sheet.setOutlineProvider(new ViewOutlineProvider() {
++            @Override
++            public void getOutline(View view, Outline outline) {
++                outline.setRoundRect(gap, top[0], view.getWidth() - gap,
++                        Math.max(top[0] + 1, view.getHeight() - gap), dp(view.getContext(), 38));
++            }
++        });
++        sheet.setClipToOutline(true);
++        sheet.getViewTreeObserver().addOnPreDrawListener(() -> {
++            for (int i = 0; i < sheet.getChildCount(); i++) {
++                final View child = sheet.getChildAt(i);
++                if (child.getVisibility() == View.GONE) continue;
++                final int now = Math.round(child.getTop() + child.getTranslationY());
++                if (now != top[0]) {
++                    top[0] = now;
++                    sheet.invalidateOutline();
++                }
++                break;
++            }
++            final TextView words = activity.findViewById(R.id.headline);
++            if (words != null && words.getTypeface().getWeight() != 600) {
++                words.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++                words.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++            }
++            return true;
++        });
++
++        final View handle = activity.findViewById(com.android.internal.R.id.drag);
++        if (handle != null) handle.setVisibility(View.INVISIBLE);
++
++        final ImageView cross = activity.findViewById(R.id.exit_button);
++        final View head = activity.findViewById(R.id.chooser_headline_row_container);
++        if (cross == null || head == null || !(cross.getParent() instanceof LinearLayout)) return;
++        final LinearLayout row = (LinearLayout) cross.getParent();
++        row.removeView(cross);
++        row.setGravity(Gravity.CENTER_VERTICAL);
++        head.setLayoutParams(new LinearLayout.LayoutParams(
++                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
++        final GradientDrawable round = new GradientDrawable();
++        round.setShape(GradientDrawable.OVAL);
++        round.setColor(dark ? 0xFF2C2C2E : 0xFFE5E5EA);
++        cross.setBackground(round);
++        cross.setImageTintList(ColorStateList.valueOf(dark ? Color.WHITE : Color.BLACK));
++        final int in = dp(activity, 11);
++        cross.setPadding(in, in, in, in);
++        cross.setVisibility(View.VISIBLE);
++        final int side = dp(activity, 44);
++        final LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(side, side);
++        at.setMargins(0, 0, dp(activity, 16), dp(activity, 8));
++        row.addView(cross, at);
++    }
++}
+diff --git a/java/src/com/android/intentresolver/ChooserActivity.java b/java/src/com/android/intentresolver/ChooserActivity.java
+index 2cc82d0..6429421 100644
+--- a/java/src/com/android/intentresolver/ChooserActivity.java
++++ b/java/src/com/android/intentresolver/ChooserActivity.java
+@@ -1453,6 +1453,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+                 ? R.layout.chooser_grid_preview
+                 : R.layout.chooser_grid_scrollable_preview;
+         setContentView(layoutId);
++        AngelShare.dress(this);
+         mTabHost = findViewById(com.android.internal.R.id.profile_tabhost);
+         mViewPager = requireViewById(com.android.internal.R.id.profile_pager);
+         mChooserMultiProfilePagerAdapter.setupViewPager(mViewPager);
+diff --git a/java/src/com/android/intentresolver/ChooserListAdapter.java b/java/src/com/android/intentresolver/ChooserListAdapter.java
+index 47ea16f..1ccdaa1 100644
+--- a/java/src/com/android/intentresolver/ChooserListAdapter.java
++++ b/java/src/com/android/intentresolver/ChooserListAdapter.java
+@@ -637,6 +637,11 @@ public class ChooserListAdapter extends ResolverListAdapter {
+     }
+ 
+     public int getServiceTargetCount() {
++        // iOS says nothing when there is nobody to propose.
++        if (AngelShare.sOn && mServiceTargets.size() == 1
++                && mServiceTargets.get(0).isEmptyTargetInfo()) {
++            return 0;
++        }
+         if (hasSendAction(getTargetIntent()) && !ActivityManager.isLowRamDeviceStatic()) {
+             return Math.min(mServiceTargets.size(), mMaxRankedTargets);
+         }
+diff --git a/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java b/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java
+index f192d44..cf8f558 100644
+--- a/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java
++++ b/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java
+@@ -159,6 +159,10 @@ public final class ChooserGridAdapter
+     // a ViewGroup with 2 rows
+     public int getServiceTargetRowCount() {
+         if (mShouldShowDirectTargets) {
++            if (com.android.intentresolver.AngelShare.sOn
++                    && mChooserListAdapter.getServiceTargetCount() == 0) {
++                return 0;
++            }
+             return 1;
+         }
+         return 0;

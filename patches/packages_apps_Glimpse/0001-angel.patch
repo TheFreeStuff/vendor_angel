@@ -1,0 +1,1548 @@
+diff --git a/app/Android.bp b/app/Android.bp
+index eb61716..6848ca1 100644
+--- a/app/Android.bp
++++ b/app/Android.bp
+@@ -10,7 +10,10 @@ package {
+ android_app {
+     name: "Glimpse",
+ 
+-    srcs: ["src/main/java/**/*.kt"],
++    srcs: [
++        "src/main/java/**/*.java",
++        "src/main/java/**/*.kt",
++    ],
+     resource_dirs: ["src/main/res"],
+     manifest: "src/main/AndroidManifest.xml",
+ 
+diff --git a/app/src/main/java/org/lineageos/glimpse/AngelSheet.java b/app/src/main/java/org/lineageos/glimpse/AngelSheet.java
+new file mode 100644
+index 0000000..29a9ad9
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/glimpse/AngelSheet.java
+@@ -0,0 +1,501 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.glimpse;
++
++import android.app.Activity;
++import android.app.Application;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Rect;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.InsetDrawable;
++import android.graphics.drawable.RippleDrawable;
++import android.graphics.drawable.StateListDrawable;
++import android.os.Bundle;
++import android.provider.Settings;
++import android.util.TypedValue;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.WindowInsetsController;
++import android.widget.CompoundButton;
++import android.widget.ImageButton;
++import android.widget.ImageView;
++import android.widget.RelativeLayout;
++import android.widget.TextView;
++
++import androidx.preference.ListPreference;
++import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++import androidx.preference.PreferenceGroupAdapter;
++import androidx.recyclerview.widget.RecyclerView;
++
++import com.google.android.material.appbar.AppBarLayout;
++import com.google.android.material.appbar.CollapsingToolbarLayout;
++import com.google.android.material.materialswitch.MaterialSwitch;
++
++import java.util.Collections;
++import java.util.Set;
++import java.util.WeakHashMap;
++
++/** The pages of settings of this app: rows in cards over a ground, as in the rest of the phone. */
++@SuppressWarnings("RestrictedApi")
++public final class AngelSheet implements Application.ActivityLifecycleCallbacks {
++    private final Set<View> mSeen = Collections.newSetFromMap(new WeakHashMap<>());
++
++    private AngelSheet() {}
++
++    public static void watch(Application app) {
++        app.registerActivityLifecycleCallbacks(new AngelSheet());
++    }
++
++    private static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static int dp(Context context, float value) {
++        return Math.round(value * context.getResources().getDisplayMetrics().density);
++    }
++
++    private static int ink(Context context) {
++        return isDark(context) ? Color.WHITE : Color.BLACK;
++    }
++
++    private static int grey(Context context) {
++        return isDark(context) ? 0xFF98989F : 0xFF85858B;
++    }
++
++    private static int ground(Context context) {
++        return isDark(context) ? Color.BLACK : 0xFFF2F2F7;
++    }
++
++    @Override
++    public void onActivityResumed(Activity activity) {
++        final String name = activity.getClass().getSimpleName();
++        if (!name.contains("Setting") && !name.contains("Preference")) return;
++        if (Settings.Secure.getInt(activity.getContentResolver(), "angel_home_ios", 0) != 1) return;
++        final View decor = activity.getWindow().getDecorView();
++        if (!mSeen.add(decor)) return;
++        decor.getViewTreeObserver().addOnPreDrawListener(() -> {
++            final RecyclerView list = list(decor);
++            if (list != null) {
++                page(activity, decor, list);
++                rows(list, (PreferenceGroupAdapter) list.getAdapter());
++            }
++            return true;
++        });
++    }
++
++    private static RecyclerView list(View view) {
++        if (view instanceof RecyclerView) {
++            final RecyclerView list = (RecyclerView) view;
++            return list.getAdapter() instanceof PreferenceGroupAdapter ? list : null;
++        }
++        if (!(view instanceof ViewGroup) || view.getVisibility() != View.VISIBLE) return null;
++        for (int i = ((ViewGroup) view).getChildCount() - 1; i >= 0; i--) {
++            final RecyclerView found = list(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    // The page
++
++    private void page(Activity activity, View decor, RecyclerView list) {
++        if (mSeen.add(list)) {
++            final int ground = ground(activity);
++            activity.getWindow().setStatusBarColor(Color.TRANSPARENT);
++            activity.getWindow().setNavigationBarColor(Color.TRANSPARENT);
++            activity.getWindow().setNavigationBarContrastEnforced(false);
++            final int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
++            decor.getWindowInsetsController()
++                    .setSystemBarsAppearance(isDark(activity) ? 0 : light, light);
++            decor.setBackgroundColor(ground);
++            for (View up = list; up != decor && up != null; up = (View) up.getParent()) {
++                up.setBackgroundColor(ground);
++                if (up == list) continue;
++                // Each app leaves a different margin at the sides, and the cards bring theirs.
++                up.setPadding(0, up.getPaddingTop(), 0, up.getPaddingBottom());
++                if (up.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
++                    final ViewGroup.MarginLayoutParams lp =
++                            (ViewGroup.MarginLayoutParams) up.getLayoutParams();
++                    if (lp.getMarginStart() != 0 || lp.leftMargin != 0) {
++                        lp.setMarginStart(0);
++                        lp.leftMargin = 0;
++                        up.setLayoutParams(lp);
++                    }
++                }
++            }
++            list.setPadding(0, 0, 0, Math.max(list.getPaddingBottom(), dp(activity, 40)));
++            list.setClipToPadding(false);
++            list.setVerticalScrollBarEnabled(false);
++            while (list.getItemDecorationCount() > 0) list.removeItemDecorationAt(0);
++            list.addItemDecoration(new Cards(activity));
++        }
++        final ViewGroup bar = bar(decor);
++        if (bar != null) bar(activity, decor, bar);
++    }
++
++    private static ViewGroup bar(View view) {
++        if (!(view instanceof ViewGroup) || view instanceof RecyclerView) return null;
++        if (view instanceof android.widget.Toolbar
++                || view instanceof androidx.appcompat.widget.Toolbar) {
++            return view.getVisibility() == View.VISIBLE ? (ViewGroup) view : null;
++        }
++        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++            final ViewGroup found = bar(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    private void bar(Activity activity, View decor, ViewGroup bar) {
++        final int ink = ink(activity);
++        if (mSeen.add(bar)) {
++            for (View up = bar; up != decor && up.getParent() instanceof View;
++                    up = (View) up.getParent()) {
++                up.setBackgroundColor(ground(activity));
++                up.setElevation(0);
++                up.setStateListAnimator(null);
++                if (up instanceof CollapsingToolbarLayout) {
++                    final CollapsingToolbarLayout large = (CollapsingToolbarLayout) up;
++                    large.setTitleEnabled(false);
++                    large.setContentScrim(null);
++                    large.setStatusBarScrim(null);
++                    final ViewGroup.LayoutParams lp = large.getLayoutParams();
++                    lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
++                    if (lp instanceof AppBarLayout.LayoutParams) {
++                        ((AppBarLayout.LayoutParams) lp).setScrollFlags(0);
++                    }
++                    large.setLayoutParams(lp);
++                }
++            }
++        }
++        for (int i = 0; i < bar.getChildCount(); i++) {
++            final View child = bar.getChildAt(i);
++            if (child instanceof ImageButton) {
++                if (!mSeen.add(child)) continue;
++                final GradientDrawable disc = new GradientDrawable();
++                disc.setShape(GradientDrawable.OVAL);
++                disc.setColor(isDark(activity) ? 0xFF1F1F22 : Color.WHITE);
++                disc.setStroke(Math.max(1, dp(activity, 0.7f)),
++                        isDark(activity) ? 0x30FFFFFF : 0x14000000);
++                final int in = dp(activity, 7);
++                child.setBackground(new InsetDrawable(disc, in));
++                child.setPadding(0, 0, 0, 0);
++                child.setTranslationX(dp(activity, 8));
++                ((ImageButton) child).setScaleType(ImageView.ScaleType.CENTER);
++                ((ImageButton) child).setImageDrawable(new Sign(activity, ink, true));
++            } else if (child instanceof TextView) {
++                final TextView title = (TextView) child;
++                if (title.getTypeface() == null || title.getTypeface().getWeight() != 600) {
++                    title.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++                    title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++                    title.setTextColor(ink);
++                }
++                final float to = bar.getWidth() / 2f - title.getLeft() - title.getWidth() / 2f;
++                if (Math.abs(to - title.getTranslationX()) > 1) title.setTranslationX(to);
++            }
++        }
++    }
++
++    // The rows
++
++    private static boolean isRow(PreferenceGroupAdapter adapter, int at) {
++        return at >= 0 && at < adapter.getItemCount()
++                && !(adapter.getItem(at) instanceof PreferenceCategory);
++    }
++
++    private static boolean leads(Preference row) {
++        return row.isSelectable() && (row.getFragment() != null || row.getIntent() != null
++                || row.getOnPreferenceClickListener() != null || row instanceof ListPreference);
++    }
++
++    private void rows(RecyclerView list, PreferenceGroupAdapter adapter) {
++        for (int i = 0; i < list.getChildCount(); i++) {
++            final View row = list.getChildAt(i);
++            final int at = list.getChildAdapterPosition(row);
++            if (at < 0 || at >= adapter.getItemCount()) continue;
++            final Preference what = adapter.getItem(at);
++            final Context context = row.getContext();
++            final TextView title = row.findViewById(android.R.id.title);
++            final TextView words = row.findViewById(android.R.id.summary);
++            if (what instanceof PreferenceCategory) {
++                if (row.getBackground() != null) row.setBackground(null);
++                if (title == null) continue;
++                row.setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 6));
++                row.setMinimumHeight(0);
++                look(title, grey(context), 15, 600);
++                continue;
++            }
++            final boolean top = !isRow(adapter, at - 1);
++            final boolean bottom = !isRow(adapter, at + 1);
++            // The bindings put their own ground back.
++            if (!(row.getBackground() instanceof Plate)
++                    || !((Plate) row.getBackground()).is(top, bottom)) {
++                row.setBackground(new Plate(context, top, bottom));
++            }
++            final CompoundButton turn = turn(row);
++            if (turn != null) dress(turn);
++            final int end = turn == null && leads(what) ? 36 : 14;
++            if (row.getPaddingRight() != dp(context, end)) {
++                row.setPadding(dp(context, 16), 0, dp(context, end), 0);
++            }
++            row.setMinimumHeight(dp(context, 52));
++            if (title != null) look(title, ink(context), 17, 400);
++            if (words == null) continue;
++            final boolean aside = turn == null && title != null
++                    && words.getVisibility() == View.VISIBLE
++                    && words.length() > 0 && words.length() < 18 && title.length() < 24;
++            look(words, grey(context), aside ? 17 : 13, 400);
++            place(title, words, aside);
++        }
++    }
++
++    /** What is chosen goes at the end of the row, if it fits. */
++    private static void place(TextView title, TextView words, boolean aside) {
++        if (!(words.getLayoutParams() instanceof RelativeLayout.LayoutParams)
++                || !(title.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
++            return;
++        }
++        final RelativeLayout.LayoutParams lp =
++                (RelativeLayout.LayoutParams) words.getLayoutParams();
++        final boolean now = lp.getRule(RelativeLayout.ALIGN_PARENT_END) == RelativeLayout.TRUE;
++        if (now == aside) return;
++        final RelativeLayout.LayoutParams own =
++                (RelativeLayout.LayoutParams) title.getLayoutParams();
++        if (aside) {
++            lp.removeRule(RelativeLayout.BELOW);
++            lp.removeRule(RelativeLayout.ALIGN_START);
++            lp.removeRule(RelativeLayout.ALIGN_LEFT);
++            lp.addRule(RelativeLayout.ALIGN_PARENT_END);
++            lp.addRule(RelativeLayout.CENTER_VERTICAL);
++            own.addRule(RelativeLayout.CENTER_VERTICAL);
++        } else {
++            lp.removeRule(RelativeLayout.ALIGN_PARENT_END);
++            lp.removeRule(RelativeLayout.CENTER_VERTICAL);
++            own.removeRule(RelativeLayout.CENTER_VERTICAL);
++            lp.addRule(RelativeLayout.BELOW, title.getId());
++            lp.addRule(RelativeLayout.ALIGN_START, title.getId());
++        }
++        words.setLayoutParams(lp);
++        title.setLayoutParams(own);
++    }
++
++    private static void look(TextView view, int color, int size, int weight) {
++        final float px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size,
++                view.getResources().getDisplayMetrics());
++        if (Math.abs(view.getTextSize() - px) > 0.5f) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
++        final int shown = view.isEnabled() ? color : (color & 0xFFFFFF) | 0x59000000;
++        if (view.getCurrentTextColor() != shown) view.setTextColor(shown);
++        if (view.getTypeface() == null || view.getTypeface().getWeight() != weight) {
++            view.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++        }
++        if (view.isAllCaps()) view.setAllCaps(false);
++    }
++
++    private static CompoundButton turn(View view) {
++        if (view instanceof androidx.appcompat.widget.SwitchCompat
++                || view instanceof android.widget.Switch) {
++            return (CompoundButton) view;
++        }
++        if (!(view instanceof ViewGroup)) return null;
++        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++            final CompoundButton found = turn(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    private void dress(CompoundButton turn) {
++        if (!mSeen.add(turn)) return;
++        final Context context = turn.getContext();
++        final boolean dark = isDark(context);
++        final StateListDrawable track = new StateListDrawable();
++        track.addState(new int[] {android.R.attr.state_checked},
++                pill(context, 64, 28, dark ? 0xFF30D158 : 0xFF34C759));
++        track.addState(new int[] {}, pill(context, 64, 28, dark ? 0xFF39393D : 0xFFE4E4E7));
++        track.setExitFadeDuration(220);
++        final int edge = dp(context, 2);
++        final Drawable thumb =
++                new InsetDrawable(pill(context, 28, 24, Color.WHITE), edge, edge, edge, edge);
++        turn.setBackground(null);
++        if (turn instanceof MaterialSwitch) {
++            ((MaterialSwitch) turn).setTrackDecorationDrawable(null);
++            ((MaterialSwitch) turn).setThumbIconDrawable(null);
++        }
++        if (turn instanceof androidx.appcompat.widget.SwitchCompat) {
++            final androidx.appcompat.widget.SwitchCompat view =
++                    (androidx.appcompat.widget.SwitchCompat) turn;
++            view.setTrackTintList(null);
++            view.setThumbTintList(null);
++            view.setTrackDrawable(track);
++            view.setThumbDrawable(thumb);
++            view.setSwitchMinWidth(dp(context, 64));
++        } else {
++            final android.widget.Switch view = (android.widget.Switch) turn;
++            view.setTrackTintList(null);
++            view.setThumbTintList(null);
++            view.setTrackDrawable(track);
++            view.setThumbDrawable(thumb);
++            view.setSwitchMinWidth(dp(context, 64));
++        }
++    }
++
++    private static Drawable pill(Context context, int width, int height, int color) {
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setColor(color);
++        shape.setCornerRadius(dp(context, height / 2f));
++        shape.setSize(dp(context, width), dp(context, height));
++        return shape;
++    }
++
++    /** The ground of a row, round where the card ends. */
++    private static final class Plate extends RippleDrawable {
++        private final boolean mTop;
++        private final boolean mBottom;
++
++        Plate(Context context, boolean top, boolean bottom) {
++            super(ColorStateList.valueOf(isDark(context) ? 0x24FFFFFF : 0x1A000000),
++                    shape(context, top, bottom), null);
++            mTop = top;
++            mBottom = bottom;
++        }
++
++        boolean is(boolean top, boolean bottom) {
++            return mTop == top && mBottom == bottom;
++        }
++
++        private static Drawable shape(Context context, boolean top, boolean bottom) {
++            final GradientDrawable plate = new GradientDrawable();
++            plate.setColor(isDark(context) ? 0xFF1C1C1E : Color.WHITE);
++            final float t = top ? dp(context, 26) : 0;
++            final float b = bottom ? dp(context, 26) : 0;
++            plate.setCornerRadii(new float[] {t, t, t, t, b, b, b, b});
++            return plate;
++        }
++    }
++
++    /** The room around the cards, the lines between their rows and the signs at their end. */
++    private static final class Cards extends RecyclerView.ItemDecoration {
++        private final Paint mLine = new Paint();
++        private final Sign mSign;
++
++        Cards(Context context) {
++            mLine.setColor(isDark(context) ? 0xFF38383A : 0xFFE0E0E4);
++            mSign = new Sign(context, isDark(context) ? 0xFF5E5E63 : 0xFFC2C2C6, false);
++        }
++
++        @Override
++        public void getItemOffsets(Rect out, View view, RecyclerView list,
++                RecyclerView.State state) {
++            final Context context = view.getContext();
++            final int at = list.getChildAdapterPosition(view);
++            out.set(dp(context, 16), at == 0 ? dp(context, 10) : 0, dp(context, 16), 0);
++        }
++
++        @Override
++        public void onDrawOver(Canvas canvas, RecyclerView list, RecyclerView.State state) {
++            if (!(list.getAdapter() instanceof PreferenceGroupAdapter)) return;
++            final PreferenceGroupAdapter adapter = (PreferenceGroupAdapter) list.getAdapter();
++            final Context context = list.getContext();
++            for (int i = 0; i < list.getChildCount(); i++) {
++                final View row = list.getChildAt(i);
++                final int at = list.getChildAdapterPosition(row);
++                if (!isRow(adapter, at)) continue;
++                final float y = row.getY();
++                if (isRow(adapter, at - 1)) {
++                    canvas.drawRect(row.getLeft() + dp(context, 16), y,
++                            row.getRight() - dp(context, 16), y + 1, mLine);
++                }
++                if (leads(adapter.getItem(at)) && turn(row) == null) {
++                    final int side = dp(context, 24);
++                    final int right = row.getRight() - dp(context, 10);
++                    final int top = Math.round(y + (row.getHeight() - side) / 2f);
++                    mSign.setBounds(right - side, top, right, top + side);
++                    mSign.draw(canvas);
++                }
++            }
++        }
++    }
++
++    /** The angle that goes back, for the bars of the app. */
++    public static Drawable back(Context context, int ink) {
++        return new Sign(context, ink, true);
++    }
++
++    /** The angle that goes on, or the one that goes back. */
++    private static final class Sign extends Drawable {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final float mDensity;
++        private final boolean mBack;
++
++        Sign(Context context, int color, boolean back) {
++            mDensity = context.getResources().getDisplayMetrics().density;
++            mBack = back;
++            mPaint.setColor(color);
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++            mPaint.setStrokeWidth((back ? 2.3f : 2f) * mDensity);
++        }
++
++        @Override
++        public int getIntrinsicWidth() {
++            return Math.round(24 * mDensity);
++        }
++
++        @Override
++        public int getIntrinsicHeight() {
++            return Math.round(24 * mDensity);
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            final float x = getBounds().exactCenterX();
++            final float y = getBounds().exactCenterY();
++            final float h = (mBack ? 7.5f : 5) * mDensity;
++            final float to = mBack ? x - h * 0.55f : x + h * 0.5f;
++            final float from = mBack ? x + h * 0.45f : x - h * 0.5f;
++            canvas.drawLine(from, y - h, to, y, mPaint);
++            canvas.drawLine(to, y, from, y + h, mPaint);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(android.graphics.ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return android.graphics.PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    @Override
++    public void onActivityCreated(Activity activity, Bundle state) {}
++
++    @Override
++    public void onActivityStarted(Activity activity) {}
++
++    @Override
++    public void onActivityPaused(Activity activity) {}
++
++    @Override
++    public void onActivityStopped(Activity activity) {}
++
++    @Override
++    public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
++
++    @Override
++    public void onActivityDestroyed(Activity activity) {}
++}
+diff --git a/app/src/main/java/org/lineageos/glimpse/GlimpseApplication.kt b/app/src/main/java/org/lineageos/glimpse/GlimpseApplication.kt
+index 6ec663f..fa743f6 100644
+--- a/app/src/main/java/org/lineageos/glimpse/GlimpseApplication.kt
++++ b/app/src/main/java/org/lineageos/glimpse/GlimpseApplication.kt
+@@ -14,6 +14,7 @@ class GlimpseApplication : Application() {
+ 
+     override fun onCreate() {
+         super.onCreate()
++        AngelSheet.watch(this)
+ 
+         // Observe dynamic colors changes
+         DynamicColors.applyToActivitiesIfAvailable(this)
+diff --git a/app/src/main/java/org/lineageos/glimpse/MainActivity.kt b/app/src/main/java/org/lineageos/glimpse/MainActivity.kt
+index e1feb1a..e255b43 100644
+--- a/app/src/main/java/org/lineageos/glimpse/MainActivity.kt
++++ b/app/src/main/java/org/lineageos/glimpse/MainActivity.kt
+@@ -8,9 +8,14 @@ package org.lineageos.glimpse
+ import android.os.Bundle
+ import androidx.activity.enableEdgeToEdge
+ import androidx.appcompat.app.AppCompatActivity
++import org.lineageos.glimpse.ui.AngelTabs
+ 
+ class MainActivity : AppCompatActivity(R.layout.activity_main) {
+     override fun onCreate(savedInstanceState: Bundle?) {
++        if (AngelTabs.isOn(this)) {
++            theme.applyStyle(R.style.AngelSkin, true)
++        }
++
+         super.onCreate(savedInstanceState)
+ 
+         // Enable edge-to-edge
+diff --git a/app/src/main/java/org/lineageos/glimpse/ViewActivity.kt b/app/src/main/java/org/lineageos/glimpse/ViewActivity.kt
+index 14ec576..41e9dca 100644
+--- a/app/src/main/java/org/lineageos/glimpse/ViewActivity.kt
++++ b/app/src/main/java/org/lineageos/glimpse/ViewActivity.kt
+@@ -61,6 +61,7 @@ import org.lineageos.glimpse.viewmodels.IntentsViewModel
+ import org.lineageos.glimpse.viewmodels.IntentsViewModel.ParsedIntent
+ import org.lineageos.glimpse.viewmodels.LocalPlayerViewModel
+ import java.text.SimpleDateFormat
++import org.lineageos.glimpse.ui.AngelFrame
+ 
+ /**
+  * An activity used to view one or mode medias.
+@@ -222,6 +223,14 @@ class ViewActivity : AppCompatActivity(R.layout.activity_view) {
+             windowInsets
+         }
+ 
++        AngelFrame.dress(
++            this,
++            viewPager.parent as View,
++            appBarLayout,
++            toolbar,
++            bottomSheetLinearLayout,
++        )
++
+         // Attach the adapter to the view pager
+         viewPager.adapter = mediaViewerAdapter
+ 
+diff --git a/app/src/main/java/org/lineageos/glimpse/fragments/AlbumFragment.kt b/app/src/main/java/org/lineageos/glimpse/fragments/AlbumFragment.kt
+index 9552773..862a6dc 100644
+--- a/app/src/main/java/org/lineageos/glimpse/fragments/AlbumFragment.kt
++++ b/app/src/main/java/org/lineageos/glimpse/fragments/AlbumFragment.kt
+@@ -71,6 +71,7 @@ import org.lineageos.glimpse.utils.PermissionsUtils
+ import org.lineageos.glimpse.viewmodels.AlbumViewModel
+ import org.lineageos.glimpse.viewmodels.IntentsViewModel
+ import kotlin.reflect.safeCast
++import org.lineageos.glimpse.ui.AngelTabs
+ 
+ /**
+  * A fragment showing a list of media from a specific album with thumbnails.
+@@ -286,6 +287,9 @@ class AlbumFragment : Fragment(R.layout.fragment_album) {
+                 rightMargin = insets.right
+             }
+             recyclerView.updatePadding(bottom = insets.bottom)
++            if (AngelTabs.isOn(recyclerView.context)) {
++                recyclerView.updatePadding(left = 0, right = 0)
++            }
+ 
+             windowInsets
+         }
+diff --git a/app/src/main/java/org/lineageos/glimpse/fragments/MainFragment.kt b/app/src/main/java/org/lineageos/glimpse/fragments/MainFragment.kt
+index 390b284..79e7136 100644
+--- a/app/src/main/java/org/lineageos/glimpse/fragments/MainFragment.kt
++++ b/app/src/main/java/org/lineageos/glimpse/fragments/MainFragment.kt
+@@ -20,6 +20,8 @@ import org.lineageos.glimpse.R
+ import org.lineageos.glimpse.SettingsActivity
+ import org.lineageos.glimpse.ext.getViewProperty
+ import org.lineageos.glimpse.models.AlbumType
++import org.lineageos.glimpse.ui.AngelShelf
++import org.lineageos.glimpse.ui.AngelTabs
+ 
+ class MainFragment : Fragment(R.layout.fragment_main) {
+     // Views
+@@ -49,6 +51,23 @@ class MainFragment : Fragment(R.layout.fragment_main) {
+             startActivity(intent)
+         }
+ 
++        if (AngelTabs.isOn(requireContext())) {
++            navigationBarView.menu.findItem(R.id.reelsFragment).setTitle(R.string.angel_photos)
++            navigationBarView.menu.findItem(R.id.albumsFragment)
++                .setTitle(R.string.angel_collections)
++            navigationBarView.menu.findItem(R.id.libraryFragment)
++                .setTitle(R.string.angel_utilities)
++        }
++
++        AngelShelf.dress(
++            requireActivity(),
++            view,
++            toolbar,
++            navigationBarView,
++            0xFF0A84FF.toInt(),
++            settingsMaterialButton,
++        )
++
+         // ViewPager2
+         viewPager2.isUserInputEnabled = false
+         viewPager2.adapter = object : FragmentStateAdapter(this) {
+diff --git a/app/src/main/java/org/lineageos/glimpse/ui/AngelFrame.java b/app/src/main/java/org/lineageos/glimpse/ui/AngelFrame.java
+new file mode 100644
+index 0000000..0de2a91
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/glimpse/ui/AngelFrame.java
+@@ -0,0 +1,333 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.glimpse.ui;
++
++import android.app.Activity;
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.RectF;
++import android.graphics.Typeface;
++import android.graphics.drawable.GradientDrawable;
++import android.text.TextUtils;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.MenuItem;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.WindowInsetsController;
++import android.view.animation.PathInterpolator;
++import android.widget.FrameLayout;
++import android.widget.LinearLayout;
++import android.widget.PopupMenu;
++import android.widget.TextView;
++
++import androidx.appcompat.widget.ActionMenuView;
++
++import com.google.android.material.appbar.MaterialToolbar;
++
++import org.lineageos.glimpse.R;
++
++/** The page of one photo while the iOS theme is worn. */
++public final class AngelFrame {
++    private static final int SIZE = 44;
++
++    private AngelFrame() {}
++
++    /** Trades both bars for loose pieces of glass that press the buttons of the app. */
++    public static void dress(Activity activity, View page, View top, MaterialToolbar toolbar,
++            LinearLayout bottom) {
++        final Context context = page.getContext();
++        if (!AngelTabs.isOn(context)) return;
++        final boolean dark = AngelTabs.isDark(context);
++        final float density = page.getResources().getDisplayMetrics().density;
++        final int size = Math.round(SIZE * density);
++        final int side = Math.round(16 * density);
++        activity.getWindow().setNavigationBarContrastEnforced(false);
++        top.setBackground(null);
++        top.setElevation(0);
++        top.setStateListAnimator(null);
++        bottom.setBackground(null);
++
++        // Above: the way back, the day, and what else can be done.
++        toolbar.setNavigationIcon(null);
++        toolbar.setTitleTextColor(Color.TRANSPARENT);
++        toolbar.setSubtitleTextColor(Color.TRANSPARENT);
++        toolbar.setContentInsetsAbsolute(0, 0);
++        final FrameLayout bar = new FrameLayout(context);
++        final Piece back = new Piece(context, dark, Piece.BACK);
++        back.setContentDescription(context.getString(
++                androidx.appcompat.R.string.abc_action_bar_up_description));
++        back.setOnClickListener(v -> activity.finish());
++        final Piece more = new Piece(context, dark, Piece.MORE);
++        more.setContentDescription(context.getString(
++                androidx.appcompat.R.string.abc_action_menu_overflow_description));
++        more.setOnClickListener(v -> {
++            final PopupMenu menu = new PopupMenu(context, more, Gravity.END);
++            for (int i = 0; i < toolbar.getMenu().size(); i++) {
++                final MenuItem item = toolbar.getMenu().getItem(i);
++                if (item.isVisible()) menu.getMenu().add(0, item.getItemId(), i, item.getTitle());
++            }
++            menu.setOnMenuItemClickListener(item ->
++                    toolbar.getMenu().performIdentifierAction(item.getItemId(), 0));
++            menu.show();
++        });
++        final TextView day = word(context, 15, 600, dark ? Color.WHITE : Color.BLACK);
++        final TextView hour = word(context, 12, 400, dark ? 0x99EBEBF5 : 0x993C3C43);
++        final LinearLayout pill = new LinearLayout(context);
++        pill.setOrientation(LinearLayout.VERTICAL);
++        pill.setGravity(Gravity.CENTER);
++        pill.setPadding(side, 0, side, 0);
++        pill.setBackground(glass(dark, size / 2f, density));
++        pill.addView(day);
++        pill.addView(hour);
++        bar.addView(back, new FrameLayout.LayoutParams(size, size, Gravity.START));
++        bar.addView(pill, new FrameLayout.LayoutParams(-2, size, Gravity.CENTER_HORIZONTAL));
++        bar.addView(more, new FrameLayout.LayoutParams(size, size, Gravity.END));
++        final MaterialToolbar.LayoutParams wide = new MaterialToolbar.LayoutParams(-1, size);
++        wide.leftMargin = side;
++        wide.rightMargin = side;
++        toolbar.addView(bar, wide);
++
++        // Below: share, the three that belong together, and the bin.
++        for (int i = 0; i < bottom.getChildCount(); i++) {
++            final View child = bottom.getChildAt(i);
++            child.getLayoutParams().width = 0;
++            if (child.getLayoutParams() instanceof LinearLayout.LayoutParams) {
++                ((LinearLayout.LayoutParams) child.getLayoutParams()).weight = 0;
++            }
++            child.getLayoutParams().height = 0;
++            child.setMinimumHeight(0);
++        }
++        final LinearLayout row = new LinearLayout(context);
++        final Piece share = proxy(context, dark, Piece.SHARE, page, R.id.shareButton);
++        final Piece like = proxy(context, dark, Piece.HEART, page, R.id.favoriteButton);
++        final Piece info = new Piece(context, dark, Piece.INFO);
++        info.setOnClickListener(v ->
++                toolbar.getMenu().performIdentifierAction(R.id.info, 0));
++        final Piece edit = proxy(context, dark, Piece.EDIT, page, R.id.adjustButton);
++        final Piece live = proxy(context, dark, Piece.LIVE, page, R.id.motionPhotoToggleButton);
++        final Piece bin = proxy(context, dark, Piece.BIN, page, R.id.deleteButton);
++        final View binButton = page.findViewById(R.id.deleteButton);
++        bin.setOnLongClickListener(v -> binButton.performLongClick());
++        final LinearLayout middle = new LinearLayout(context);
++        middle.setBackground(glass(dark, size / 2f, density));
++        middle.setPadding(Math.round(4 * density), 0, Math.round(4 * density), 0);
++        final int step = Math.round(50 * density);
++        for (Piece piece : new Piece[] {like, info, live, edit}) {
++            piece.setBackground(null);
++            middle.addView(piece, new LinearLayout.LayoutParams(step, size));
++        }
++        row.addView(share, new LinearLayout.LayoutParams(size, size));
++        row.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1));
++        row.addView(middle, new LinearLayout.LayoutParams(-2, size));
++        row.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1));
++        row.addView(bin, new LinearLayout.LayoutParams(size, size));
++        final LinearLayout.LayoutParams whole = new LinearLayout.LayoutParams(-1, size, 1);
++        whole.setMargins(Math.round(21 * density), Math.round(8 * density),
++                Math.round(21 * density), Math.round(6 * density));
++        bottom.addView(row, whole);
++
++        final Piece[] mirrors = {share, like, live, edit, bin};
++        final int[] sources = {R.id.shareButton, R.id.favoriteButton,
++                R.id.motionPhotoToggleButton, R.id.adjustButton, R.id.deleteButton};
++        final int ground = dark ? Color.BLACK : Color.WHITE;
++        final int[] shown = {0};
++        page.getViewTreeObserver().addOnPreDrawListener(() -> {
++            for (int i = 0; i < toolbar.getChildCount(); i++) {
++                if (toolbar.getChildAt(i) instanceof ActionMenuView) {
++                    toolbar.getChildAt(i).setVisibility(View.GONE);
++                }
++            }
++            if (!TextUtils.equals(day.getText(), toolbar.getTitle())) {
++                day.setText(toolbar.getTitle());
++            }
++            if (!TextUtils.equals(hour.getText(), toolbar.getSubtitle())) {
++                hour.setText(toolbar.getSubtitle());
++            }
++            pill.setVisibility(TextUtils.isEmpty(toolbar.getTitle()) ? View.INVISIBLE
++                    : View.VISIBLE);
++            for (int i = 0; i < mirrors.length; i++) {
++                final View source = page.findViewById(sources[i]);
++                if (mirrors[i].getVisibility() != source.getVisibility()) {
++                    mirrors[i].setVisibility(source.getVisibility());
++                }
++                mirrors[i].setSelected(source.isSelected());
++            }
++            // Alone with the photo, everything around it goes black.
++            final int now = top.getVisibility() == View.VISIBLE ? ground : Color.BLACK;
++            if (shown[0] != now) {
++                shown[0] = now;
++                page.setBackgroundColor(now);
++                activity.getWindow().getInsetsController().setSystemBarsAppearance(
++                        now == Color.WHITE
++                                ? WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS : 0,
++                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
++            }
++            return true;
++        });
++    }
++
++    private static Piece proxy(Context context, boolean dark, int sign, View page, int id) {
++        final Piece piece = new Piece(context, dark, sign);
++        final TextView source = page.findViewById(id);
++        piece.setContentDescription(source.getContentDescription());
++        piece.setOnClickListener(v -> source.performClick());
++        return piece;
++    }
++
++    private static TextView word(Context context, float size, int weight, int color) {
++        final TextView text = new TextView(context);
++        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
++        text.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++        text.setTextColor(color);
++        text.setIncludeFontPadding(false);
++        text.setSingleLine();
++        return text;
++    }
++
++    private static GradientDrawable glass(boolean dark, float radius, float density) {
++        final GradientDrawable plate = new GradientDrawable();
++        plate.setColor(dark ? 0xD91F1F22 : 0xE6FFFFFF);
++        plate.setCornerRadius(radius);
++        plate.setStroke(Math.max(1, Math.round(0.7f * density)), dark ? 0x33FFFFFF : 0x1F000000);
++        return plate;
++    }
++
++    /** A button with a sign drawn by hand. */
++    private static final class Piece extends View {
++        static final int BACK = 0;
++        static final int MORE = 1;
++        static final int SHARE = 2;
++        static final int HEART = 3;
++        static final int INFO = 4;
++        static final int EDIT = 5;
++        static final int BIN = 6;
++        static final int LIVE = 7;
++
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Path mPath = new Path();
++        private final RectF mBox = new RectF();
++        private final int mSign;
++
++        Piece(Context context, boolean dark, int sign) {
++            super(context);
++            mSign = sign;
++            final float density = getResources().getDisplayMetrics().density;
++            setBackground(glass(dark, SIZE / 2f * density, density));
++            mPaint.setColor(dark ? Color.WHITE : Color.BLACK);
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++            mPaint.setStrokeJoin(Paint.Join.ROUND);
++            setClickable(true);
++        }
++
++        @Override
++        protected void drawableStateChanged() {
++            super.drawableStateChanged();
++            final float scale = isPressed() ? 1.12f : 1;
++            if (getScaleX() != scale) {
++                animate().scaleX(scale).scaleY(scale).setDuration(isPressed() ? 160 : 420)
++                        .setInterpolator(new PathInterpolator(0.3f, 1.7f, 0.5f, 1f));
++            }
++            invalidate();
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float unit = 10.5f * getResources().getDisplayMetrics().density;
++            canvas.translate(getWidth() / 2f, getHeight() / 2f);
++            canvas.scale(unit, unit);
++            mPath.reset();
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeWidth(0.17f);
++            switch (mSign) {
++                case BACK:
++                    mPaint.setStrokeWidth(0.22f);
++                    mPath.moveTo(0.3f, -0.78f);
++                    mPath.lineTo(-0.45f, 0);
++                    mPath.lineTo(0.3f, 0.78f);
++                    break;
++                case MORE:
++                    mPaint.setStyle(Paint.Style.FILL);
++                    for (int i = -1; i <= 1; i++) {
++                        mPath.addCircle(i * 0.62f, 0, 0.17f, Path.Direction.CW);
++                    }
++                    break;
++                case SHARE:
++                    mPath.moveTo(-0.3f, -0.32f);
++                    mPath.lineTo(-0.68f, -0.32f);
++                    mPath.lineTo(-0.68f, 0.92f);
++                    mPath.lineTo(0.68f, 0.92f);
++                    mPath.lineTo(0.68f, -0.32f);
++                    mPath.lineTo(0.3f, -0.32f);
++                    mPath.moveTo(0, 0.3f);
++                    mPath.lineTo(0, -1.02f);
++                    mPath.moveTo(-0.36f, -0.68f);
++                    mPath.lineTo(0, -1.02f);
++                    mPath.lineTo(0.36f, -0.68f);
++                    break;
++                case HEART:
++                    if (isSelected()) mPaint.setStyle(Paint.Style.FILL_AND_STROKE);
++                    mPath.moveTo(0, 0.86f);
++                    mPath.cubicTo(-1.5f, -0.1f, -0.95f, -0.95f, -0.42f, -0.8f);
++                    mPath.cubicTo(-0.18f, -0.74f, -0.05f, -0.55f, 0, -0.38f);
++                    mPath.cubicTo(0.05f, -0.55f, 0.18f, -0.74f, 0.42f, -0.8f);
++                    mPath.cubicTo(0.95f, -0.95f, 1.5f, -0.1f, 0, 0.86f);
++                    mPath.close();
++                    break;
++                case INFO:
++                    mPath.addCircle(0, 0, 0.94f, Path.Direction.CW);
++                    mPath.moveTo(-0.18f, -0.1f);
++                    mPath.lineTo(0.02f, -0.1f);
++                    mPath.lineTo(0.02f, 0.45f);
++                    mPath.moveTo(-0.22f, 0.45f);
++                    mPath.lineTo(0.26f, 0.45f);
++                    mPath.moveTo(0, -0.45f);
++                    mPath.lineTo(0, -0.44f);
++                    break;
++                case EDIT:
++                    final float[] knobs = {0.35f, -0.35f, 0.15f};
++                    for (int i = 0; i < 3; i++) {
++                        final float y = (i - 1) * 0.62f;
++                        mPath.moveTo(-0.92f, y);
++                        mPath.lineTo(knobs[i] - 0.2f, y);
++                        mPath.moveTo(knobs[i] + 0.2f, y);
++                        mPath.lineTo(0.92f, y);
++                        mPath.addCircle(knobs[i], y, 0.2f, Path.Direction.CW);
++                    }
++                    break;
++                case BIN:
++                    mPath.moveTo(-0.82f, -0.62f);
++                    mPath.lineTo(0.82f, -0.62f);
++                    mPath.moveTo(-0.3f, -0.64f);
++                    mPath.lineTo(-0.24f, -0.92f);
++                    mPath.lineTo(0.24f, -0.92f);
++                    mPath.lineTo(0.3f, -0.64f);
++                    mPath.moveTo(-0.66f, -0.6f);
++                    mPath.lineTo(-0.56f, 0.95f);
++                    mPath.lineTo(0.56f, 0.95f);
++                    mPath.lineTo(0.66f, -0.6f);
++                    for (int i = -1; i <= 1; i++) {
++                        mPath.moveTo(i * 0.25f, -0.28f);
++                        mPath.lineTo(i * 0.22f, 0.6f);
++                    }
++                    break;
++                case LIVE:
++                    mPath.addCircle(0, 0, 0.55f, Path.Direction.CW);
++                    if (isSelected()) mPath.addCircle(0, 0, 0.2f, Path.Direction.CW);
++                    for (int i = 0; i < 18; i++) {
++                        mBox.set(-0.95f, -0.95f, 0.95f, 0.95f);
++                        mPath.addArc(mBox, i * 20, 4);
++                    }
++                    break;
++                default:
++                    break;
++            }
++            canvas.drawPath(mPath, mPaint);
++        }
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/glimpse/ui/AngelShelf.java b/app/src/main/java/org/lineageos/glimpse/ui/AngelShelf.java
+new file mode 100644
+index 0000000..69fd612
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/glimpse/ui/AngelShelf.java
+@@ -0,0 +1,199 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.glimpse.ui;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.graphics.Color;
++import android.graphics.Typeface;
++import android.graphics.drawable.ColorDrawable;
++import android.text.TextUtils;
++import android.text.format.DateUtils;
++import android.util.TypedValue;
++import android.view.Menu;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.TextView;
++
++import androidx.constraintlayout.widget.ConstraintLayout;
++import androidx.core.graphics.Insets;
++import androidx.core.view.ViewCompat;
++import androidx.core.view.WindowInsetsCompat;
++
++import com.google.android.material.appbar.AppBarLayout;
++import com.google.android.material.appbar.MaterialToolbar;
++import com.google.android.material.button.MaterialButton;
++import com.google.android.material.navigation.NavigationBarView;
++
++/** The main page of an app with tabs while the iOS theme is worn. */
++public final class AngelShelf {
++    private static int sExtra;
++    private static CharSequence sInner;
++    private static Runnable sBack;
++
++    private AngelShelf() {}
++
++    /** What else floats over the page, over the tabs. */
++    public static void setExtra(int extra) {
++        sExtra = extra;
++    }
++
++    /** Names the page that is open inside the last tab, and the way out of it. */
++    public static void inner(CharSequence title, Runnable back) {
++        sInner = title;
++        sBack = back;
++    }
++
++    /** Dresses the grid of photos: edge to edge, with a hair between them. */
++    public static void tile(View tile, View photo) {
++        if (!AngelTabs.isOn(tile.getContext())) return;
++        final int gap = Math.max(1,
++                Math.round(tile.getResources().getDisplayMetrics().density * 0.75f));
++        tile.setPadding(gap, gap, gap, gap);
++        photo.setBackground(null);
++        photo.setClipToOutline(false);
++    }
++
++    /** The day of a photo is told once, under the title, and not between the rows. */
++    public static void hide(View header) {
++        if (!AngelTabs.isOn(header.getContext())) return;
++        header.setPadding(0, 0, 0, 0);
++        header.getLayoutParams().height = 0;
++    }
++
++    /** Tells {@code tile} the day of its photo. */
++    public static void day(View tile, long time) {
++        tile.setTag(time);
++    }
++
++    /** The day of the first photo in sight, or nothing where there are no photos. */
++    private static CharSequence day(View page) {
++        final ViewGroup grid = page.findViewById(org.lineageos.glimpse.R.id.recyclerView);
++        for (int i = 0; grid != null && i < grid.getChildCount(); i++) {
++            final View tile = grid.getChildAt(i);
++            if (tile.getBottom() <= 0 || !(tile.getTag() instanceof Long)) continue;
++            return DateUtils.formatDateTime(page.getContext(), (Long) tile.getTag(),
++                    DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_YEAR);
++        }
++        return null;
++    }
++
++    /** Dresses the page, with {@code tint} on the tab that is chosen. */
++    public static void dress(Activity activity, View page, MaterialToolbar toolbar,
++            NavigationBarView tabs, int tint, MaterialButton... buttons) {
++        final Context context = page.getContext();
++        if (!AngelTabs.isOn(context) || page.getResources().getConfiguration().orientation
++                != android.content.res.Configuration.ORIENTATION_PORTRAIT) {
++            return;
++        }
++        final boolean dark = AngelTabs.isDark(context);
++        final int ground = dark ? Color.BLACK : Color.WHITE;
++        final int ink = dark ? Color.WHITE : Color.BLACK;
++        final float density = page.getResources().getDisplayMetrics().density;
++        activity.getWindow().setBackgroundDrawable(new ColorDrawable(ground));
++        activity.getWindow().setNavigationBarContrastEnforced(false);
++        page.setBackgroundColor(ground);
++        if (toolbar.getParent() instanceof AppBarLayout) {
++            final AppBarLayout bar = (AppBarLayout) toolbar.getParent();
++            bar.setBackgroundColor(ground);
++            bar.setLiftable(false);
++            bar.setStatusBarForeground(null);
++        }
++        toolbar.setBackgroundColor(ground);
++        for (MaterialButton button : buttons) {
++            button.setBackgroundTintList(ColorStateList.valueOf(dark ? 0xFF1F1F22 : 0xFFF2F2F5));
++            button.setIconTint(ColorStateList.valueOf(ink));
++            button.setTextColor(ink);
++        }
++
++        final ColorStateList colors = new ColorStateList(
++                new int[][] {{android.R.attr.state_checked}, {}}, new int[] {tint, ink});
++        tabs.setItemActiveIndicatorEnabled(false);
++        tabs.setItemRippleColor(ColorStateList.valueOf(Color.TRANSPARENT));
++        tabs.setItemIconTintList(colors);
++        tabs.setItemTextColor(colors);
++        tabs.setItemIconSize(Math.round(26 * density));
++        tabs.setItemPaddingTop(0);
++        tabs.setItemPaddingBottom(0);
++        tabs.setItemGravity(NavigationBarView.ITEM_GRAVITY_CENTER);
++        tabs.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_LABELED);
++        tabs.setMinimumHeight(0);
++        final ViewGroup.MarginLayoutParams at =
++                (ViewGroup.MarginLayoutParams) tabs.getLayoutParams();
++        at.height = Math.round(AngelTabs.HEIGHT * density);
++        AngelTabs.dress(tabs, (ViewGroup) tabs.getChildAt(0));
++        // The plate floats over the home bar, not under it.
++        ViewCompat.setOnApplyWindowInsetsListener(tabs, (view, insets) -> {
++            final int bottom =
++                    insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
++            if (at.bottomMargin != bottom) {
++                at.bottomMargin = bottom;
++                view.setLayoutParams(at);
++            }
++            return insets;
++        });
++
++        // The page runs under the plate, down to the edge.
++        final ViewGroup room = (ViewGroup) tabs.getParent();
++        for (int i = 0; i < room.getChildCount(); i++) {
++            final View child = room.getChildAt(i);
++            final ConstraintLayout.LayoutParams place =
++                    (ConstraintLayout.LayoutParams) child.getLayoutParams();
++            if (place.bottomToTop != tabs.getId()) continue;
++            place.bottomToTop = ConstraintLayout.LayoutParams.UNSET;
++            place.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
++            child.setLayoutParams(place);
++        }
++        final View pager = page.findViewById(org.lineageos.glimpse.R.id.viewPager2);
++        ViewCompat.setOnApplyWindowInsetsListener(pager, (view, insets) -> {
++            final Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
++            return new WindowInsetsCompat.Builder(insets)
++                    .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(bars.left, bars.top,
++                            bars.right, bars.bottom + sExtra
++                                    + Math.round((AngelTabs.HEIGHT + 8) * density)))
++                    .build();
++        });
++
++        page.getViewTreeObserver().addOnPreDrawListener(() -> {
++            final Menu menu = tabs.getMenu();
++            for (int i = 0; i < menu.size(); i++) {
++                if (!menu.getItem(i).isChecked()) continue;
++                final boolean inside = sInner != null && i == menu.size() - 1;
++                final CharSequence name = inside ? sInner : menu.getItem(i).getTitle();
++                if (!TextUtils.equals(toolbar.getTitle(), name)) toolbar.setTitle(name);
++                final CharSequence day = i == 0 ? day(page) : null;
++                if (!TextUtils.equals(toolbar.getSubtitle(), day)) toolbar.setSubtitle(day);
++                if (inside != (toolbar.getNavigationIcon() != null)) {
++                    toolbar.setNavigationIcon(inside
++                            ? context.getDrawable(org.lineageos.glimpse.R.drawable.angel_back) : null);
++                    if (inside) {
++                        toolbar.setNavigationOnClickListener(v -> {
++                            if (sBack != null) sBack.run();
++                        });
++                    }
++                }
++            }
++            for (int i = 0; i < toolbar.getChildCount(); i++) {
++                final View child = toolbar.getChildAt(i);
++                if (!(child instanceof TextView) || child instanceof MaterialButton) continue;
++                final TextView title = (TextView) child;
++                if (TextUtils.equals(title.getText(), toolbar.getSubtitle())) {
++                    title.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++                    title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
++                    title.setTextColor(ink);
++                    continue;
++                }
++                final float size = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 34,
++                        page.getResources().getDisplayMetrics());
++                if (Math.abs(title.getTextSize() - size) < 1) continue;
++                title.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
++                title.setTypeface(Typeface.create(Typeface.DEFAULT, 700, false));
++                title.setTextColor(ink);
++            }
++            return true;
++        });
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/glimpse/ui/AngelTabs.java b/app/src/main/java/org/lineageos/glimpse/ui/AngelTabs.java
+new file mode 100644
+index 0000000..5a17a62
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/glimpse/ui/AngelTabs.java
+@@ -0,0 +1,159 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.glimpse.ui;
++
++import android.animation.ValueAnimator;
++import android.content.Context;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.ColorFilter;
++import android.graphics.LinearGradient;
++import android.graphics.Paint;
++import android.graphics.PixelFormat;
++import android.graphics.Rect;
++import android.graphics.RectF;
++import android.graphics.Shader;
++import android.graphics.drawable.Drawable;
++import android.provider.Settings;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.animation.PathInterpolator;
++
++/**
++ * The tabs of an app while the iOS theme is worn: a plate that floats over the page, with a drop
++ * that runs to the tab that is chosen.
++ */
++public final class AngelTabs extends Drawable {
++    /** Height of the plate, and what is left free at its sides, in dp. */
++    public static final int HEIGHT = 62;
++    private static final int SIDE = 21;
++    private static final int GAP = 4;
++
++    private final View mBar;
++    private final ViewGroup mItems;
++    private final float mDensity;
++    private final boolean mDark;
++    private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Paint mRim = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final RectF mPlate = new RectF();
++    private final RectF mDrop = new RectF();
++    private final Rect mPlace = new Rect();
++    private final PathInterpolator mAhead = new PathInterpolator(0.2f, 0.9f, 0.25f, 1f);
++    private final PathInterpolator mBehind = new PathInterpolator(0.55f, 0.1f, 0.25f, 1f);
++    private float mFrom = -1;
++    private float mTo = -1;
++    private float mRun = 1;
++    private View mChosen;
++    private ValueAnimator mGo;
++
++    public static boolean isOn(Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
++    }
++
++    public static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    /** Dresses {@code bar}, whose tabs are the children of {@code items}. */
++    public static void dress(View bar, ViewGroup items) {
++        final AngelTabs tabs = new AngelTabs(bar, items);
++        final int side = Math.round((SIDE + GAP) * tabs.mDensity);
++        bar.setPadding(side, 0, side, 0);
++        bar.setElevation(0);
++        bar.setBackground(tabs);
++        bar.getViewTreeObserver().addOnPreDrawListener(() -> {
++            tabs.look();
++            return true;
++        });
++    }
++
++    private AngelTabs(View bar, ViewGroup items) {
++        mBar = bar;
++        mItems = items;
++        mDensity = bar.getResources().getDisplayMetrics().density;
++        mDark = isDark(bar.getContext());
++        mRim.setStyle(Paint.Style.STROKE);
++        mRim.setStrokeWidth(Math.max(1, 0.8f * mDensity));
++    }
++
++    private void look() {
++        View chosen = null;
++        for (int i = 0; i < mItems.getChildCount(); i++) {
++            final View child = mItems.getChildAt(i);
++            if (child.isSelected() && child.getVisibility() == View.VISIBLE) chosen = child;
++        }
++        if (chosen == null || chosen.getWidth() == 0) return;
++        mPlace.set(0, 0, chosen.getWidth(), chosen.getHeight());
++        ((ViewGroup) mBar).offsetDescendantRectToMyCoords(chosen, mPlace);
++        final float to = mPlace.exactCenterX();
++        if (chosen == mChosen && Math.abs(to - mTo) < 1) return;
++        final boolean first = mChosen == null || chosen == mChosen;
++        mFrom = first ? to : middle();
++        mTo = to;
++        mChosen = chosen;
++        if (mGo != null) mGo.cancel();
++        if (first) {
++            mRun = 1;
++            invalidateSelf();
++            return;
++        }
++        mRun = 0;
++        mGo = ValueAnimator.ofFloat(0, 1);
++        mGo.setDuration(460);
++        mGo.setInterpolator(null);
++        mGo.addUpdateListener(a -> {
++            mRun = (float) a.getAnimatedValue();
++            invalidateSelf();
++        });
++        mGo.start();
++    }
++
++    private float middle() {
++        return mFrom + (mTo - mFrom) * (mAhead.getInterpolation(mRun)
++                + mBehind.getInterpolation(mRun)) / 2;
++    }
++
++    @Override
++    protected void onBoundsChange(Rect box) {
++        mPlate.set(box.left + SIDE * mDensity, box.top, box.right - SIDE * mDensity, box.bottom);
++        mRim.setShader(new LinearGradient(mPlate.left, mPlate.top, mPlate.right, mPlate.bottom,
++                mDark ? new int[] {0x59FFFFFF, 0x1AFFFFFF, 0x1AFFFFFF, 0x40FFFFFF}
++                        : new int[] {0x14000000, 0x0F000000, 0x0F000000, 0x1F000000},
++                new float[] {0, 0.3f, 0.7f, 1}, Shader.TileMode.CLAMP));
++    }
++
++    @Override
++    public void draw(Canvas canvas) {
++        final float round = mPlate.height() / 2;
++        mPaint.setColor(mDark ? 0xFF1B1B1E : 0xFFFBFBFD);
++        canvas.drawRoundRect(mPlate, round, round, mPaint);
++        final float half = mRim.getStrokeWidth() / 2;
++        mDrop.set(mPlate);
++        mDrop.inset(half, half);
++        canvas.drawRoundRect(mDrop, round, round, mRim);
++        if (mTo < 0 || mChosen == null) return;
++        // The edge that leads arrives before the one that follows.
++        final float ahead = mFrom + (mTo - mFrom) * mAhead.getInterpolation(mRun);
++        final float behind = mFrom + (mTo - mFrom) * mBehind.getInterpolation(mRun);
++        final float wide = mChosen.getWidth() / 2f;
++        final float gap = GAP * mDensity;
++        mDrop.set(Math.min(ahead, behind) - wide, mPlate.top + gap,
++                Math.max(ahead, behind) + wide, mPlate.bottom - gap);
++        mPaint.setColor(mDark ? 0xFF38383C : 0xFFE6E6EA);
++        canvas.drawRoundRect(mDrop, mDrop.height() / 2, mDrop.height() / 2, mPaint);
++    }
++
++    @Override
++    public void setAlpha(int alpha) {}
++
++    @Override
++    public void setColorFilter(ColorFilter filter) {}
++
++    @Override
++    public int getOpacity() {
++        return PixelFormat.TRANSLUCENT;
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/glimpse/ui/recyclerview/ThumbnailAdapter.kt b/app/src/main/java/org/lineageos/glimpse/ui/recyclerview/ThumbnailAdapter.kt
+index aaa137c..8d59143 100644
+--- a/app/src/main/java/org/lineageos/glimpse/ui/recyclerview/ThumbnailAdapter.kt
++++ b/app/src/main/java/org/lineageos/glimpse/ui/recyclerview/ThumbnailAdapter.kt
+@@ -32,6 +32,7 @@ import org.lineageos.glimpse.models.Thumbnail
+ import org.lineageos.glimpse.viewmodels.AlbumViewModel
+ import java.util.Date
+ import kotlin.reflect.safeCast
++import org.lineageos.glimpse.ui.AngelShelf
+ 
+ class ThumbnailAdapter : ListAdapter<AlbumViewModel.AlbumContent, RecyclerView.ViewHolder>(
+     UniqueItemDiffCallback()
+@@ -131,6 +132,10 @@ class ThumbnailAdapter : ListAdapter<AlbumViewModel.AlbumContent, RecyclerView.V
+             itemView.findViewById<ImageView>(R.id.videoOverlayImageView)!!
+         private val thumbnailImageView = itemView.findViewById<ImageView>(R.id.thumbnailImageView)!!
+ 
++        init {
++            AngelShelf.tile(itemView, thumbnailImageView)
++        }
++
+         private lateinit var media: Media
+         private var isSelected = false
+ 
+@@ -154,6 +159,7 @@ class ThumbnailAdapter : ListAdapter<AlbumViewModel.AlbumContent, RecyclerView.V
+         fun bind(media: Media, isSelected: Boolean = false) {
+             this.media = media
+             this.isSelected = isSelected
++            AngelShelf.day(itemView, media.dateModified.time)
+ 
+             itemView.setOnClickListener {
+                 onItemSelected(media)
+@@ -195,6 +201,10 @@ class ThumbnailAdapter : ListAdapter<AlbumViewModel.AlbumContent, RecyclerView.V
+         // Views
+         private val textView = view as TextView
+ 
++        init {
++            AngelShelf.hide(view)
++        }
++
+         fun bind(date: Date) {
+             textView.text = DateUtils.getRelativeTimeSpanString(
+                 date.time,
+diff --git a/app/src/main/java/org/lineageos/glimpse/ui/recyclerview/ThumbnailLayoutManager.kt b/app/src/main/java/org/lineageos/glimpse/ui/recyclerview/ThumbnailLayoutManager.kt
+index ce328ae..24a4aa7 100644
+--- a/app/src/main/java/org/lineageos/glimpse/ui/recyclerview/ThumbnailLayoutManager.kt
++++ b/app/src/main/java/org/lineageos/glimpse/ui/recyclerview/ThumbnailLayoutManager.kt
+@@ -8,12 +8,17 @@ package org.lineageos.glimpse.ui.recyclerview
+ import android.content.Context
+ import androidx.recyclerview.widget.RecyclerView
+ import org.lineageos.glimpse.ext.px
++import org.lineageos.glimpse.ui.AngelTabs
+ import org.lineageos.glimpse.viewmodels.AlbumViewModel
+ 
+ class ThumbnailLayoutManager(
+     context: Context,
+     adapter: RecyclerView.Adapter<*>,
+-) : DisplayAwareGridLayoutManager(context, 4, 4.px) {
++) : DisplayAwareGridLayoutManager(
++    context,
++    if (AngelTabs.isOn(context)) 3 else 4,
++    if (AngelTabs.isOn(context)) 1 else 4.px,
++) {
+     init {
+         spanSizeLookup = ThumbnailSpanSizeLookup(adapter, spanCount)
+     }
+diff --git a/app/src/main/res/drawable/angel_back.xml b/app/src/main/res/drawable/angel_back.xml
+new file mode 100644
+index 0000000..865e8e4
+--- /dev/null
++++ b/app/src/main/res/drawable/angel_back.xml
+@@ -0,0 +1,18 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:autoMirrored="true"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M15,4.5L7.5,12L15,19.5"
++        android:strokeWidth="2.4"
++        android:strokeColor="?android:attr/textColorPrimary"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/app/src/main/res/values-es/angel_strings.xml b/app/src/main/res/values-es/angel_strings.xml
+new file mode 100644
+index 0000000..b60d411
+--- /dev/null
++++ b/app/src/main/res/values-es/angel_strings.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="angel_photos">Fototeca</string>
++    <string name="angel_collections">Colecciones</string>
++    <string name="angel_utilities">Utilidades</string>
++</resources>
+diff --git a/app/src/main/res/values-night/angel_skin.xml b/app/src/main/res/values-night/angel_skin.xml
+new file mode 100644
+index 0000000..ab2cce9
+--- /dev/null
++++ b/app/src/main/res/values-night/angel_skin.xml
+@@ -0,0 +1,33 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- Laid over the theme while the iOS one is worn -->
++    <style name="AngelSkin" parent="">
++        <item name="colorPrimary">#FF0091FF</item>
++        <item name="colorOnPrimary">#FFFFFFFF</item>
++        <item name="colorPrimaryContainer">#FF2C2C2E</item>
++        <item name="colorOnPrimaryContainer">#FF0091FF</item>
++        <item name="colorSecondary">#FF0091FF</item>
++        <item name="colorOnSecondary">#FFFFFFFF</item>
++        <item name="colorSecondaryContainer">#FF2C2C2E</item>
++        <item name="colorOnSecondaryContainer">#FF0091FF</item>
++        <item name="colorTertiary">#FF0091FF</item>
++        <item name="colorOnTertiary">#FFFFFFFF</item>
++        <item name="colorTertiaryContainer">#FF2C2C2E</item>
++        <item name="colorOnTertiaryContainer">#FF0091FF</item>
++        <item name="colorAccent">#FF0091FF</item>
++        <item name="android:colorBackground">#FF000000</item>
++        <item name="android:windowBackground">#FF000000</item>
++        <item name="colorSurface">#FF000000</item>
++        <item name="colorOnSurface">#FFFFFFFF</item>
++        <item name="colorOnSurfaceVariant">#99EBEBF5</item>
++        <item name="colorSurfaceContainerLowest">#FF000000</item>
++        <item name="colorSurfaceContainerLow">#FF1C1C1E</item>
++        <item name="colorSurfaceContainer">#FF1C1C1E</item>
++        <item name="colorSurfaceContainerHigh">#FF1C1C1E</item>
++        <item name="colorSurfaceContainerHighest">#FF2C2C2E</item>
++    </style>
++</resources>
+diff --git a/app/src/main/res/values/angel_skin.xml b/app/src/main/res/values/angel_skin.xml
+new file mode 100644
+index 0000000..a276ed4
+--- /dev/null
++++ b/app/src/main/res/values/angel_skin.xml
+@@ -0,0 +1,33 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- Laid over the theme while the iOS one is worn -->
++    <style name="AngelSkin" parent="">
++        <item name="colorPrimary">#FF0088FF</item>
++        <item name="colorOnPrimary">#FFFFFFFF</item>
++        <item name="colorPrimaryContainer">#FFE9E9EE</item>
++        <item name="colorOnPrimaryContainer">#FF0088FF</item>
++        <item name="colorSecondary">#FF0088FF</item>
++        <item name="colorOnSecondary">#FFFFFFFF</item>
++        <item name="colorSecondaryContainer">#FFE9E9EE</item>
++        <item name="colorOnSecondaryContainer">#FF0088FF</item>
++        <item name="colorTertiary">#FF0088FF</item>
++        <item name="colorOnTertiary">#FFFFFFFF</item>
++        <item name="colorTertiaryContainer">#FFE9E9EE</item>
++        <item name="colorOnTertiaryContainer">#FF0088FF</item>
++        <item name="colorAccent">#FF0088FF</item>
++        <item name="android:colorBackground">#FFFFFFFF</item>
++        <item name="android:windowBackground">#FFFFFFFF</item>
++        <item name="colorSurface">#FFFFFFFF</item>
++        <item name="colorOnSurface">#FF000000</item>
++        <item name="colorOnSurfaceVariant">#993C3C43</item>
++        <item name="colorSurfaceContainerLowest">#FFFFFFFF</item>
++        <item name="colorSurfaceContainerLow">#FFF2F2F7</item>
++        <item name="colorSurfaceContainer">#FFF2F2F7</item>
++        <item name="colorSurfaceContainerHigh">#FFF2F2F7</item>
++        <item name="colorSurfaceContainerHighest">#FFE9E9EE</item>
++    </style>
++</resources>
+diff --git a/app/src/main/res/values/angel_strings.xml b/app/src/main/res/values/angel_strings.xml
+new file mode 100644
+index 0000000..b7ff14b
+--- /dev/null
++++ b/app/src/main/res/values/angel_strings.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="angel_photos">Library</string>
++    <string name="angel_collections">Collections</string>
++    <string name="angel_utilities">Utilities</string>
++</resources>

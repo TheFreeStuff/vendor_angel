@@ -1,0 +1,2469 @@
+diff --git a/java/res/drawable/angel_pad_mic.xml b/java/res/drawable/angel_pad_mic.xml
+new file mode 100644
+index 000000000..4dda89c7f
+--- /dev/null
++++ b/java/res/drawable/angel_pad_mic.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="28dp"
++    android:height="28dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FF000000"
++        android:pathData="M12,1.8A3.5,3.5 0,0 1,15.5 5.3V11.4A3.5,3.5 0,0 1,8.5 11.4V5.3A3.5,3.5 0,0 1,12 1.8Z" />
++    <path
++        android:pathData="M5.4,10.4V11.6A6.6,6.6 0,0 0,18.6 11.6V10.4M12,18.4V21.6M8.4,21.8H15.6"
++        android:strokeColor="#FF000000"
++        android:strokeWidth="1.6"
++        android:strokeLineCap="round" />
++</vector>
+diff --git a/java/res/drawable/angel_pad_smile.xml b/java/res/drawable/angel_pad_smile.xml
+new file mode 100644
+index 000000000..eea292b8a
+--- /dev/null
++++ b/java/res/drawable/angel_pad_smile.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="28dp"
++    android:height="28dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FF000000"
++        android:fillType="evenOdd"
++        android:pathData="M12,1.6A10.4,10.4 0,1 1,12 22.4A10.4,10.4 0,1 1,12 1.6ZM8.5,7A1.25,1.7 0,1 0,8.5 10.4A1.25,1.7 0,1 0,8.5 7ZM15.5,7A1.25,1.7 0,1 0,15.5 10.4A1.25,1.7 0,1 0,15.5 7ZM6,12.8C5.6,12.8 5.3,13.1 5.4,13.6C6,16.8 8.7,18.8 12,18.8C15.3,18.8 18,16.8 18.6,13.6C18.7,13.1 18.4,12.8 18,12.8C16.4,13.4 14.3,13.7 12,13.7C9.7,13.7 7.6,13.4 6,12.8Z" />
++</vector>
+diff --git a/java/res/drawable/btn_keyboard_key_action_normal_ios_dark.xml b/java/res/drawable/btn_keyboard_key_action_normal_ios_dark.xml
+new file mode 100644
+index 000000000..2457be690
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_action_normal_ios_dark.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_action_background_ios_dark"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++</shape>
+diff --git a/java/res/drawable/btn_keyboard_key_action_normal_ios_light.xml b/java/res/drawable/btn_keyboard_key_action_normal_ios_light.xml
+new file mode 100644
+index 000000000..85e427688
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_action_normal_ios_light.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_action_background_ios_light"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++</shape>
+diff --git a/java/res/drawable/btn_keyboard_key_action_pressed_ios_dark.xml b/java/res/drawable/btn_keyboard_key_action_pressed_ios_dark.xml
+new file mode 100644
+index 000000000..d995a3a16
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_action_pressed_ios_dark.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_action_background_pressed_ios_dark"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++</shape>
+diff --git a/java/res/drawable/btn_keyboard_key_action_pressed_ios_light.xml b/java/res/drawable/btn_keyboard_key_action_pressed_ios_light.xml
+new file mode 100644
+index 000000000..4145391a0
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_action_pressed_ios_light.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_action_background_pressed_ios_light"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++</shape>
+diff --git a/java/res/drawable/btn_keyboard_key_functional_ios_dark.xml b/java/res/drawable/btn_keyboard_key_functional_ios_dark.xml
+new file mode 100644
+index 000000000..408e5e14a
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_functional_ios_dark.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_pressed="true"
++          android:drawable="@drawable/btn_keyboard_key_functional_pressed_ios_dark" />
++    <item android:drawable="@drawable/btn_keyboard_key_functional_normal_ios_dark" />
++</selector>
+diff --git a/java/res/drawable/btn_keyboard_key_functional_ios_light.xml b/java/res/drawable/btn_keyboard_key_functional_ios_light.xml
+new file mode 100644
+index 000000000..0516e3545
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_functional_ios_light.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_pressed="true"
++          android:drawable="@drawable/btn_keyboard_key_functional_pressed_ios_light" />
++    <item android:drawable="@drawable/btn_keyboard_key_functional_normal_ios_light" />
++</selector>
+diff --git a/java/res/drawable/btn_keyboard_key_functional_normal_ios_dark.xml b/java/res/drawable/btn_keyboard_key_functional_normal_ios_dark.xml
+new file mode 100644
+index 000000000..8cdad8dae
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_functional_normal_ios_dark.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_functional_background_ios_dark"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++</shape>
+diff --git a/java/res/drawable/btn_keyboard_key_functional_normal_ios_light.xml b/java/res/drawable/btn_keyboard_key_functional_normal_ios_light.xml
+new file mode 100644
+index 000000000..b4b2cc480
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_functional_normal_ios_light.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_functional_background_ios_light"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++</shape>
+diff --git a/java/res/drawable/btn_keyboard_key_functional_pressed_ios_dark.xml b/java/res/drawable/btn_keyboard_key_functional_pressed_ios_dark.xml
+new file mode 100644
+index 000000000..da8ec13d1
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_functional_pressed_ios_dark.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_functional_background_pressed_ios_dark"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++</shape>
+diff --git a/java/res/drawable/btn_keyboard_key_functional_pressed_ios_light.xml b/java/res/drawable/btn_keyboard_key_functional_pressed_ios_light.xml
+new file mode 100644
+index 000000000..7d25e8f48
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_functional_pressed_ios_light.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_functional_background_pressed_ios_light"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++</shape>
+diff --git a/java/res/drawable/btn_keyboard_key_ios_dark.xml b/java/res/drawable/btn_keyboard_key_ios_dark.xml
+new file mode 100644
+index 000000000..d6359d0ab
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_ios_dark.xml
+@@ -0,0 +1,33 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <!-- Action keys. -->
++    <item android:state_active="true" android:state_pressed="true"
++          android:drawable="@drawable/btn_keyboard_key_action_pressed_ios_dark" />
++    <item android:state_active="true"
++          android:drawable="@drawable/btn_keyboard_key_action_normal_ios_dark" />
++
++    <!-- Toggle keys. Use checkable/checked state. -->
++    <item android:state_checkable="true" android:state_checked="true" android:state_pressed="true"
++          android:drawable="@drawable/btn_keyboard_key_functional_pressed_ios_dark" />
++    <item android:state_checkable="true" android:state_pressed="true"
++          android:drawable="@drawable/btn_keyboard_key_functional_pressed_ios_dark" />
++    <item android:state_checkable="true" android:state_checked="true"
++          android:drawable="@drawable/btn_keyboard_key_functional_pressed_ios_dark" />
++    <item android:state_checkable="true"
++          android:drawable="@drawable/btn_keyboard_key_functional_normal_ios_dark" />
++
++    <!-- Empty background keys. -->
++    <item android:state_empty="true" android:state_pressed="true"
++          android:drawable="@color/key_background_pressed_ios_dark" />
++    <item android:state_empty="true"
++          android:drawable="@android:color/transparent" />
++
++    <!-- Normal keys. -->
++    <item android:state_pressed="true"
++          android:drawable="@drawable/btn_keyboard_key_pressed_ios_dark" />
++    <item android:drawable="@drawable/btn_keyboard_key_normal_ios_dark" />
++</selector>
+diff --git a/java/res/drawable/btn_keyboard_key_ios_light.xml b/java/res/drawable/btn_keyboard_key_ios_light.xml
+new file mode 100644
+index 000000000..6be9e0dcf
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_ios_light.xml
+@@ -0,0 +1,33 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <!-- Action keys. -->
++    <item android:state_active="true" android:state_pressed="true"
++          android:drawable="@drawable/btn_keyboard_key_action_pressed_ios_light" />
++    <item android:state_active="true"
++          android:drawable="@drawable/btn_keyboard_key_action_normal_ios_light" />
++
++    <!-- Toggle keys. Use checkable/checked state. -->
++    <item android:state_checkable="true" android:state_checked="true" android:state_pressed="true"
++          android:drawable="@drawable/btn_keyboard_key_functional_pressed_ios_light" />
++    <item android:state_checkable="true" android:state_pressed="true"
++          android:drawable="@drawable/btn_keyboard_key_functional_pressed_ios_light" />
++    <item android:state_checkable="true" android:state_checked="true"
++          android:drawable="@drawable/btn_keyboard_key_functional_pressed_ios_light" />
++    <item android:state_checkable="true"
++          android:drawable="@drawable/btn_keyboard_key_functional_normal_ios_light" />
++
++    <!-- Empty background keys. -->
++    <item android:state_empty="true" android:state_pressed="true"
++          android:drawable="@color/key_background_pressed_ios_light" />
++    <item android:state_empty="true"
++          android:drawable="@android:color/transparent" />
++
++    <!-- Normal keys. -->
++    <item android:state_pressed="true"
++          android:drawable="@drawable/btn_keyboard_key_pressed_ios_light" />
++    <item android:drawable="@drawable/btn_keyboard_key_normal_ios_light" />
++</selector>
+diff --git a/java/res/drawable/btn_keyboard_key_normal_ios_dark.xml b/java/res/drawable/btn_keyboard_key_normal_ios_dark.xml
+new file mode 100644
+index 000000000..5c2439f80
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_normal_ios_dark.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_background_ios_dark"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++</shape>
+diff --git a/java/res/drawable/btn_keyboard_key_normal_ios_light.xml b/java/res/drawable/btn_keyboard_key_normal_ios_light.xml
+new file mode 100644
+index 000000000..cc54b2e7f
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_normal_ios_light.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_background_ios_light"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++</shape>
+diff --git a/java/res/drawable/btn_keyboard_key_popup_action_ios.xml b/java/res/drawable/btn_keyboard_key_popup_action_ios.xml
+new file mode 100644
+index 000000000..524a74fe6
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_popup_action_ios.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2023 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_pressed="true"
++          android:drawable="@drawable/btn_keyboard_key_active_pressed_you" />
++    <item android:drawable="@drawable/btn_keyboard_key_active_normal_you" />
++</selector>
+diff --git a/java/res/drawable/btn_keyboard_key_pressed_ios_dark.xml b/java/res/drawable/btn_keyboard_key_pressed_ios_dark.xml
+new file mode 100644
+index 000000000..3398fb903
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_pressed_ios_dark.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_background_pressed_ios_dark"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++</shape>
+diff --git a/java/res/drawable/btn_keyboard_key_pressed_ios_light.xml b/java/res/drawable/btn_keyboard_key_pressed_ios_light.xml
+new file mode 100644
+index 000000000..9a04e3015
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_pressed_ios_light.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_background_pressed_ios_light"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++</shape>
+diff --git a/java/res/drawable/btn_suggestion_ios_dark.xml b/java/res/drawable/btn_suggestion_ios_dark.xml
+new file mode 100644
+index 000000000..37a55af43
+--- /dev/null
++++ b/java/res/drawable/btn_suggestion_ios_dark.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item
++        android:state_pressed="true"
++        android:drawable="@color/suggested_word_background_selected_ios_dark" />
++</selector>
+diff --git a/java/res/drawable/btn_suggestion_ios_light.xml b/java/res/drawable/btn_suggestion_ios_light.xml
+new file mode 100644
+index 000000000..441605e83
+--- /dev/null
++++ b/java/res/drawable/btn_suggestion_ios_light.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item
++        android:state_pressed="true"
++        android:drawable="@color/suggested_word_background_selected_ios_light" />
++</selector>
+diff --git a/java/res/drawable/keyboard_key_feedback_background_ios_dark.xml b/java/res/drawable/keyboard_key_feedback_background_ios_dark.xml
+new file mode 100644
+index 000000000..1756151c9
+--- /dev/null
++++ b/java/res/drawable/keyboard_key_feedback_background_ios_dark.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_background_ios_dark"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++    <size
++        android:width="40dp"
++        android:height="1dp" />
++</shape>
+diff --git a/java/res/drawable/keyboard_key_feedback_background_ios_light.xml b/java/res/drawable/keyboard_key_feedback_background_ios_light.xml
+new file mode 100644
+index 000000000..6788c8d31
+--- /dev/null
++++ b/java/res/drawable/keyboard_key_feedback_background_ios_light.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_background_ios_light"/>
++    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
++    <size
++        android:width="40dp"
++        android:height="1dp" />
++</shape>
+diff --git a/java/res/drawable/keyboard_key_feedback_ios_dark.xml b/java/res/drawable/keyboard_key_feedback_ios_dark.xml
+new file mode 100644
+index 000000000..c4f6509ca
+--- /dev/null
++++ b/java/res/drawable/keyboard_key_feedback_ios_dark.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:drawable="@drawable/keyboard_key_feedback_background_ios_dark" />
++</selector>
+diff --git a/java/res/drawable/keyboard_key_feedback_ios_light.xml b/java/res/drawable/keyboard_key_feedback_ios_light.xml
+new file mode 100644
+index 000000000..605c81a46
+--- /dev/null
++++ b/java/res/drawable/keyboard_key_feedback_ios_light.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The LineageOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:drawable="@drawable/keyboard_key_feedback_background_ios_light" />
++</selector>
+diff --git a/java/res/drawable/suggestions_strip_divider_ios_dark.xml b/java/res/drawable/suggestions_strip_divider_ios_dark.xml
+new file mode 100644
+index 000000000..72626d184
+--- /dev/null
++++ b/java/res/drawable/suggestions_strip_divider_ios_dark.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<inset xmlns:android="http://schemas.android.com/apk/res/android" android:insetTop="10dp" android:insetBottom="10dp">
++    <shape>
++        <solid android:color="#24FFFFFF" />
++        <size android:width="1dp" android:height="20dp" />
++    </shape>
++</inset>
+diff --git a/java/res/drawable/suggestions_strip_divider_ios_light.xml b/java/res/drawable/suggestions_strip_divider_ios_light.xml
+new file mode 100644
+index 000000000..d9104d94c
+--- /dev/null
++++ b/java/res/drawable/suggestions_strip_divider_ios_light.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<inset xmlns:android="http://schemas.android.com/apk/res/android" android:insetTop="10dp" android:insetBottom="10dp">
++    <shape>
++        <solid android:color="#26000000" />
++        <size android:width="1dp" android:height="20dp" />
++    </shape>
++</inset>
+diff --git a/java/res/drawable/sym_angel_delete.xml b/java/res/drawable/sym_angel_delete.xml
+new file mode 100644
+index 000000000..eb5c6f44b
+--- /dev/null
++++ b/java/res/drawable/sym_angel_delete.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M8.6,5.6H19.4A2,2 0,0 1,21.4 7.6V16.4A2,2 0,0 1,19.4 18.4H8.6A2,2 0,0 1,7.1 17.7L2.9,12.7A1.1,1.1 0,0 1,2.9 11.3L7.1,6.3A2,2 0,0 1,8.6 5.6Z"
++        android:strokeColor="?attr/keyIconTint"
++        android:strokeWidth="1.7"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++    <path
++        android:pathData="M11.2,9.2L16.8,14.8M16.8,9.2L11.2,14.8"
++        android:strokeColor="?attr/keyIconTint"
++        android:strokeWidth="1.7"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/res/drawable/sym_angel_done.xml b/java/res/drawable/sym_angel_done.xml
+new file mode 100644
+index 000000000..6abb0230c
+--- /dev/null
++++ b/java/res/drawable/sym_angel_done.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M5,12.8L10,17.8L19.2,6.8"
++        android:strokeColor="#FFFFFF"
++        android:strokeWidth="2.2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/res/drawable/sym_angel_go.xml b/java/res/drawable/sym_angel_go.xml
+new file mode 100644
+index 000000000..27fe5f26b
+--- /dev/null
++++ b/java/res/drawable/sym_angel_go.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M4.5,12H19M13,6L19,12L13,18"
++        android:strokeColor="#FFFFFF"
++        android:strokeWidth="2.1"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/res/drawable/sym_angel_return.xml b/java/res/drawable/sym_angel_return.xml
+new file mode 100644
+index 000000000..162edc596
+--- /dev/null
++++ b/java/res/drawable/sym_angel_return.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M8.4,9.6L3.8,14L8.4,18.4M4.2,14H17.6A2.6,2.6 0,0 0,20.2 11.4V8.6A2.6,2.6 0,0 0,17.6 6H14.4"
++        android:strokeColor="?attr/keyIconTint"
++        android:strokeWidth="1.8"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/res/drawable/sym_angel_search.xml b/java/res/drawable/sym_angel_search.xml
+new file mode 100644
+index 000000000..56dd5240c
+--- /dev/null
++++ b/java/res/drawable/sym_angel_search.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M10.6,4.4A6.2,6.2 0,1 1,10.6 16.8A6.2,6.2 0,1 1,10.6 4.4ZM15.2,15.2L20,20"
++        android:strokeColor="#FFFFFF"
++        android:strokeWidth="2.1"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/res/drawable/sym_angel_send.xml b/java/res/drawable/sym_angel_send.xml
+new file mode 100644
+index 000000000..6418f7d57
+--- /dev/null
++++ b/java/res/drawable/sym_angel_send.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,19.5V5M6,11L12,5L18,11"
++        android:strokeColor="#FFFFFF"
++        android:strokeWidth="2.1"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/res/drawable/sym_angel_shift.xml b/java/res/drawable/sym_angel_shift.xml
+new file mode 100644
+index 000000000..01e07b452
+--- /dev/null
++++ b/java/res/drawable/sym_angel_shift.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,4L20,12.4H16V18.6A0.9,0.9 0,0 1,15.1 19.5H8.9A0.9,0.9 0,0 1,8 18.6V12.4H4Z"
++        android:strokeColor="?attr/keyIconTint"
++        android:strokeWidth="1.7"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/res/drawable/sym_angel_shifted.xml b/java/res/drawable/sym_angel_shifted.xml
+new file mode 100644
+index 000000000..e4d96084b
+--- /dev/null
++++ b/java/res/drawable/sym_angel_shifted.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,4L20,12.4H16V18.6A0.9,0.9 0,0 1,15.1 19.5H8.9A0.9,0.9 0,0 1,8 18.6V12.4H4Z"
++        android:fillColor="?attr/keyIconTint"
++        android:strokeColor="?attr/keyIconTint"
++        android:strokeWidth="1.7"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/res/values/angel.xml b/java/res/values/angel.xml
+new file mode 100644
+index 000000000..6045181fd
+--- /dev/null
++++ b/java/res/values/angel.xml
+@@ -0,0 +1,49 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <color name="auto_correct_color_ios_light">#000000</color>
++    <color name="emoji_tab_page_indicator_background_ios_light">#00000000</color>
++    <color name="gesture_floating_preview_color_ios_light">#F2FFFFFF</color>
++    <color name="gesture_floating_preview_text_color_ios_light">#000000</color>
++    <color name="gesture_trail_color_ios_light">#007AFF</color>
++    <color name="highlight_color_ios_light">#007AFF</color>
++    <color name="icon_color_ios_light">#000000</color>
++    <color name="key_action_background_ios_light">#007AFF</color>
++    <color name="key_action_background_pressed_ios_light">#0062CC</color>
++    <color name="key_background_ios_light">#FFFFFF</color>
++    <color name="key_background_pressed_ios_light">#C9CAD1</color>
++    <color name="key_functional_background_ios_light">#FFFFFF</color>
++    <color name="key_functional_background_pressed_ios_light">#C9CAD1</color>
++    <color name="key_functional_text_color_ios_light">#000000</color>
++    <color name="key_hint_letter_color_ios_light">#00000000</color>
++    <color name="key_text_color_ios_light">#000000</color>
++    <color name="key_text_inactive_color_ios_light">#00000000</color>
++    <color name="keyboard_background_ios_light">#E1E2E7</color>
++    <color name="sliding_key_input_preview_color_ios_light">#007AFF</color>
++    <color name="suggested_word_background_selected_ios_light">#1F000000</color>
++    <color name="suggested_word_color_ios_light">#3C3C43</color>
++    <color name="typed_word_color_ios_light">#3C3C43</color>
++    <color name="auto_correct_color_ios_dark">#FFFFFF</color>
++    <color name="emoji_tab_page_indicator_background_ios_dark">#00FFFFFF</color>
++    <color name="gesture_floating_preview_color_ios_dark">#F23A3A3C</color>
++    <color name="gesture_floating_preview_text_color_ios_dark">#FFFFFF</color>
++    <color name="gesture_trail_color_ios_dark">#0A84FF</color>
++    <color name="highlight_color_ios_dark">#0A84FF</color>
++    <color name="icon_color_ios_dark">#FFFFFF</color>
++    <color name="key_action_background_ios_dark">#0A84FF</color>
++    <color name="key_action_background_pressed_ios_dark">#0869CC</color>
++    <color name="key_background_ios_dark">#363638</color>
++    <color name="key_background_pressed_ios_dark">#5C5C60</color>
++    <color name="key_functional_background_ios_dark">#363638</color>
++    <color name="key_functional_background_pressed_ios_dark">#5C5C60</color>
++    <color name="key_functional_text_color_ios_dark">#FFFFFF</color>
++    <color name="key_hint_letter_color_ios_dark">#00FFFFFF</color>
++    <color name="key_text_color_ios_dark">#FFFFFF</color>
++    <color name="key_text_inactive_color_ios_dark">#00FFFFFF</color>
++    <color name="keyboard_background_ios_dark">#0C0C0D</color>
++    <color name="sliding_key_input_preview_color_ios_dark">#0A84FF</color>
++    <color name="suggested_word_background_selected_ios_dark">#2EFFFFFF</color>
++    <color name="suggested_word_color_ios_dark">#D1D1D6</color>
++    <color name="typed_word_color_ios_dark">#D1D1D6</color>
++    <dimen name="keyboard_key_corner_radius_ios">7.5dp</dimen>
++</resources>
+diff --git a/java/res/values/attrs.xml b/java/res/values/attrs.xml
+index 07a4647e9..f11620ec1 100644
+--- a/java/res/values/attrs.xml
++++ b/java/res/values/attrs.xml
+@@ -244,6 +244,8 @@
+             <enum name="LXXDark" value="4" />
+             <enum name="You" value="6" />
+             <enum name="OLED" value="7" />
++            <enum name="IosLight" value="8" />
++            <enum name="IosDark" value="9" />
+         </attr>
+         <!-- Touch position correction -->
+         <attr name="touchPositionCorrectionData" format="reference" />
+diff --git a/java/res/values/themes-angel.xml b/java/res/values/themes-angel.xml
+new file mode 100644
+index 000000000..8f1e60eb0
+--- /dev/null
++++ b/java/res/values/themes-angel.xml
+@@ -0,0 +1,324 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <style name="KeyboardIcons.Ios">
++        <item name="iconShiftKey">@drawable/sym_angel_shift</item>
++        <item name="iconDeleteKey">@drawable/sym_angel_delete</item>
++        <item name="iconSettingsKey">@drawable/sym_keyboard_settings</item>
++        <item name="iconSpaceKey">@null</item>
++        <item name="iconEnterKey">@drawable/sym_angel_return</item>
++        <item name="iconGoKey">@drawable/sym_angel_go</item>
++        <item name="iconSearchKey">@drawable/sym_angel_search</item>
++        <item name="iconSendKey">@drawable/sym_angel_send</item>
++        <item name="iconNextKey">@drawable/sym_angel_go</item>
++        <item name="iconDoneKey">@drawable/sym_angel_done</item>
++        <item name="iconPreviousKey">@drawable/sym_keyboard_previous</item>
++        <item name="iconTabKey">@drawable/sym_keyboard_tab</item>
++        <item name="iconShortcutKey">@drawable/sym_keyboard_voice</item>
++        <item name="iconSpaceKeyForNumberLayout">@drawable/sym_keyboard_space</item>
++        <item name="iconShiftKeyShifted">@drawable/sym_angel_shifted</item>
++        <item name="iconShortcutKeyDisabled">@drawable/sym_keyboard_voice_off</item>
++        <item name="iconLanguageSwitchKey">@drawable/sym_keyboard_language_switch</item>
++        <item name="iconZwnjKey">@drawable/sym_keyboard_zwnj_lxx_dark</item>
++        <item name="iconZwjKey">@drawable/sym_keyboard_zwj_lxx_dark</item>
++        <item name="iconEmojiActionKey">@drawable/sym_keyboard_smiley</item>
++        <item name="iconEmojiNormalKey">@drawable/sym_keyboard_smiley</item>
++        <item name="iconClipboardPasteKey">@drawable/sym_keyboard_clipboard_paste</item>
++    </style>
++    <style name="KeyboardTheme.IosLight" parent="KeyboardIcons.Ios">
++        <item name="keyIconTint">#000000</item>
++        <item name="inputViewStyle">@style/InputView.LXX</item>
++        <item name="keyboardStyle">@style/Keyboard.IosLight</item>
++        <item name="keyboardViewStyle">@style/KeyboardView.IosLight</item>
++        <item name="mainKeyboardViewStyle">@style/MainKeyboardView.IosLight</item>
++        <item name="emojiPalettesViewStyle">@style/EmojiPalettesView.IosLight</item>
++        <item name="moreKeysKeyboardStyle">@style/MoreKeysKeyboard.IosLight</item>
++        <item name="moreKeysKeyboardViewStyle">@style/MoreKeysKeyboardView.IosLight</item>
++        <item name="moreKeysKeyboardViewForActionStyle">@style/MoreKeysKeyboardView.IosLight.Action</item>
++        <item name="suggestionStripViewStyle">@style/SuggestionStripView.IosLight</item>
++        <item name="suggestionWordStyle">@style/SuggestionWord.IosLight</item>
++    </style>
++    <style
++        name="Keyboard.IosLight"
++        parent="Keyboard"
++    >
++        <!-- This should be aligned with KeyboardTheme.THEME_ID_* -->
++        <item name="themeId">IosLight</item>
++        <item name="verticalGap">4.5%p</item>
++        <item name="horizontalGap">1.55%p</item>
++        <item name="keyboardTopPadding">0.9%p</item>
++        <item name="keyboardBottomPadding">11.9%p</item>
++        <item name="keyboardLeftPadding">2%p</item>
++        <item name="keyboardRightPadding">2%p</item>
++    </style>
++    <style
++        name="KeyboardView.IosLight"
++        parent="KeyboardView.You_Common"
++    >
++        <item name="android:background">@android:color/transparent</item>
++        <item name="keyBackground">@drawable/btn_keyboard_key_ios_light</item>
++        <item name="functionalKeyBackground">@drawable/btn_keyboard_key_functional_ios_light</item>
++        <item name="spacebarBackground">@drawable/btn_keyboard_key_functional_ios_light</item>
++        <item name="keyTextColor">@color/key_text_color_ios_light</item>
++        <item name="keyTextInactivatedColor">@color/key_text_inactive_color_ios_light</item>
++        <item name="functionalTextColor">@color/key_functional_text_color_ios_light</item>
++        <item name="keyHintLetterColor">@color/key_hint_letter_color_ios_light</item>
++        <item name="keyHintLabelColor">@color/key_hint_letter_color_ios_light</item>
++        <item name="keyShiftedLetterHintInactivatedColor">@color/key_text_inactive_color_ios_light</item>
++        <item name="keyShiftedLetterHintActivatedColor">@color/key_text_color_ios_light</item>
++        <item name="keyPreviewTextColor">@color/key_text_color_ios_light</item>
++        <item name="keyLetterSize">63%</item>
++        <item name="keyLabelSize">42%</item>
++        <item name="keyPreviewTextRatio">92%</item>
++        <item name="gestureFloatingPreviewRoundRadius">@dimen/config_gesture_floating_preview_round_radius_you</item>
++    </style>
++    <style
++        name="MainKeyboardView.IosLight"
++        parent="KeyboardView.IosLight"
++    >
++        <item name="moreKeysKeyboardForActionLayout">@layout/more_keys_keyboard_for_action_lxx</item>
++        <item name="keyPreviewBackground">@drawable/keyboard_key_feedback_ios_light</item>
++        <item name="keyPreviewHeight">96dp</item>
++        <item name="keyPreviewOffset">40dp</item>
++        <item name="keyPreviewShowUpAnimator">@anim/key_preview_show_up_lxx</item>
++        <item name="keyPreviewDismissAnimator">@anim/key_preview_dismiss_lxx</item>
++        <item name="gestureFloatingPreviewTextColor">@color/gesture_floating_preview_text_color_ios_light</item>
++        <item name="gestureFloatingPreviewColor">@color/gesture_floating_preview_color_ios_light</item>
++        <item name="gestureTrailColor">@color/gesture_trail_color_ios_light</item>
++        <item name="slidingKeyInputPreviewColor">@color/sliding_key_input_preview_color_ios_light</item>
++        <item name="languageOnSpacebarTextColor">@color/key_text_inactive_color_ios_light</item>
++        <!-- A negative value to disable text shadow layer. -->
++        <item name="languageOnSpacebarTextShadowRadius">-1.0</item>
++    </style>
++    <!-- Though {@link com.android.inputmethod.keyboard.emoji.EmojiPalettesView} doesn't extend
++         {@link com.android.inputmethod.keyboard.KeyboardView}, some views inside it, for instance
++         delete button, need themed {@link com.android.inputmethod.keyboard.KeyboardView}
++         attributes. -->
++    <style
++        name="EmojiPalettesView.IosLight"
++        parent="MainKeyboardView.IosLight"
++    >
++        <item name="categoryIndicatorEnabled">false</item>
++        <item name="categoryPageIndicatorColor">@color/highlight_color_ios_light</item>
++        <item name="categoryPageIndicatorBackground">@color/emoji_tab_page_indicator_background_ios_light</item>
++        <item name="iconEmojiRecentsTab">@drawable/ic_emoji_recents_lxx_light</item>
++        <item name="iconEmojiCategory1Tab">@drawable/ic_emoji_people_lxx_light</item>
++        <item name="iconEmojiCategory2Tab">@drawable/ic_emoji_objects_lxx_light</item>
++        <item name="iconEmojiCategory3Tab">@drawable/ic_emoji_nature_lxx_light</item>
++        <item name="iconEmojiCategory4Tab">@drawable/ic_emoji_places_lxx_light</item>
++        <item name="iconEmojiCategory5Tab">@drawable/ic_emoji_symbols_lxx_light</item>
++        <item name="iconEmojiCategory6Tab">@drawable/ic_emoji_emoticons_lxx_light</item>
++        <item name="iconEmojiCategory7Tab">@drawable/ic_emoji_flag_lxx_light</item>
++        <item name="iconEmojiCategory8Tab">@drawable/ic_emoji_people_lxx_light</item>
++        <item name="iconEmojiCategory9Tab">@drawable/ic_emoji_nature_lxx_light</item>
++        <item name="iconEmojiCategory10Tab">@drawable/ic_emoji_food_lxx_light</item>
++        <item name="iconEmojiCategory11Tab">@drawable/ic_emoji_places_lxx_light</item>
++        <item name="iconEmojiCategory12Tab">@drawable/ic_emoji_activity_lxx_light</item>
++        <item name="iconEmojiCategory13Tab">@drawable/ic_emoji_objects_lxx_light</item>
++        <item name="iconEmojiCategory14Tab">@drawable/ic_emoji_symbols_lxx_light</item>
++        <item name="iconEmojiCategory15Tab">@drawable/ic_emoji_flag_lxx_light</item>
++        <item name="iconEmojiCategory16Tab">@drawable/ic_emoji_people_lxx_light</item>
++    </style>
++    <style
++        name="MoreKeysKeyboard.IosLight"
++        parent="Keyboard.IosLight"
++    >
++        <item name="keyboardTopPadding">0%p</item>
++        <item name="keyboardBottomPadding">0%p</item>
++        <item name="keyboardLeftPadding">0%p</item>
++        <item name="keyboardRightPadding">0%p</item>
++        <item name="horizontalGap">0%p</item>
++        <item name="touchPositionCorrectionData">@null</item>
++    </style>
++    <style
++        name="MoreKeysKeyboardView.IosLight"
++        parent="KeyboardView.IosLight"
++    >
++        <item name="android:background">@drawable/btn_keyboard_key_ios_light</item>
++        <item name="keyBackground">@drawable/btn_keyboard_key_ios_light</item>
++        <item name="divider">@drawable/more_keys_divider</item>
++        <item name="keyTypeface">normal</item>
++        <item name="verticalCorrection">@dimen/config_more_keys_keyboard_vertical_correction_holo</item>
++    </style>
++    <style
++        name="MoreKeysKeyboardView.IosLight.Action"
++        parent="MoreKeysKeyboardView.IosLight"
++    >
++        <item name="android:background">@android:color/transparent</item>
++        <item name="keyBackground">@drawable/btn_keyboard_key_popup_action_ios</item>
++        <item name="divider">@null</item>
++        <item name="keyLabelFlags">keepBackgroundAspectRatio</item>
++    </style>
++    <style
++        name="SuggestionStripView.IosLight"
++        parent="KeyboardView.IosLight"
++    >
++        <item name="suggestionsCountInStrip">@integer/config_suggestions_count_in_strip</item>
++        <item name="centerSuggestionPercentile">@fraction/config_center_suggestion_percentile</item>
++        <item name="maxMoreSuggestionsRow">@integer/config_max_more_suggestions_row</item>
++        <item name="minMoreSuggestionsWidth">@fraction/config_min_more_suggestions_width</item>
++        <item name="android:background">@android:color/transparent</item>
++        <item name="android:src">@drawable/suggestions_strip_divider_ios_light</item>
++        <item name="suggestionStripOptions">autoCorrectBold|validTypedWordBold</item>
++        <item name="colorValidTypedWord">@color/typed_word_color_ios_light</item>
++        <item name="colorTypedWord">@color/typed_word_color_ios_light</item>
++        <item name="colorAutoCorrect">@color/auto_correct_color_ios_light</item>
++        <item name="colorSuggested">@color/suggested_word_color_ios_light</item>
++        <item name="alphaObsoleted">70%</item>
++    </style>
++    <style
++        name="SuggestionWord.IosLight"
++        parent="SuggestionWord"
++    >
++        <item name="android:background">@drawable/btn_suggestion_ios_light</item>
++        <item name="android:textColor">@color/highlight_color_ios_light</item>
++    </style>
++    <style name="KeyboardTheme.IosDark" parent="KeyboardIcons.Ios">
++        <item name="keyIconTint">#FFFFFF</item>
++        <item name="inputViewStyle">@style/InputView.LXX</item>
++        <item name="keyboardStyle">@style/Keyboard.IosDark</item>
++        <item name="keyboardViewStyle">@style/KeyboardView.IosDark</item>
++        <item name="mainKeyboardViewStyle">@style/MainKeyboardView.IosDark</item>
++        <item name="emojiPalettesViewStyle">@style/EmojiPalettesView.IosDark</item>
++        <item name="moreKeysKeyboardStyle">@style/MoreKeysKeyboard.IosDark</item>
++        <item name="moreKeysKeyboardViewStyle">@style/MoreKeysKeyboardView.IosDark</item>
++        <item name="moreKeysKeyboardViewForActionStyle">@style/MoreKeysKeyboardView.IosDark.Action</item>
++        <item name="suggestionStripViewStyle">@style/SuggestionStripView.IosDark</item>
++        <item name="suggestionWordStyle">@style/SuggestionWord.IosDark</item>
++    </style>
++    <style
++        name="Keyboard.IosDark"
++        parent="Keyboard"
++    >
++        <!-- This should be aligned with KeyboardTheme.THEME_ID_* -->
++        <item name="themeId">IosDark</item>
++        <item name="verticalGap">4.5%p</item>
++        <item name="horizontalGap">1.55%p</item>
++        <item name="keyboardTopPadding">0.9%p</item>
++        <item name="keyboardBottomPadding">11.9%p</item>
++        <item name="keyboardLeftPadding">2%p</item>
++        <item name="keyboardRightPadding">2%p</item>
++    </style>
++    <style
++        name="KeyboardView.IosDark"
++        parent="KeyboardView.You_Common"
++    >
++        <item name="android:background">@android:color/transparent</item>
++        <item name="keyBackground">@drawable/btn_keyboard_key_ios_dark</item>
++        <item name="functionalKeyBackground">@drawable/btn_keyboard_key_functional_ios_dark</item>
++        <item name="spacebarBackground">@drawable/btn_keyboard_key_functional_ios_dark</item>
++        <item name="keyTextColor">@color/key_text_color_ios_dark</item>
++        <item name="keyTextInactivatedColor">@color/key_text_inactive_color_ios_dark</item>
++        <item name="functionalTextColor">@color/key_functional_text_color_ios_dark</item>
++        <item name="keyHintLetterColor">@color/key_hint_letter_color_ios_dark</item>
++        <item name="keyHintLabelColor">@color/key_hint_letter_color_ios_dark</item>
++        <item name="keyShiftedLetterHintInactivatedColor">@color/key_text_inactive_color_ios_dark</item>
++        <item name="keyShiftedLetterHintActivatedColor">@color/key_text_color_ios_dark</item>
++        <item name="keyPreviewTextColor">@color/key_text_color_ios_dark</item>
++        <item name="keyLetterSize">63%</item>
++        <item name="keyLabelSize">42%</item>
++        <item name="keyPreviewTextRatio">92%</item>
++        <item name="gestureFloatingPreviewRoundRadius">@dimen/config_gesture_floating_preview_round_radius_you</item>
++    </style>
++    <style
++        name="MainKeyboardView.IosDark"
++        parent="KeyboardView.IosDark"
++    >
++        <item name="moreKeysKeyboardForActionLayout">@layout/more_keys_keyboard_for_action_lxx</item>
++        <item name="keyPreviewBackground">@drawable/keyboard_key_feedback_ios_dark</item>
++        <item name="keyPreviewHeight">96dp</item>
++        <item name="keyPreviewOffset">40dp</item>
++        <item name="keyPreviewShowUpAnimator">@anim/key_preview_show_up_lxx</item>
++        <item name="keyPreviewDismissAnimator">@anim/key_preview_dismiss_lxx</item>
++        <item name="gestureFloatingPreviewTextColor">@color/gesture_floating_preview_text_color_ios_dark</item>
++        <item name="gestureFloatingPreviewColor">@color/gesture_floating_preview_color_ios_dark</item>
++        <item name="gestureTrailColor">@color/gesture_trail_color_ios_dark</item>
++        <item name="slidingKeyInputPreviewColor">@color/sliding_key_input_preview_color_ios_dark</item>
++        <item name="languageOnSpacebarTextColor">@color/key_text_inactive_color_ios_dark</item>
++        <!-- A negative value to disable text shadow layer. -->
++        <item name="languageOnSpacebarTextShadowRadius">-1.0</item>
++    </style>
++    <!-- Though {@link com.android.inputmethod.keyboard.emoji.EmojiPalettesView} doesn't extend
++         {@link com.android.inputmethod.keyboard.KeyboardView}, some views inside it, for instance
++         delete button, need themed {@link com.android.inputmethod.keyboard.KeyboardView}
++         attributes. -->
++    <style
++        name="EmojiPalettesView.IosDark"
++        parent="MainKeyboardView.IosDark"
++    >
++        <item name="categoryIndicatorEnabled">false</item>
++        <item name="categoryPageIndicatorColor">@color/highlight_color_ios_dark</item>
++        <item name="categoryPageIndicatorBackground">@color/emoji_tab_page_indicator_background_ios_dark</item>
++        <item name="iconEmojiRecentsTab">@drawable/ic_emoji_recents_lxx_dark</item>
++        <item name="iconEmojiCategory1Tab">@drawable/ic_emoji_people_lxx_dark</item>
++        <item name="iconEmojiCategory2Tab">@drawable/ic_emoji_objects_lxx_dark</item>
++        <item name="iconEmojiCategory3Tab">@drawable/ic_emoji_nature_lxx_dark</item>
++        <item name="iconEmojiCategory4Tab">@drawable/ic_emoji_places_lxx_dark</item>
++        <item name="iconEmojiCategory5Tab">@drawable/ic_emoji_symbols_lxx_dark</item>
++        <item name="iconEmojiCategory6Tab">@drawable/ic_emoji_emoticons_lxx_dark</item>
++        <item name="iconEmojiCategory7Tab">@drawable/ic_emoji_flag_lxx_dark</item>
++        <item name="iconEmojiCategory8Tab">@drawable/ic_emoji_people_lxx_dark</item>
++        <item name="iconEmojiCategory9Tab">@drawable/ic_emoji_nature_lxx_dark</item>
++        <item name="iconEmojiCategory10Tab">@drawable/ic_emoji_food_lxx_dark</item>
++        <item name="iconEmojiCategory11Tab">@drawable/ic_emoji_places_lxx_dark</item>
++        <item name="iconEmojiCategory12Tab">@drawable/ic_emoji_activity_lxx_dark</item>
++        <item name="iconEmojiCategory13Tab">@drawable/ic_emoji_objects_lxx_dark</item>
++        <item name="iconEmojiCategory14Tab">@drawable/ic_emoji_symbols_lxx_dark</item>
++        <item name="iconEmojiCategory15Tab">@drawable/ic_emoji_flag_lxx_dark</item>
++        <item name="iconEmojiCategory16Tab">@drawable/ic_emoji_people_lxx_dark</item>
++    </style>
++    <style
++        name="MoreKeysKeyboard.IosDark"
++        parent="Keyboard.IosDark"
++    >
++        <item name="keyboardTopPadding">0%p</item>
++        <item name="keyboardBottomPadding">0%p</item>
++        <item name="keyboardLeftPadding">0%p</item>
++        <item name="keyboardRightPadding">0%p</item>
++        <item name="horizontalGap">0%p</item>
++        <item name="touchPositionCorrectionData">@null</item>
++    </style>
++    <style
++        name="MoreKeysKeyboardView.IosDark"
++        parent="KeyboardView.IosDark"
++    >
++        <item name="android:background">@drawable/btn_keyboard_key_ios_dark</item>
++        <item name="keyBackground">@drawable/btn_keyboard_key_ios_dark</item>
++        <item name="divider">@drawable/more_keys_divider</item>
++        <item name="keyTypeface">normal</item>
++        <item name="verticalCorrection">@dimen/config_more_keys_keyboard_vertical_correction_holo</item>
++    </style>
++    <style
++        name="MoreKeysKeyboardView.IosDark.Action"
++        parent="MoreKeysKeyboardView.IosDark"
++    >
++        <item name="android:background">@android:color/transparent</item>
++        <item name="keyBackground">@drawable/btn_keyboard_key_popup_action_ios</item>
++        <item name="divider">@null</item>
++        <item name="keyLabelFlags">keepBackgroundAspectRatio</item>
++    </style>
++    <style
++        name="SuggestionStripView.IosDark"
++        parent="KeyboardView.IosDark"
++    >
++        <item name="suggestionsCountInStrip">@integer/config_suggestions_count_in_strip</item>
++        <item name="centerSuggestionPercentile">@fraction/config_center_suggestion_percentile</item>
++        <item name="maxMoreSuggestionsRow">@integer/config_max_more_suggestions_row</item>
++        <item name="minMoreSuggestionsWidth">@fraction/config_min_more_suggestions_width</item>
++        <item name="android:background">@android:color/transparent</item>
++        <item name="android:src">@drawable/suggestions_strip_divider_ios_dark</item>
++        <item name="suggestionStripOptions">autoCorrectBold|validTypedWordBold</item>
++        <item name="colorValidTypedWord">@color/typed_word_color_ios_dark</item>
++        <item name="colorTypedWord">@color/typed_word_color_ios_dark</item>
++        <item name="colorAutoCorrect">@color/auto_correct_color_ios_dark</item>
++        <item name="colorSuggested">@color/suggested_word_color_ios_dark</item>
++        <item name="alphaObsoleted">70%</item>
++    </style>
++    <style
++        name="SuggestionWord.IosDark"
++        parent="SuggestionWord"
++    >
++        <item name="android:background">@drawable/btn_suggestion_ios_dark</item>
++        <item name="android:textColor">@color/highlight_color_ios_dark</item>
++    </style>
++</resources>
+diff --git a/java/res/xml/key_styles_actions.xml b/java/res/xml/key_styles_actions.xml
+index 83901cad9..1d25f4eac 100644
+--- a/java/res/xml/key_styles_actions.xml
++++ b/java/res/xml/key_styles_actions.xml
+@@ -26,12 +26,14 @@
+         <case latin:isIconDefined="go_key">
+             <key-style
+                 latin:styleName="goActionKeyStyle"
++                latin:backgroundType="action"
+                 latin:keySpec="!icon/go_key|!code/key_enter"
+                 latin:parentStyle="defaultEnterKeyStyle" />
+         </case>
+         <default>
+             <key-style
+                 latin:styleName="goActionKeyStyle"
++                latin:backgroundType="action"
+                 latin:keySpec="!text/label_go_key|!code/key_enter"
+                 latin:parentStyle="defaultEnterKeyStyle" />
+         </default>
+@@ -41,12 +43,14 @@
+         <case latin:isIconDefined="next_key">
+             <key-style
+                 latin:styleName="nextActionKeyStyle"
++                latin:backgroundType="action"
+                 latin:keySpec="!icon/next_key|!code/key_enter"
+                 latin:parentStyle="defaultEnterKeyStyle" />
+         </case>
+         <default>
+             <key-style
+                 latin:styleName="nextActionKeyStyle"
++                latin:backgroundType="action"
+                 latin:keySpec="!text/label_next_key|!code/key_enter"
+                 latin:parentStyle="defaultEnterKeyStyle" />
+         </default>
+@@ -56,12 +60,14 @@
+         <case latin:isIconDefined="previous_key">
+             <key-style
+                 latin:styleName="previousActionKeyStyle"
++                latin:backgroundType="action"
+                 latin:keySpec="!icon/previous_key|!code/key_enter"
+                 latin:parentStyle="defaultEnterKeyStyle" />
+         </case>
+         <default>
+             <key-style
+                 latin:styleName="previousActionKeyStyle"
++                latin:backgroundType="action"
+                 latin:keySpec="!text/label_previous_key|!code/key_enter"
+                 latin:parentStyle="defaultEnterKeyStyle" />
+         </default>
+@@ -71,12 +77,14 @@
+         <case latin:isIconDefined="done_key">
+             <key-style
+                 latin:styleName="doneActionKeyStyle"
++                latin:backgroundType="action"
+                 latin:keySpec="!icon/done_key|!code/key_enter"
+                 latin:parentStyle="defaultEnterKeyStyle" />
+         </case>
+         <default>
+             <key-style
+                 latin:styleName="doneActionKeyStyle"
++                latin:backgroundType="action"
+                 latin:keySpec="!text/label_done_key|!code/key_enter"
+                 latin:parentStyle="defaultEnterKeyStyle" />
+         </default>
+@@ -86,12 +94,14 @@
+         <case latin:isIconDefined="send_key">
+             <key-style
+                 latin:styleName="sendActionKeyStyle"
++                latin:backgroundType="action"
+                 latin:keySpec="!icon/send_key|!code/key_enter"
+                 latin:parentStyle="defaultEnterKeyStyle" />
+         </case>
+         <default>
+             <key-style
+                 latin:styleName="sendActionKeyStyle"
++                latin:backgroundType="action"
+                 latin:keySpec="!text/label_send_key|!code/key_enter"
+                 latin:parentStyle="defaultEnterKeyStyle" />
+         </default>
+@@ -101,12 +111,14 @@
+         <case latin:isIconDefined="search_key">
+             <key-style
+                 latin:styleName="searchActionKeyStyle"
++                latin:backgroundType="action"
+                 latin:keySpec="!icon/search_key|!code/key_enter"
+                 latin:parentStyle="defaultEnterKeyStyle" />
+         </case>
+         <default>
+             <key-style
+                 latin:styleName="searchActionKeyStyle"
++                latin:backgroundType="action"
+                 latin:keySpec="!text/label_search_key|!code/key_enter"
+                 latin:parentStyle="defaultEnterKeyStyle" />
+         </default>
+diff --git a/java/res/xml/key_styles_enter.xml b/java/res/xml/key_styles_enter.xml
+index ebf987be2..fb137bad0 100644
+--- a/java/res/xml/key_styles_enter.xml
++++ b/java/res/xml/key_styles_enter.xml
+@@ -213,6 +213,15 @@
+     </switch>
+     <!-- Enter key style -->
+     <switch>
++        <case latin:keyboardTheme="IosLight|IosDark">
++            <key-style
++                latin:styleName="defaultEnterKeyStyle"
++                latin:keySpec="!icon/enter_key|!code/key_enter"
++                latin:keyLabelFlags="preserveCase|autoXScale|followKeyLabelRatio|followFunctionalTextColor"
++                latin:keyActionFlags="noKeyPreview"
++                latin:backgroundType="functional"
++                latin:parentStyle="navigateMoreKeysStyle" />
++        </case>
+         <case latin:keyboardTheme="ICS|KLP|You|OLED">
+             <key-style
+                 latin:styleName="defaultEnterKeyStyle"
+diff --git a/java/res/xml/row_qwerty4.xml b/java/res/xml/row_qwerty4.xml
+index 5bc104f69..b6246dfb3 100644
+--- a/java/res/xml/row_qwerty4.xml
++++ b/java/res/xml/row_qwerty4.xml
+@@ -21,6 +21,70 @@
+ <merge
+     xmlns:latin="http://schemas.android.com/apk/res/com.android.inputmethod.latin"
+ >
++    <switch>
++        <case latin:keyboardTheme="IosLight|IosDark" latin:mode="email">
++        <Row
++            latin:keyWidth="10%p"
++        >
++            <Key
++                latin:keySpec="123|!code/key_switch_alpha_symbol"
++                latin:keyLabelFlags="preserveCase|followFunctionalTextColor"
++                latin:keyActionFlags="noKeyPreview"
++                latin:backgroundType="functional"
++                latin:keyWidth="25%p" />
++            <Key
++                latin:keyStyle="spaceKeyStyle"
++                latin:keyWidth="30%p" />
++            <Key
++                latin:keySpec="\@" />
++            <Key
++                latin:keySpec="." />
++            <Key
++                latin:keyStyle="enterKeyStyle"
++                latin:keyWidth="fillRight" />
++        </Row>
++        </case>
++        <case latin:keyboardTheme="IosLight|IosDark" latin:mode="url">
++        <Row
++            latin:keyWidth="10%p"
++        >
++            <Key
++                latin:keySpec="123|!code/key_switch_alpha_symbol"
++                latin:keyLabelFlags="preserveCase|followFunctionalTextColor"
++                latin:keyActionFlags="noKeyPreview"
++                latin:backgroundType="functional"
++                latin:keyWidth="25%p" />
++            <Key
++                latin:keyStyle="spaceKeyStyle"
++                latin:keyWidth="30%p" />
++            <Key
++                latin:keySpec="." />
++            <Key
++                latin:keySpec="/" />
++            <Key
++                latin:keyStyle="enterKeyStyle"
++                latin:keyWidth="fillRight" />
++        </Row>
++        </case>
++        <case latin:keyboardTheme="IosLight|IosDark">
++        <Row
++            latin:keyWidth="10%p"
++        >
++            <Key
++                latin:keySpec="123|!code/key_switch_alpha_symbol"
++                latin:keyLabelFlags="preserveCase|followFunctionalTextColor"
++                latin:keyActionFlags="noKeyPreview"
++                latin:backgroundType="functional"
++                latin:keyWidth="25%p" />
++            <Key
++                latin:keyStyle="spaceKeyStyle"
++                latin:keyWidth="50%p" />
++            <Key
++                latin:keyStyle="enterKeyStyle"
++                latin:keyWidth="fillRight" />
++        </Row>
++        </case>
++        <default>
+     <Row
+         latin:keyWidth="10%p"
+     >
+@@ -38,4 +102,6 @@
+             latin:keyStyle="enterKeyStyle"
+             latin:keyWidth="fillRight" />
+     </Row>
++        </default>
++    </switch>
+ </merge>
+diff --git a/java/res/xml/rows_azerty.xml b/java/res/xml/rows_azerty.xml
+index 56af006d8..7cfe67f13 100644
+--- a/java/res/xml/rows_azerty.xml
++++ b/java/res/xml/rows_azerty.xml
+@@ -42,13 +42,13 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <include
+             latin:keyboardLayout="@xml/rowkeys_azerty3" />
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <include
+         latin:keyboardLayout="@xml/row_qwerty4" />
+diff --git a/java/res/xml/rows_bepo.xml b/java/res/xml/rows_bepo.xml
+index a5fe06e23..34c5b164a 100644
+--- a/java/res/xml/rows_bepo.xml
++++ b/java/res/xml/rows_bepo.xml
+@@ -37,13 +37,13 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <include
+             latin:keyboardLayout="@xml/rowkeys_bepo3" />
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <include
+         latin:keyboardLayout="@xml/row_qwerty4" />
+diff --git a/java/res/xml/rows_colemak.xml b/java/res/xml/rows_colemak.xml
+index fd1a008c3..387a8ce92 100644
+--- a/java/res/xml/rows_colemak.xml
++++ b/java/res/xml/rows_colemak.xml
+@@ -42,13 +42,13 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <include
+             latin:keyboardLayout="@xml/rowkeys_colemak3" />
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <include
+         latin:keyboardLayout="@xml/row_qwerty4" />
+diff --git a/java/res/xml/rows_dvorak.xml b/java/res/xml/rows_dvorak.xml
+index fcc84e9ee..ab60caf02 100644
+--- a/java/res/xml/rows_dvorak.xml
++++ b/java/res/xml/rows_dvorak.xml
+@@ -42,13 +42,13 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <include
+             latin:keyboardLayout="@xml/rowkeys_dvorak3" />
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <!-- Dvorak layout shares almost the same row with Qwerty layout.
+          The difference is defined in xml/row_qwerty4.xml. -->
+diff --git a/java/res/xml/rows_georgian.xml b/java/res/xml/rows_georgian.xml
+index c7859af5d..d0cf6e3f4 100644
+--- a/java/res/xml/rows_georgian.xml
++++ b/java/res/xml/rows_georgian.xml
+@@ -43,13 +43,13 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <include
+             latin:keyboardLayout="@xml/rowkeys_georgian3" />
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <include
+         latin:keyboardLayout="@xml/row_qwerty4" />
+diff --git a/java/res/xml/rows_greek.xml b/java/res/xml/rows_greek.xml
+index 04937c1f2..54c15bb6f 100644
+--- a/java/res/xml/rows_greek.xml
++++ b/java/res/xml/rows_greek.xml
+@@ -43,13 +43,13 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <include
+             latin:keyboardLayout="@xml/rowkeys_greek3" />
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <include
+         latin:keyboardLayout="@xml/row_qwerty4" />
+diff --git a/java/res/xml/rows_nepali_romanized.xml b/java/res/xml/rows_nepali_romanized.xml
+index d94830169..086890510 100644
+--- a/java/res/xml/rows_nepali_romanized.xml
++++ b/java/res/xml/rows_nepali_romanized.xml
+@@ -40,12 +40,12 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <include latin:keyboardLayout="@xml/rowkeys_nepali_romanized3" />
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <include latin:keyboardLayout="@xml/row_qwerty4" />
+ </merge>
+diff --git a/java/res/xml/rows_nordic.xml b/java/res/xml/rows_nordic.xml
+index ef3f438b7..aebb33988 100644
+--- a/java/res/xml/rows_nordic.xml
++++ b/java/res/xml/rows_nordic.xml
+@@ -42,7 +42,7 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <Spacer
+             latin:keyWidth="2.8%p" />
+         <include
+@@ -51,7 +51,7 @@
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyXPos="-15%p"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <include
+         latin:keyboardLayout="@xml/row_qwerty4" />
+diff --git a/java/res/xml/rows_pcqwerty.xml b/java/res/xml/rows_pcqwerty.xml
+index a5ed74518..10cbf4dde 100644
+--- a/java/res/xml/rows_pcqwerty.xml
++++ b/java/res/xml/rows_pcqwerty.xml
+@@ -44,7 +44,7 @@
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <Row
+         latin:keyWidth="7.692%p"
+@@ -52,13 +52,13 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="11.538%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <include
+             latin:keyboardLayout="@xml/rowkeys_pcqwerty4" />
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <include
+         latin:keyboardLayout="@xml/row_pcqwerty5" />
+diff --git a/java/res/xml/rows_qwerty.xml b/java/res/xml/rows_qwerty.xml
+index 7a554d4ac..40557cf42 100644
+--- a/java/res/xml/rows_qwerty.xml
++++ b/java/res/xml/rows_qwerty.xml
+@@ -43,13 +43,13 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <include
+             latin:keyboardLayout="@xml/rowkeys_qwerty3" />
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <include
+         latin:keyboardLayout="@xml/row_qwerty4" />
+diff --git a/java/res/xml/rows_qwertz.xml b/java/res/xml/rows_qwertz.xml
+index 4ec43a3a6..fdb1d4121 100644
+--- a/java/res/xml/rows_qwertz.xml
++++ b/java/res/xml/rows_qwertz.xml
+@@ -43,13 +43,13 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <include
+             latin:keyboardLayout="@xml/rowkeys_qwertz3" />
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+    <include
+         latin:keyboardLayout="@xml/row_qwerty4" />
+diff --git a/java/res/xml/rows_spanish.xml b/java/res/xml/rows_spanish.xml
+index 940fb5635..524cbb5b9 100644
+--- a/java/res/xml/rows_spanish.xml
++++ b/java/res/xml/rows_spanish.xml
+@@ -42,13 +42,13 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <include
+             latin:keyboardLayout="@xml/rowkeys_qwerty3" />
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <include
+         latin:keyboardLayout="@xml/row_qwerty4" />
+diff --git a/java/res/xml/rows_swiss.xml b/java/res/xml/rows_swiss.xml
+index b41a76cf4..a6728201c 100644
+--- a/java/res/xml/rows_swiss.xml
++++ b/java/res/xml/rows_swiss.xml
+@@ -42,7 +42,7 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <Spacer
+             latin:keyWidth="2.8%p" />
+         <include
+@@ -51,7 +51,7 @@
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyXPos="-15%p"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <include
+         latin:keyboardLayout="@xml/row_qwerty4" />
+diff --git a/java/res/xml/rows_symbols.xml b/java/res/xml/rows_symbols.xml
+index 9645782cd..061277389 100644
+--- a/java/res/xml/rows_symbols.xml
++++ b/java/res/xml/rows_symbols.xml
+@@ -25,6 +25,109 @@
+         latin:keyboardLayout="@xml/key_styles_common" />
+     <include
+         latin:keyboardLayout="@xml/key_styles_currency" />
++    <switch>
++        <case latin:keyboardTheme="IosLight|IosDark">
++        <Row
++            latin:keyWidth="10%p"
++        >
++            <Key
++                latin:keySpec="1" />
++            <Key
++                latin:keySpec="2" />
++            <Key
++                latin:keySpec="3" />
++            <Key
++                latin:keySpec="4" />
++            <Key
++                latin:keySpec="5" />
++            <Key
++                latin:keySpec="6" />
++            <Key
++                latin:keySpec="7" />
++            <Key
++                latin:keySpec="8" />
++            <Key
++                latin:keySpec="9" />
++            <Key
++                latin:keySpec="0"
++                latin:moreKeys="&#x00B0;" />
++        </Row>
++        <Row
++            latin:keyWidth="10%p"
++        >
++            <Key
++                latin:keySpec="-"
++                latin:moreKeys="&#x2013;,&#x2014;,&#x00B7;" />
++            <Key
++                latin:keySpec="/" />
++            <Key
++                latin:keySpec=":" />
++            <Key
++                latin:keySpec=";" />
++            <Key
++                latin:keySpec="(" />
++            <Key
++                latin:keySpec=")" />
++            <Key
++                latin:keyStyle="currencyKeyStyle"
++                latin:keyLabelFlags="followKeyLetterRatio" />
++            <Key
++                latin:keySpec="&amp;" />
++            <Key
++                latin:keySpec="\@" />
++            <Key
++                latin:keySpec="&quot;"
++                latin:moreKeys="&#x201C;,&#x201D;,&#x00AB;,&#x00BB;" />
++        </Row>
++        <Row
++            latin:keyWidth="10%p"
++        >
++            <Key
++                latin:keySpec="\#+=|!code/key_shift"
++                latin:keyLabelFlags="preserveCase|followFunctionalTextColor"
++                latin:keyActionFlags="noKeyPreview"
++                latin:backgroundType="functional"
++                latin:keyWidth="15%p"
++                latin:visualInsetsRight="2%p" />
++            <Key
++                latin:keySpec="."
++                latin:keyWidth="14%p"
++                latin:moreKeys="&#x2026;" />
++            <Key
++                latin:keySpec="!text/keyspec_comma"
++                latin:keyWidth="14%p" />
++            <Key
++                latin:keySpec="\?"
++                latin:keyWidth="14%p"
++                latin:moreKeys="&#x00BF;" />
++            <Key
++                latin:keySpec="!"
++                latin:keyWidth="14%p"
++                latin:moreKeys="&#x00A1;" />
++            <Key
++                latin:keySpec="\'"
++                latin:keyWidth="14%p"
++                latin:moreKeys="&#x2018;,&#x2019;,`" />
++            <Key
++                latin:keyStyle="deleteKeyStyle"
++                latin:keyWidth="fillRight"
++                latin:visualInsetsLeft="2%p" />
++        </Row>
++        <Row
++            latin:keyWidth="10%p"
++        >
++            <Key
++                latin:keyStyle="toAlphaKeyStyle"
++                latin:keyWidth="25%p" />
++            <Key
++                latin:keyStyle="spaceKeyStyle"
++                latin:keyWidth="50%p" />
++            <Key
++                latin:keyStyle="enterKeyStyle"
++                latin:keyWidth="fillRight" />
++        </Row>
++        </case>
++        <default>
+     <Row
+         latin:keyWidth="10%p"
+     >
+@@ -55,13 +158,13 @@
+         <Key
+             latin:keyStyle="toMoreSymbolKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <include
+             latin:keyboardLayout="@xml/rowkeys_symbols3" />
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <Row
+         latin:keyWidth="10%p"
+@@ -76,4 +179,6 @@
+             latin:keyStyle="enterKeyStyle"
+             latin:keyWidth="fillRight" />
+     </Row>
++        </default>
++    </switch>
+ </merge>
+diff --git a/java/res/xml/rows_symbols_shift.xml b/java/res/xml/rows_symbols_shift.xml
+index f6069893f..cc5f19d7f 100644
+--- a/java/res/xml/rows_symbols_shift.xml
++++ b/java/res/xml/rows_symbols_shift.xml
+@@ -26,6 +26,105 @@
+     <include
+         latin:keyboardLayout="@xml/key_styles_currency" />
+     <include latin:keyboardLayout="@xml/row_number_keys" />
++    <switch>
++        <case latin:keyboardTheme="IosLight|IosDark">
++        <Row
++            latin:keyWidth="10%p"
++        >
++            <Key
++                latin:keySpec="[" />
++            <Key
++                latin:keySpec="]" />
++            <Key
++                latin:keySpec="{" />
++            <Key
++                latin:keySpec="}" />
++            <Key
++                latin:keySpec="\#" />
++            <Key
++                latin:keySpec="%" />
++            <Key
++                latin:keySpec="^" />
++            <Key
++                latin:keySpec="*" />
++            <Key
++                latin:keySpec="+" />
++            <Key
++                latin:keySpec="=" />
++        </Row>
++        <Row
++            latin:keyWidth="10%p"
++        >
++            <Key
++                latin:keySpec="_" />
++            <Key
++                latin:keySpec="\\" />
++            <Key
++                latin:keySpec="|" />
++            <Key
++                latin:keySpec="~" />
++            <Key
++                latin:keySpec="&lt;" />
++            <Key
++                latin:keySpec="&gt;" />
++            <Key
++                latin:keySpec="$" />
++            <Key
++                latin:keySpec="&#x00A3;" />
++            <Key
++                latin:keySpec="&#x00A5;" />
++            <Key
++                latin:keySpec="&#x2022;" />
++        </Row>
++        <Row
++            latin:keyWidth="10%p"
++        >
++            <Key
++                latin:keySpec="123|!code/key_shift"
++                latin:keyLabelFlags="preserveCase|followFunctionalTextColor"
++                latin:keyActionFlags="noKeyPreview"
++                latin:backgroundType="functional"
++                latin:keyWidth="15%p"
++                latin:visualInsetsRight="2%p" />
++            <Key
++                latin:keySpec="."
++                latin:keyWidth="14%p"
++                latin:moreKeys="&#x2026;" />
++            <Key
++                latin:keySpec="!text/keyspec_comma"
++                latin:keyWidth="14%p" />
++            <Key
++                latin:keySpec="\?"
++                latin:keyWidth="14%p"
++                latin:moreKeys="&#x00BF;" />
++            <Key
++                latin:keySpec="!"
++                latin:keyWidth="14%p"
++                latin:moreKeys="&#x00A1;" />
++            <Key
++                latin:keySpec="\'"
++                latin:keyWidth="14%p"
++                latin:moreKeys="&#x2018;,&#x2019;,`" />
++            <Key
++                latin:keyStyle="deleteKeyStyle"
++                latin:keyWidth="fillRight"
++                latin:visualInsetsLeft="2%p" />
++        </Row>
++        <Row
++            latin:keyWidth="10%p"
++        >
++            <Key
++                latin:keyStyle="toAlphaKeyStyle"
++                latin:keyWidth="25%p" />
++            <Key
++                latin:keyStyle="spaceKeyStyle"
++                latin:keyWidth="50%p" />
++            <Key
++                latin:keyStyle="enterKeyStyle"
++                latin:keyWidth="fillRight" />
++        </Row>
++        </case>
++        <default>
+     <Row
+         latin:keyWidth="10%p"
+     >
+@@ -44,13 +143,13 @@
+         <Key
+             latin:keyStyle="backFromMoreSymbolKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <include
+             latin:keyboardLayout="@xml/rowkeys_symbols_shift3" />
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <Row
+         latin:keyWidth="10%p"
+@@ -65,4 +164,6 @@
+             latin:keyStyle="enterKeyStyle"
+             latin:keyWidth="fillRight" />
+     </Row>
++        </default>
++    </switch>
+ </merge>
+diff --git a/java/res/xml/rows_uzbek.xml b/java/res/xml/rows_uzbek.xml
+index c29c7387c..00d2eafbd 100644
+--- a/java/res/xml/rows_uzbek.xml
++++ b/java/res/xml/rows_uzbek.xml
+@@ -31,14 +31,14 @@
+         <Key
+             latin:keyStyle="shiftKeyStyle"
+             latin:keyWidth="15%p"
+-            latin:visualInsetsRight="1%p" />
++            latin:visualInsetsRight="2%p" />
+         <Spacer latin:keyWidth="2.8%p" />
+         <include latin:keyboardLayout="@xml/rowkeys_qwerty3" />
+         <Key
+             latin:keyStyle="deleteKeyStyle"
+             latin:keyWidth="fillRight"
+             latin:keyXPos="-15%p"
+-            latin:visualInsetsLeft="1%p" />
++            latin:visualInsetsLeft="2%p" />
+     </Row>
+     <include latin:keyboardLayout="@xml/row_qwerty4" />
+ </merge>
+\ No newline at end of file
+diff --git a/java/src/com/android/inputmethod/keyboard/Key.java b/java/src/com/android/inputmethod/keyboard/Key.java
+index ca0ea3d80..f0c7f8ea4 100644
+--- a/java/src/com/android/inputmethod/keyboard/Key.java
++++ b/java/src/com/android/inputmethod/keyboard/Key.java
+@@ -321,7 +321,8 @@ public class Key implements Comparable<Key> {
+         if ((mLabelFlags & LABEL_FLAGS_DISABLE_ADDITIONAL_MORE_KEYS) != 0) {
+             additionalMoreKeys = null;
+         } else {
+-            additionalMoreKeys = style.getStringArray(keyAttr,
++            additionalMoreKeys = com.android.inputmethod.latin.AngelPad.isWorn() ? null
++                    : style.getStringArray(keyAttr,
+                     R.styleable.Keyboard_Key_additionalMoreKeys);
+         }
+         moreKeys = MoreKeySpec.insertAdditionalMoreKeys(moreKeys, additionalMoreKeys);
+diff --git a/java/src/com/android/inputmethod/keyboard/KeyboardActionListener.java b/java/src/com/android/inputmethod/keyboard/KeyboardActionListener.java
+index 2c8b31590..65ce409a3 100644
+--- a/java/src/com/android/inputmethod/keyboard/KeyboardActionListener.java
++++ b/java/src/com/android/inputmethod/keyboard/KeyboardActionListener.java
+@@ -106,6 +106,9 @@ public interface KeyboardActionListener {
+      */
+     public void onMovePointer(int steps);
+ 
++    /** Moves the cursor by whole lines. */
++    default void onMoveLine(int lines) {}
++
+     /**
+      * Called while user is sliding backspace key.
+      */
+diff --git a/java/src/com/android/inputmethod/keyboard/KeyboardSwitcher.java b/java/src/com/android/inputmethod/keyboard/KeyboardSwitcher.java
+index 592e0be31..e94eac68b 100644
+--- a/java/src/com/android/inputmethod/keyboard/KeyboardSwitcher.java
++++ b/java/src/com/android/inputmethod/keyboard/KeyboardSwitcher.java
+@@ -36,6 +36,7 @@ import com.android.inputmethod.keyboard.KeyboardLayoutSet.KeyboardLayoutSetExcep
+ import com.android.inputmethod.keyboard.emoji.EmojiPalettesView;
+ import com.android.inputmethod.keyboard.internal.KeyboardState;
+ import com.android.inputmethod.keyboard.internal.KeyboardTextsSet;
++import com.android.inputmethod.latin.AngelPad;
+ import com.android.inputmethod.latin.InputView;
+ import com.android.inputmethod.latin.LatinIME;
+ import com.android.inputmethod.latin.R;
+@@ -542,7 +543,8 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
+         dragHandle.findViewById(R.id.floating_drag_handle_pill)
+                 .setBackgroundTintList(strip.getToolKeyTintList());
+         mFloatingKeyboardController = new FloatingKeyboardController(mCurrentInputView,
+-                mMainKeyboardFrame, mEmojiPalettesView, dragHandle, mKeyboardView.getBackground(),
++                mMainKeyboardFrame, mEmojiPalettesView, dragHandle,
++                AngelPad.ground(mKeyboardView),
+                 strip.getToolKeyTintList(),
+                 PreferenceManager.getDefaultSharedPreferences(mLatinIME),
+                 new FloatingKeyboardController.Listener() {
+diff --git a/java/src/com/android/inputmethod/keyboard/KeyboardTheme.java b/java/src/com/android/inputmethod/keyboard/KeyboardTheme.java
+index 0b5c0d7d8..1edc87300 100644
+--- a/java/src/com/android/inputmethod/keyboard/KeyboardTheme.java
++++ b/java/src/com/android/inputmethod/keyboard/KeyboardTheme.java
+@@ -25,6 +25,7 @@ import android.preference.PreferenceManager;
+ import android.util.Log;
+ 
+ import com.android.inputmethod.compat.BuildCompatUtils;
++import com.android.inputmethod.latin.AngelPad;
+ import com.android.inputmethod.latin.R;
+ 
+ import java.util.ArrayList;
+@@ -42,6 +43,8 @@ public final class KeyboardTheme implements Comparable<KeyboardTheme> {
+     public static final int THEME_ID_AUTO_DARK = 5;
+     public static final int THEME_ID_YOU = 6;
+     public static final int THEME_ID_OLED = 7;
++    public static final int THEME_ID_IOS_LIGHT = 8;
++    public static final int THEME_ID_IOS_DARK = 9;
+     public static final int DEFAULT_THEME_ID = THEME_ID_AUTO_DARK;
+ 
+     private static KeyboardTheme[] AVAILABLE_KEYBOARD_THEMES;
+@@ -60,6 +63,10 @@ public final class KeyboardTheme implements Comparable<KeyboardTheme> {
+                 Build.VERSION_CODES.S_V2),
+         new KeyboardTheme(THEME_ID_OLED, "OLED", R.style.KeyboardTheme_OLED,
+                 VERSION_CODES.BASE),
++        new KeyboardTheme(THEME_ID_IOS_LIGHT, "IosLight", R.style.KeyboardTheme_IosLight,
++                VERSION_CODES.BASE),
++        new KeyboardTheme(THEME_ID_IOS_DARK, "IosDark", R.style.KeyboardTheme_IosDark,
++                VERSION_CODES.BASE),
+     };
+ 
+     static {
+@@ -161,6 +168,11 @@ public final class KeyboardTheme implements Comparable<KeyboardTheme> {
+ 
+     /* package private for testing */
+     static KeyboardTheme getKeyboardTheme(final Context context, final int sdkVersion) {
++        if (AngelPad.isOn(context)) {
++            // It goes with the rest of the system, whatever was chosen for the keyboard.
++            return searchKeyboardThemeById(AngelPad.isDark(context)
++                    ? THEME_ID_IOS_DARK : THEME_ID_IOS_LIGHT, KEYBOARD_THEMES);
++        }
+         int themeId = getSelectedKeyboardThemeId(context);
+         if (THEME_ID_AUTO_DARK == themeId) {
+             Configuration cfg = context.getResources().getConfiguration();
+diff --git a/java/src/com/android/inputmethod/keyboard/MainKeyboardView.java b/java/src/com/android/inputmethod/keyboard/MainKeyboardView.java
+index 5123ed06d..30a16173c 100644
+--- a/java/src/com/android/inputmethod/keyboard/MainKeyboardView.java
++++ b/java/src/com/android/inputmethod/keyboard/MainKeyboardView.java
+@@ -52,6 +52,7 @@ import com.android.inputmethod.keyboard.internal.NonDistinctMultitouchHelper;
+ import com.android.inputmethod.keyboard.internal.SlidingKeyInputDrawingPreview;
+ import com.android.inputmethod.keyboard.internal.SwipeDownDigitPreview;
+ import com.android.inputmethod.keyboard.internal.TimerHandler;
++import com.android.inputmethod.latin.AngelPad;
+ import com.android.inputmethod.latin.R;
+ import com.android.inputmethod.latin.RichInputMethodSubtype;
+ import com.android.inputmethod.latin.SuggestedWords;
+@@ -817,10 +818,15 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
+     @Override
+     protected void onDrawKeyTopVisuals(final Key key, final Canvas canvas, final Paint paint,
+             final KeyDrawParams params) {
++        // While the keyboard is a pad its keys say nothing.
++        if (AngelPad.words(this) <= 0) return;
+         if (key.altCodeWhileTyping() && key.isEnabled()) {
+             params.mAnimAlpha = mAltCodeKeyWhileTypingAnimAlpha;
+         }
+-        final int saveCount = canvas.save();
++        final int saveCount = AngelPad.words(this) < 1
++                ? canvas.saveLayerAlpha(0, 0, key.getDrawWidth(), key.getHeight(),
++                        Math.round(255 * AngelPad.words(this)))
++                : canvas.save();
+         mSwipeDownDigitPreview.slideOutKeyTop(key, canvas, params);
+         super.onDrawKeyTopVisuals(key, canvas, paint, params);
+         canvas.restoreToCount(saveCount);
+diff --git a/java/src/com/android/inputmethod/keyboard/PointerTracker.java b/java/src/com/android/inputmethod/keyboard/PointerTracker.java
+index 13463f164..6b4f2ebdf 100644
+--- a/java/src/com/android/inputmethod/keyboard/PointerTracker.java
++++ b/java/src/com/android/inputmethod/keyboard/PointerTracker.java
+@@ -34,6 +34,7 @@ import com.android.inputmethod.keyboard.internal.PointerTrackerQueue;
+ import com.android.inputmethod.keyboard.internal.SwipeDownDigitDetector;
+ import com.android.inputmethod.keyboard.internal.TimerProxy;
+ import com.android.inputmethod.keyboard.internal.TypingTimeRecorder;
++import com.android.inputmethod.latin.AngelPad;
+ import com.android.inputmethod.latin.R;
+ import com.android.inputmethod.latin.common.Constants;
+ import com.android.inputmethod.latin.common.CoordinateUtils;
+@@ -925,6 +926,22 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+         final Key oldKey = mCurrentKey;
+         final Key newKey = onMoveKey(x, y);
+ 
++        // Held, the whole keyboard is a pad that moves the cursor.
++        if (AngelPad.isWorn() && oldKey != null && oldKey.getCode() == Constants.CODE_SPACE) {
++            if (!mSlidOnSpaceBar) return;
++            final int across = (x - mStartX) / sPointerStep;
++            final int down = (y - mStartY) / (sPointerStep * 3);
++            if (across != 0) {
++                mStartX += across * sPointerStep;
++                sListener.onMovePointer(across);
++            }
++            if (down != 0) {
++                mStartY += down * sPointerStep * 3;
++                sListener.onMoveLine(down);
++            }
++            return;
++        }
++
+         // Cursor space bar slider
+         if (oldKey != null && oldKey.getCode() == Constants.CODE_SPACE
+                 && Settings.getInstance().getCurrent().mSpaceTrackpadEnabled) {
+@@ -1055,6 +1072,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+ 
+         if (mSlidOnSpaceBar) {
+             mSlidOnSpaceBar = false;
++            AngelPad.showPad(false);
+             return;
+         }
+ 
+@@ -1131,6 +1149,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+             return;
+         }
+         final int code = key.getCode();
++        if (code == Constants.CODE_SPACE && AngelPad.isWorn()) {
++            mSlidOnSpaceBar = true;
++            mStartX = mLastX;
++            mStartY = mLastY;
++            setReleasedKeyGraphics(key, false /* withAnimation */);
++            AngelPad.showPad(true);
++            return;
++        }
+         if (code == Constants.CODE_SPACE || code == Constants.CODE_LANGUAGE_SWITCH) {
+             // Long pressing the space key invokes IME switcher dialog.
+             if (sListener.onCustomRequest(Constants.CUSTOM_CODE_SHOW_INPUT_METHOD_PICKER)) {
+@@ -1170,6 +1196,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+     }
+ 
+     private void onCancelEventInternal() {
++        mSlidOnSpaceBar = false;
++        AngelPad.showPad(false);
+         sTimerProxy.cancelKeyTimersOf(this);
+         setReleasedKeyGraphics(mCurrentKey, true /* withAnimation */);
+         resetKeySelectionByDraggingFinger();
+diff --git a/java/src/com/android/inputmethod/keyboard/emoji/EmojiPalettesView.java b/java/src/com/android/inputmethod/keyboard/emoji/EmojiPalettesView.java
+index fae442c18..ccbd298fe 100644
+--- a/java/src/com/android/inputmethod/keyboard/emoji/EmojiPalettesView.java
++++ b/java/src/com/android/inputmethod/keyboard/emoji/EmojiPalettesView.java
+@@ -49,6 +49,7 @@ import com.android.inputmethod.keyboard.internal.KeyDrawParams;
+ import com.android.inputmethod.keyboard.internal.KeyVisualAttributes;
+ import com.android.inputmethod.keyboard.internal.KeyboardIconsSet;
+ import com.android.inputmethod.latin.AudioAndHapticFeedbackManager;
++import com.android.inputmethod.latin.AngelPad;
+ import com.android.inputmethod.latin.R;
+ import com.android.inputmethod.latin.RichInputMethodSubtype;
+ import com.android.inputmethod.latin.common.Constants;
+@@ -266,6 +267,7 @@ public final class EmojiPalettesView extends LinearLayout implements OnTabChange
+ 
+         mEmojiLayoutParams.setKeyProperties(mSpacebar);
+         mSpacebarIcon = findViewById(R.id.emoji_keyboard_space_icon);
++        AngelPad.dressEmoji(this, actionBar, mAlphabetKeyLeft, mDeleteKey);
+     }
+ 
+     @Override
+diff --git a/java/src/com/android/inputmethod/keyboard/internal/KeyPreviewChoreographer.java b/java/src/com/android/inputmethod/keyboard/internal/KeyPreviewChoreographer.java
+index 448f1b4b1..f3ebf1a18 100644
+--- a/java/src/com/android/inputmethod/keyboard/internal/KeyPreviewChoreographer.java
++++ b/java/src/com/android/inputmethod/keyboard/internal/KeyPreviewChoreographer.java
+@@ -23,6 +23,7 @@ import android.view.View;
+ import android.view.ViewGroup;
+ 
+ import com.android.inputmethod.keyboard.Key;
++import com.android.inputmethod.latin.AngelPad;
+ import com.android.inputmethod.latin.common.CoordinateUtils;
+ import com.android.inputmethod.latin.utils.ViewLayoutUtils;
+ 
+@@ -107,6 +108,10 @@ public final class KeyPreviewChoreographer {
+             final KeyboardIconsSet iconsSet, final KeyDrawParams drawParams,
+             final int keyboardViewWidth, final int[] originCoords) {
+         keyPreviewView.setPreviewVisual(key, iconsSet, drawParams);
++        if (AngelPad.sOn) {
++            AngelPad.placeBalloon(key, keyPreviewView, keyboardViewWidth, originCoords, mParams);
++            return;
++        }
+         keyPreviewView.measure(
+                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+         mParams.setGeometry(keyPreviewView);
+diff --git a/java/src/com/android/inputmethod/latin/AngelPad.java b/java/src/com/android/inputmethod/latin/AngelPad.java
+new file mode 100644
+index 000000000..8fce6c40a
+--- /dev/null
++++ b/java/src/com/android/inputmethod/latin/AngelPad.java
+@@ -0,0 +1,363 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.inputmethod.latin;
++
++import android.content.Context;
++import android.content.Intent;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.content.res.Resources;
++import android.graphics.Canvas;
++import android.graphics.ColorFilter;
++import android.graphics.Outline;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.PixelFormat;
++import android.graphics.drawable.ColorDrawable;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.InsetDrawable;
++import android.provider.Settings;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.HapticFeedbackConstants;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.Window;
++import android.widget.FrameLayout;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import com.android.inputmethod.keyboard.Key;
++import com.android.inputmethod.keyboard.internal.KeyPreviewDrawParams;
++import com.android.inputmethod.keyboard.internal.KeyPreviewView;
++import com.android.inputmethod.latin.common.Constants;
++import com.android.inputmethod.latin.common.CoordinateUtils;
++import com.android.inputmethod.latin.utils.ViewLayoutUtils;
++
++/**
++ * The keyboard while the iOS theme is worn: its height, its rounded ground, the emoji and the
++ * microphone under the last row, and the balloon over a pressed letter.
++ */
++public final class AngelPad {
++    /** Whether the keyboard being shown is the iOS one; set each time its theme is chosen. */
++    public static boolean sOn;
++
++    private static final int GROUND_LIGHT = R.color.keyboard_background_ios_light;
++    private static final int GROUND_DARK = R.color.keyboard_background_ios_dark;
++
++    private AngelPad() {}
++
++    public static boolean isOn(final Context context) {
++        sOn = Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
++        return sOn;
++    }
++
++    public static boolean isDark(final Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static int dp(final Resources res, final float value) {
++        return Math.round(TypedValue.applyDimension(
++                TypedValue.COMPLEX_UNIT_DIP, value, res.getDisplayMetrics()));
++    }
++
++    private static boolean isWide(final Resources res) {
++        return res.getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
++    }
++
++    /** Height of the four rows with what they leave underneath, or 0 for the usual one. */
++    public static int height(final Resources res) {
++        if (!sOn) return 0;
++        return dp(res, isWide(res) ? 176f : 218f);
++    }
++
++    /** What goes behind the keys, also for the floating panel. */
++    public static Drawable ground(final View keyboard) {
++        if (!sOn) return keyboard.getBackground();
++        return new ColorDrawable(groundColor(keyboard.getContext()));
++    }
++
++    private static int groundColor(final Context context) {
++        return context.getColor(isDark(context) ? GROUND_DARK : GROUND_LIGHT);
++    }
++
++    private static Drawable panel(final Context context) {
++        final Resources res = context.getResources();
++        final int line = Math.max(1, dp(res, 0.6f));
++        final float r = dp(res, isWide(res) ? 0f : 30f);
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setColor(groundColor(context));
++        shape.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
++        shape.setStroke(line, isDark(context) ? 0x2EFFFFFF : 0x80FFFFFF);
++        return new InsetDrawable(shape, -line, 0, -line, -line);
++    }
++
++    /** Dresses the window of the keyboard; called every time that it is shown. */
++    static void dress(final LatinIME ime, final Window window, final View input,
++            final boolean floating) {
++        final ViewGroup decor = (ViewGroup) window.getDecorView();
++        final Resources res = input.getResources();
++        for (final String name : new String[] {
++                "input_method_nav_back", "input_method_nav_ime_switcher"}) {
++            // The window puts them there by itself; the iOS keyboard has its own two.
++            final int id = Resources.getSystem().getIdentifier(name, "id", "android");
++            final View button = id == 0 ? null : decor.findViewById(id);
++            if (button != null) button.setScaleX(sOn && !floating ? 0f : 1f);
++        }
++        View old = decor.findViewWithTag("angel_pad");
++        if (!sOn || floating) {
++            if (old != null) decor.removeView(old);
++            return;
++        }
++        window.setNavigationBarColor(groundColor(input.getContext()));
++        final View frame = input.findViewById(R.id.main_keyboard_frame);
++        final View emoji = input.findViewById(R.id.emoji_palettes_view);
++        final View keys = input.findViewById(R.id.keyboard_view);
++        final View strip = input.findViewById(R.id.suggestion_strip_view);
++        frame.setBackground(panel(input.getContext()));
++        emoji.setBackground(panel(input.getContext()));
++        final int stripHeight = dp(res, isWide(res) ? 36f : 45f);
++        if (strip.getLayoutParams().height != stripHeight) {
++            strip.getLayoutParams().height = stripHeight;
++            strip.requestLayout();
++        }
++        for (final int id : new int[] {R.id.suggestions_strip, R.id.important_notice_strip,
++                R.id.inline_suggestions_strip, R.id.clipboard_suggestion_strip}) {
++            // The three words take the whole width: there are no buttons beside them.
++            final ViewGroup.MarginLayoutParams lp =
++                    (ViewGroup.MarginLayoutParams) strip.findViewById(id).getLayoutParams();
++            if (lp.leftMargin != 0) {
++                lp.leftMargin = lp.rightMargin = 0;
++                strip.requestLayout();
++            }
++        }
++        strip.findViewById(R.id.suggestions_strip_float_key).setScaleX(0f);
++        strip.findViewById(R.id.suggestions_strip_split_key).setScaleX(0f);
++        strip.findViewById(R.id.suggestions_strip_voice_key).setScaleX(0f);
++        if (old != null) {
++            if (old.getTag(R.id.keyboard_view) == input) {
++                old.bringToFront();
++                return;
++            }
++            decor.removeView(old);
++        }
++        final FrameLayout pad = new FrameLayout(input.getContext());
++        pad.setTag("angel_pad");
++        // A change of theme or of light brings a new view.
++        pad.setTag(R.id.keyboard_view, input);
++        pad.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
++        pad.addView(button(ime, input, R.drawable.angel_pad_smile, R.string.spoken_description_emoji,
++                v -> press(ime, Constants.CODE_EMOJI)), place(res, Gravity.LEFT, 12f));
++        pad.addView(button(ime, input, R.drawable.angel_pad_mic, R.string.spoken_description_mic,
++                v -> speak(ime)), place(res, Gravity.RIGHT, 14f));
++        decor.addView(pad, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
++                dp(res, 74f), Gravity.BOTTOM));
++        pad.setVisibility(keys.isShown() ? View.VISIBLE : View.GONE);
++        input.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
++            if (!pad.isAttachedToWindow()) return;
++            final int wanted = keys.isShown() ? View.VISIBLE : View.GONE;
++            if (pad.getVisibility() != wanted) pad.setVisibility(wanted);
++            if (frame.getBackground() == null) frame.setBackground(panel(input.getContext()));
++        });
++    }
++
++    private static FrameLayout.LayoutParams place(final Resources res, final int side,
++            final float margin) {
++        final int size = dp(res, 48f);
++        final FrameLayout.LayoutParams lp =
++                new FrameLayout.LayoutParams(size, size, side | Gravity.TOP);
++        // The drawing ends up 36 dp under the last row and 37 dp from the edge.
++        lp.topMargin = dp(res, 12f);
++        lp.leftMargin = lp.rightMargin = dp(res, margin);
++        return lp;
++    }
++
++    private static ImageView button(final LatinIME ime, final View input, final int icon,
++            final int label, final View.OnClickListener action) {
++        final ImageView view = new ImageView(input.getContext());
++        view.setImageResource(icon);
++        view.setScaleType(ImageView.ScaleType.CENTER);
++        view.setImageTintList(ColorStateList.valueOf(
++                isDark(input.getContext()) ? 0xFFEDEDED : 0xFF3C3C43));
++        view.setContentDescription(ime.getString(label));
++        view.setOnClickListener(v -> {
++            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
++            action.onClick(v);
++        });
++        return view;
++    }
++
++    private static void press(final LatinIME ime, final int code) {
++        ime.onPressKey(code, 0, true);
++        ime.onCodeInput(code, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
++        ime.onReleaseKey(code, false);
++    }
++
++    private static void speak(final LatinIME ime) {
++        if (RichInputMethodManager.getInstance().isShortcutImeReady()) {
++            press(ime, Constants.CODE_SHORTCUT);
++            return;
++        }
++        // Nobody to listen yet: where one is chosen.
++        try {
++            ime.startActivity(new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
++                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
++        } catch (final android.content.ActivityNotFoundException e) {
++            android.util.Log.w("AngelPad", "No voice input settings", e);
++        }
++    }
++
++    /** Whether the keyboard on the screen is the one of iOS. */
++    public static boolean isWorn() {
++        return sOn;
++    }
++
++    /** The groups of emojis go at the bottom, between the letters and the delete key. */
++    public static void dressEmoji(final LinearLayout palettes, final LinearLayout actions,
++            final TextView letters, final ImageView delete) {
++        if (!sOn) return;
++        final Resources res = palettes.getResources();
++        final LinearLayout groups = (LinearLayout) palettes.getChildAt(0);
++        actions.removeView(letters);
++        actions.removeView(delete);
++        palettes.removeView(groups);
++        final int index = palettes.indexOfChild(actions);
++        palettes.removeView(actions);
++        // They stay in the tree, since the panel still looks for them.
++        actions.setVisibility(View.GONE);
++        palettes.addView(groups, index, new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, dp(res, 44f)));
++        palettes.addView(actions, index + 1);
++        letters.setBackground(null);
++        delete.setBackground(null);
++        groups.addView(letters, 0, new LinearLayout.LayoutParams(dp(res, 54f),
++                ViewGroup.LayoutParams.MATCH_PARENT));
++        groups.addView(delete, new LinearLayout.LayoutParams(dp(res, 54f),
++                ViewGroup.LayoutParams.MATCH_PARENT));
++        palettes.setPadding(dp(res, 6f), dp(res, 40f), dp(res, 6f), 0);
++    }
++
++    /** Shows the balloon that grows out of a pressed letter. */
++    public static void placeBalloon(final Key key, final KeyPreviewView view, final int width,
++            final int[] origin, final KeyPreviewDrawParams params) {
++        final Resources res = view.getResources();
++        final int body = dp(res, 50f);
++        final int neck = dp(res, 6f);
++        final int keyWidth = key.getDrawWidth();
++        final int keyLeft = key.getDrawX() + CoordinateUtils.x(origin);
++        final int full = keyWidth + dp(res, 24f);
++        final int height = body + neck + key.getHeight();
++        final int edge = dp(res, 3f);
++        final int left = Math.max(edge,
++                Math.min(keyLeft - (full - keyWidth) / 2, width - full - edge));
++        final Balloon balloon = view.getBackground() instanceof Balloon
++                ? (Balloon) view.getBackground() : new Balloon();
++        balloon.set(view.getContext().getColor(isDark(view.getContext())
++                ? R.color.key_background_ios_dark : R.color.key_background_ios_light),
++                full, height, body, neck, keyLeft - left, keyWidth, dp(res, 11f), dp(res, 7.5f));
++        view.setBackground(balloon);
++        view.setPadding(0, 0, 0, height - body);
++        view.setTextSize(TypedValue.COMPLEX_UNIT_PX, dp(res, 34f));
++        view.setTextScaleX(1f);
++        view.setElevation(dp(res, 3f));
++        view.measure(View.MeasureSpec.makeMeasureSpec(full, View.MeasureSpec.EXACTLY),
++                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
++        params.setGeometry(view);
++        ViewLayoutUtils.placeViewAt(view, left,
++                key.getY() + CoordinateUtils.y(origin) - body - neck, full, height);
++        view.setPivotX(keyLeft - left + keyWidth / 2f);
++        view.setPivotY(height);
++    }
++
++    private static final class Balloon extends Drawable {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Path mPath = new Path();
++
++        void set(final int color, final float w, final float h, final float body, final float neck,
++                final float keyX, final float keyW, final float r, final float keyR) {
++            mPaint.setColor(color);
++            final float end = keyX + keyW;
++            final float low = body + neck;
++            mPath.reset();
++            mPath.moveTo(r, 0);
++            mPath.lineTo(w - r, 0);
++            mPath.quadTo(w, 0, w, r);
++            mPath.lineTo(w, body - r);
++            mPath.cubicTo(w, body, end, body - r * 0.4f, end, low + r * 0.3f);
++            mPath.lineTo(end, h - keyR);
++            mPath.quadTo(end, h, end - keyR, h);
++            mPath.lineTo(keyX + keyR, h);
++            mPath.quadTo(keyX, h, keyX, h - keyR);
++            mPath.lineTo(keyX, low + r * 0.3f);
++            mPath.cubicTo(keyX, body - r * 0.4f, 0, body, 0, body - r);
++            mPath.lineTo(0, r);
++            mPath.quadTo(0, 0, r, 0);
++            mPath.close();
++            invalidateSelf();
++        }
++
++        @Override
++        public void draw(final Canvas canvas) {
++            canvas.save();
++            canvas.translate(getBounds().left, getBounds().top);
++            canvas.drawPath(mPath, mPaint);
++            canvas.restore();
++        }
++
++        @Override
++        public void getOutline(final Outline outline) {
++            outline.setPath(mPath);
++            outline.setAlpha(0.8f);
++        }
++
++        @Override
++        public void setAlpha(final int alpha) {}
++
++        @Override
++        public void setColorFilter(final ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    // ---- The keyboard as a pad ----
++
++    private static float sWords = 1;
++    private static android.animation.ValueAnimator sFade;
++    private static java.lang.ref.WeakReference<com.android.inputmethod.keyboard.KeyboardView>
++            sKeyboard = new java.lang.ref.WeakReference<>(null);
++
++    /** How much is seen of what the keys of {@code keyboard} say, from 0 to 1. */
++    public static float words(final com.android.inputmethod.keyboard.KeyboardView keyboard) {
++        if (sKeyboard.get() != keyboard) sKeyboard = new java.lang.ref.WeakReference<>(keyboard);
++        return sWords;
++    }
++
++    /** The keys lose their letters while a finger moves the cursor over them. */
++    public static void showPad(final boolean on) {
++        final com.android.inputmethod.keyboard.KeyboardView keyboard = sKeyboard.get();
++        final float to = on ? 0 : 1;
++        if (keyboard == null
++                || sWords == to && (sFade == null || !sFade.isRunning())) {
++            return;
++        }
++        if (on) {
++            keyboard.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
++        }
++        if (sFade != null) sFade.cancel();
++        sFade = android.animation.ValueAnimator.ofFloat(sWords, to);
++        sFade.setDuration(on ? 160 : 220);
++        sFade.addUpdateListener(a -> {
++            sWords = (float) a.getAnimatedValue();
++            keyboard.invalidateAllKeys();
++        });
++        sFade.start();
++    }
++}
+diff --git a/java/src/com/android/inputmethod/latin/LatinIME.java b/java/src/com/android/inputmethod/latin/LatinIME.java
+index dd13879ed..e30342f80 100644
+--- a/java/src/com/android/inputmethod/latin/LatinIME.java
++++ b/java/src/com/android/inputmethod/latin/LatinIME.java
+@@ -1547,6 +1547,12 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
+         return false;
+     }
+ 
++    @Override
++    public void onMoveLine(int lines) {
++        final int key = lines < 0 ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN;
++        for (int i = 0; i < Math.abs(lines); i++) sendDownUpKeyEvents(key);
++    }
++
+     @Override
+     public void onMovePointer(int steps) {
+         if (steps < 0) {
+@@ -2253,6 +2259,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
+                 flags |= APPEARANCE_LIGHT_NAVIGATION_BARS;
+             }
+             w.getDecorView().setSystemUiVisibility(flags);
++            AngelPad.dress(this, w, mInputView, isFloating);
+         }
+     }
+ }
+diff --git a/java/src/com/android/inputmethod/latin/suggestions/SuggestionStripLayoutHelper.java b/java/src/com/android/inputmethod/latin/suggestions/SuggestionStripLayoutHelper.java
+index 9577d0913..81cd96d5a 100644
+--- a/java/src/com/android/inputmethod/latin/suggestions/SuggestionStripLayoutHelper.java
++++ b/java/src/com/android/inputmethod/latin/suggestions/SuggestionStripLayoutHelper.java
+@@ -422,7 +422,8 @@ final class SuggestionStripLayoutHelper {
+     private TextView layoutWord(final Context context, final int positionInStrip, final int width) {
+         final TextView wordView = mWordViews.get(positionInStrip);
+         final CharSequence word = wordView.getText();
+-        if (positionInStrip == mCenterPositionInStrip && mMoreSuggestionsAvailable) {
++        if (positionInStrip == mCenterPositionInStrip && mMoreSuggestionsAvailable
++                && !com.android.inputmethod.latin.AngelPad.isWorn()) {
+             // TODO: This "more suggestions hint" should have a nicely designed icon.
+             wordView.setCompoundDrawablesWithIntrinsicBounds(
+                     null, null, null, mMoreSuggestionsHint);
+diff --git a/java/src/com/android/inputmethod/latin/utils/ImportantNoticeUtils.java b/java/src/com/android/inputmethod/latin/utils/ImportantNoticeUtils.java
+index cea263b3b..b63b95bc6 100644
+--- a/java/src/com/android/inputmethod/latin/utils/ImportantNoticeUtils.java
++++ b/java/src/com/android/inputmethod/latin/utils/ImportantNoticeUtils.java
+@@ -82,6 +82,7 @@ public final class ImportantNoticeUtils {
+ 
+     public static boolean shouldShowImportantNotice(final Context context,
+             final SettingsValues settingsValues) {
++        if (com.android.inputmethod.latin.AngelPad.isWorn()) return false;
+         // Check to see whether "Use Contacts" is enabled by the user.
+         if (!settingsValues.mUseContactsDict) {
+             return false;
+diff --git a/java/src/com/android/inputmethod/latin/utils/ResourceUtils.java b/java/src/com/android/inputmethod/latin/utils/ResourceUtils.java
+index 62810dcb6..9e47724f3 100644
+--- a/java/src/com/android/inputmethod/latin/utils/ResourceUtils.java
++++ b/java/src/com/android/inputmethod/latin/utils/ResourceUtils.java
+@@ -30,6 +30,7 @@ import android.view.WindowManager;
+ import android.view.WindowMetrics;
+ 
+ import com.android.inputmethod.annotations.UsedForTesting;
++import com.android.inputmethod.latin.AngelPad;
+ import com.android.inputmethod.latin.R;
+ import com.android.inputmethod.latin.settings.SettingsValues;
+ 
+@@ -211,6 +212,8 @@ public final class ResourceUtils {
+     }
+ 
+     public static int getDefaultKeyboardHeight(final Resources res) {
++        final int angel = AngelPad.height(res);
++        if (angel > 0) return angel;
+         final DisplayMetrics dm = res.getDisplayMetrics();
+         final String keyboardHeightInDp = getDeviceOverrideValue(
+                 res, R.array.keyboard_heights, null /* defaultValue */);

@@ -1,0 +1,708 @@
+diff --git a/res/values-es/angel_strings.xml b/res/values-es/angel_strings.xml
+new file mode 100644
+index 000000000..10a5da4d3
+--- /dev/null
++++ b/res/values-es/angel_strings.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="angel_browse">Explorar</string>
++</resources>
+diff --git a/res/values-night/angel_skin.xml b/res/values-night/angel_skin.xml
+new file mode 100644
+index 000000000..8021e9b1b
+--- /dev/null
++++ b/res/values-night/angel_skin.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <style name="AngelSkin">
++        <item name="android:colorBackground">#000000</item>
++        <item name="android:windowBackground">#000000</item>
++        <item name="android:colorAccent">#0a84ff</item>
++        <item name="android:colorPrimary">#0a84ff</item>
++        <item name="android:colorControlNormal">#0a84ff</item>
++        <item name="android:textColorPrimary">#ffffff</item>
++        <item name="android:textColorSecondary">#99ebebf5</item>
++        <item name="android:statusBarColor">#000000</item>
++    </style>
++</resources>
+diff --git a/res/values/angel_skin.xml b/res/values/angel_skin.xml
+new file mode 100644
+index 000000000..01eaa8a14
+--- /dev/null
++++ b/res/values/angel_skin.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <style name="AngelSkin">
++        <item name="android:colorBackground">#ffffff</item>
++        <item name="android:windowBackground">#ffffff</item>
++        <item name="android:colorAccent">#0a84ff</item>
++        <item name="android:colorPrimary">#0a84ff</item>
++        <item name="android:colorControlNormal">#0a84ff</item>
++        <item name="android:textColorPrimary">#000000</item>
++        <item name="android:textColorSecondary">#993c3c43</item>
++        <item name="android:statusBarColor">#ffffff</item>
++    </style>
++</resources>
+diff --git a/res/values/angel_strings.xml b/res/values/angel_strings.xml
+new file mode 100644
+index 000000000..405fa408e
+--- /dev/null
++++ b/res/values/angel_strings.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="angel_browse">Browse</string>
++</resources>
+diff --git a/src/com/android/documentsui/BaseActivity.java b/src/com/android/documentsui/BaseActivity.java
+index da300b202..95da795e0 100644
+--- a/src/com/android/documentsui/BaseActivity.java
++++ b/src/com/android/documentsui/BaseActivity.java
+@@ -105,6 +105,7 @@ import com.android.documentsui.roots.ProvidersCache;
+ import com.android.documentsui.sidebar.RootsFragment;
+ import com.android.documentsui.sorting.SortController;
+ import com.android.documentsui.sorting.SortModel;
++import com.android.documentsui.ui.AngelFiles;
+ import com.android.modules.utils.build.SdkLevel;
+ 
+ import com.google.android.material.appbar.AppBarLayout;
+@@ -306,6 +307,7 @@ public abstract class BaseActivity
+         // If version code is not match, we should reset overlay package to default,
+         // in case Activity continuously encounter resource not found exception.
+         getTheme().applyStyle(getRes(R.style.DocumentsDefaultTheme), false);
++        AngelFiles.skin(this);
+ 
+         if (isUseMaterial3FlagEnabled() && SdkLevel.isAtLeastS()) {
+             DynamicColors.applyToActivityIfAvailable(this);
+@@ -343,6 +345,7 @@ public abstract class BaseActivity
+         mDocs = DocumentsAccess.create(this, mState);
+ 
+         Toolbar toolbar = (Toolbar) findViewById(getRes(R.id.toolbar));
++        AngelFiles.dress(this);
+         setSupportActionBar(toolbar);
+ 
+         HorizontalBreadcrumb navBreadcrumb = findViewById(getRes(R.id.horizontal_breadcrumb));
+diff --git a/src/com/android/documentsui/DocumentsApplication.java b/src/com/android/documentsui/DocumentsApplication.java
+index 02fd9987d..3b1221cdb 100644
+--- a/src/com/android/documentsui/DocumentsApplication.java
++++ b/src/com/android/documentsui/DocumentsApplication.java
+@@ -187,7 +187,8 @@ public class DocumentsApplication extends Application {
+         // Material3 flag is special, since it has resources behind the flag, we can never enable
+         // it when it was disabled at build time (i.e. at build time the assets were stripped).
+         if (useMaterial3()) {
+-            boolean forceMaterial3 = getResources().getBoolean(R.bool.force_material3);
++            boolean forceMaterial3 = getResources().getBoolean(R.bool.force_material3)
++                    && !com.android.documentsui.ui.AngelFiles.isWorn(this);
+             FlagUtils.getInstance().setOverride(FLAG_USE_MATERIAL3, forceMaterial3);
+         }
+     }
+diff --git a/src/com/android/documentsui/IconUtils.java b/src/com/android/documentsui/IconUtils.java
+index 4a4241200..f389496bf 100644
+--- a/src/com/android/documentsui/IconUtils.java
++++ b/src/com/android/documentsui/IconUtils.java
+@@ -27,6 +27,7 @@ import android.graphics.drawable.Icon;
+ import android.util.TypedValue;
+ 
+ import com.android.documentsui.base.UserId;
++import com.android.documentsui.ui.AngelFiles;
+ import com.android.documentsui.util.ColorUtils;
+ 
+ import java.util.HashMap;
+@@ -111,7 +112,7 @@ public class IconUtils {
+                     ColorUtils.resolveMaterialColorAttribute(
+                             context, sCustomIconColorMap.get(icon.getResId())));
+         }
+-        return drawable;
++        return AngelFiles.icon(context, mimeType, drawable);
+     }
+ 
+     public static Drawable applyTintColor(Context context, int drawableId, int tintColorId) {
+diff --git a/src/com/android/documentsui/NavigationViewManager.java b/src/com/android/documentsui/NavigationViewManager.java
+index be0ed53fd..25cfbebd4 100644
+--- a/src/com/android/documentsui/NavigationViewManager.java
++++ b/src/com/android/documentsui/NavigationViewManager.java
+@@ -50,6 +50,7 @@ import com.android.documentsui.base.State;
+ import com.android.documentsui.base.UserId;
+ import com.android.documentsui.breadcrumbs.BreadcrumbController;
+ import com.android.documentsui.dirlist.AnimationView;
++import com.android.documentsui.ui.AngelFiles;
+ import com.android.documentsui.util.VersionUtils;
+ import com.android.modules.utils.build.SdkLevel;
+ 
+@@ -162,8 +163,8 @@ public class NavigationViewManager implements AppBarLayout.OnOffsetChangedListen
+         mCollapsingBarLayout = activity.findViewById(getRes(R.id.collapsing_toolbar));
+         mDefaultActionBarBackground = mToolbar.getBackground();
+         mDefaultOutlineProvider = mToolbar.getOutlineProvider();
+-        mShowSearchBar = isUseMaterial3FlagEnabled() ? false : activity.getResources().getBoolean(
+-                R.bool.show_search_bar);
++        mShowSearchBar = isUseMaterial3FlagEnabled() || AngelFiles.isOn(activity)
++                ? false : activity.getResources().getBoolean(R.bool.show_search_bar);
+ 
+         final int[] styledAttrs = {android.R.attr.statusBarColor};
+         TypedArray a = mActivity.obtainStyledAttributes(styledAttrs);
+@@ -241,7 +242,7 @@ public class NavigationViewManager implements AppBarLayout.OnOffsetChangedListen
+     @Override
+     public void onOffsetChanged(AppBarLayout appBarLayout, int offset) {
+         mCurrentVerticalOffset = offset;
+-        if (!VersionUtils.isAtLeastS()) {
++        if (!VersionUtils.isAtLeastS() || AngelFiles.isOn(mActivity)) {
+             return;
+         }
+ 
+@@ -341,6 +342,25 @@ public class NavigationViewManager implements AppBarLayout.OnOffsetChangedListen
+     }
+ 
+     public void update() {
++        updateAll();
++        if (!AngelFiles.isOn(mActivity) || !mDrawer.isPresent()) return;
++        mDrawer.setTitle(mActivity.getString(R.string.angel_browse));
++        mBreadcrumbController.setNavBreadcrumbVisible(false);
++        final boolean inside = mState.stack.size() > 1;
++        String title = null;
++        if (!mEnv.isSearchExpanded()) {
++            title = inside ? mState.stack.getTitle() : mEnv.getCurrentRoot().title;
++        }
++        AngelFiles.title(mToolbar, title, inside, () -> {
++            if (mState.stack.size() > 1) {
++                onNavigationItemSelected(mState.stack.size() - 2);
++            } else {
++                onNavigationIconClicked();
++            }
++        });
++    }
++
++    private void updateAll() {
+         updateScrollFlag();
+         updateToolbar();
+         mProfileTabs.updateView();
+diff --git a/src/com/android/documentsui/dirlist/DirectoryFragment.java b/src/com/android/documentsui/dirlist/DirectoryFragment.java
+index 689cb9ec6..437438c1f 100644
+--- a/src/com/android/documentsui/dirlist/DirectoryFragment.java
++++ b/src/com/android/documentsui/dirlist/DirectoryFragment.java
+@@ -155,6 +155,7 @@ import com.android.documentsui.services.FileOperations;
+ import com.android.documentsui.services.JobProgress;
+ import com.android.documentsui.sorting.SortDimension;
+ import com.android.documentsui.sorting.SortModel;
++import com.android.documentsui.ui.AngelFiles;
+ import com.android.documentsui.ui.Snackbars;
+ import com.android.documentsui.util.FileUtils;
+ import com.android.documentsui.util.VersionUtils;
+@@ -1374,6 +1375,11 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
+             // List mode is a "grid" with 1 column.
+             return 1;
+         }
++        if (AngelFiles.isOn(getContext())
++                && getResources().getConfiguration().orientation
++                        == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
++            return 3;
++        }
+         Resources resources = getResources();
+         float scaling = isUseMaterial3FlagEnabled() ? 1.0f : mLiveScale;
+ 
+diff --git a/src/com/android/documentsui/dirlist/GridDocumentHolder.java b/src/com/android/documentsui/dirlist/GridDocumentHolder.java
+index 01397fc86..81765cf6c 100644
+--- a/src/com/android/documentsui/dirlist/GridDocumentHolder.java
++++ b/src/com/android/documentsui/dirlist/GridDocumentHolder.java
+@@ -45,6 +45,7 @@ import com.android.documentsui.base.Events;
+ import com.android.documentsui.base.Shared;
+ import com.android.documentsui.base.State;
+ import com.android.documentsui.base.UserId;
++import com.android.documentsui.ui.AngelFiles;
+ import com.android.documentsui.ui.Views;
+ import com.android.modules.utils.build.SdkLevel;
+ 
+@@ -127,6 +128,7 @@ final class GridDocumentHolder extends DocumentHolder {
+         mIconBadge = (ImageView) itemView.findViewById(getRes(R.id.icon_profile_badge));
+         mPreviewIcon = itemView.findViewById(getRes(R.id.preview_icon));
+         mIconHelper = iconHelper;
++        AngelFiles.tile(itemView);
+ 
+         if (SdkLevel.isAtLeastT() && !mConfigStore.isPrivateSpaceInDocsUIEnabled()) {
+             setUpdatableWorkProfileIcon(context);
+diff --git a/src/com/android/documentsui/dirlist/ModelBackedDocumentsAdapter.java b/src/com/android/documentsui/dirlist/ModelBackedDocumentsAdapter.java
+index 88a061ad4..d1ac2a247 100644
+--- a/src/com/android/documentsui/dirlist/ModelBackedDocumentsAdapter.java
++++ b/src/com/android/documentsui/dirlist/ModelBackedDocumentsAdapter.java
+@@ -40,6 +40,7 @@ import com.android.documentsui.base.EventListener;
+ import com.android.documentsui.base.Lookup;
+ import com.android.documentsui.base.NetworkMonitor;
+ import com.android.documentsui.base.State;
++import com.android.documentsui.ui.AngelFiles;
+ import com.android.modules.utils.build.SdkLevel;
+ 
+ import java.util.ArrayList;
+@@ -131,7 +132,7 @@ final class ModelBackedDocumentsAdapter extends DocumentsAdapter {
+                         // Under the Material3 flag, the GridDocumentHolder is the holder for all
+                         // grid items.
+                         holder =
+-                                isUseMaterial3FlagEnabled()
++                                isUseMaterial3FlagEnabled() || AngelFiles.isOn(mEnv.getContext())
+                                         ? new GridDocumentHolder(
+                                                 mEnv.getContext(),
+                                                 parent,
+diff --git a/src/com/android/documentsui/sidebar/Item.java b/src/com/android/documentsui/sidebar/Item.java
+index 2a4947b40..f8af1e3a6 100644
+--- a/src/com/android/documentsui/sidebar/Item.java
++++ b/src/com/android/documentsui/sidebar/Item.java
+@@ -31,6 +31,7 @@ import androidx.annotation.Nullable;
+ import com.android.documentsui.MenuManager;
+ import com.android.documentsui.R;
+ import com.android.documentsui.base.UserId;
++import com.android.documentsui.ui.AngelFiles;
+ 
+ /**
+  * Describes a root navigation point of documents. Each one of them is presented as an item in the
+@@ -63,6 +64,7 @@ public abstract class Item {
+         }
+         convertView.setTag(getRes(R.id.layout_id_tag), mLayoutId);
+         bindView(convertView);
++        AngelFiles.place(convertView);
+         return convertView;
+     }
+ 
+diff --git a/src/com/android/documentsui/ui/AngelFiles.java b/src/com/android/documentsui/ui/AngelFiles.java
+new file mode 100644
+index 000000000..a4344d8cd
+--- /dev/null
++++ b/src/com/android/documentsui/ui/AngelFiles.java
+@@ -0,0 +1,434 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.documentsui.ui;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.ColorFilter;
++import android.graphics.LinearGradient;
++import android.graphics.Outline;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.PixelFormat;
++import android.graphics.Shader;
++import android.graphics.Typeface;
++import android.graphics.drawable.ColorDrawable;
++import android.graphics.drawable.Drawable;
++import android.provider.Settings;
++import android.text.TextUtils;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.ViewOutlineProvider;
++import android.widget.FrameLayout;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.RelativeLayout;
++import android.widget.TextView;
++
++import androidx.appcompat.widget.Toolbar;
++
++import com.android.documentsui.R;
++
++import com.google.android.material.card.MaterialCardView;
++
++/** The files as those of iOS: blue folders in three columns, and places behind them. */
++public final class AngelFiles {
++    private static final int BLUE = 0xFF0A84FF;
++
++    private AngelFiles() {}
++
++    public static boolean isOn(Context context) {
++        // The process keeps the set of screens it started with, and this is made over the first.
++        return !com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled()
++                && isWorn(context);
++    }
++
++    /** Whether the theme is worn, whatever this process shows. */
++    public static boolean isWorn(Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1
++                && context.getResources().getConfiguration().smallestScreenWidthDp < 600;
++    }
++
++    private static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static int ink(Context context) {
++        return isDark(context) ? Color.WHITE : Color.BLACK;
++    }
++
++    private static int soft(Context context) {
++        return isDark(context) ? 0x99EBEBF5 : 0x993C3C43;
++    }
++
++    private static int ground(Context context) {
++        return isDark(context) ? Color.BLACK : Color.WHITE;
++    }
++
++    private static int dp(View view, float value) {
++        return Math.round(value * view.getResources().getDisplayMetrics().density);
++    }
++
++    private static void letter(TextView text, float size, int weight, int color) {
++        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
++        text.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++        text.setTextColor(color);
++        text.setLetterSpacing(0);
++    }
++
++    /** The colours, before anything is inflated. */
++    public static void skin(Activity activity) {
++        if (isOn(activity)) activity.getTheme().applyStyle(R.style.AngelSkin, true);
++    }
++
++    /** The places take the whole screen, one step behind the files. */
++    public static void dress(Activity activity) {
++        if (!isOn(activity)) return;
++        activity.getWindow().setStatusBarColor(ground(activity));
++        final View places = activity.findViewById(R.id.drawer_roots);
++        if (places != null) {
++            places.getLayoutParams().width = activity.getResources().getDisplayMetrics()
++                    .widthPixels;
++            places.setBackgroundColor(ground(activity));
++            final Toolbar bar = places.findViewById(R.id.roots_toolbar);
++            bar.setBackgroundColor(ground(activity));
++        }
++        flat(activity.findViewById(R.id.horizontal_breadcrumb));
++        final View chips = activity.findViewById(R.id.search_chip_group);
++        if (chips != null) {
++            View row = chips;
++            while (row.getParent() instanceof View
++                    && !(row instanceof android.widget.HorizontalScrollView)) {
++                row = (View) row.getParent();
++            }
++            flat(row);
++        }
++        final View header = activity.findViewById(R.id.header_container);
++        final View keys = activity.findViewById(R.id.sub_menu);
++        final Toolbar bar = activity.findViewById(R.id.toolbar);
++        if (header == null || keys == null || bar == null) return;
++        ((ViewGroup) keys.getParent()).removeView(keys);
++        final Toolbar.LayoutParams end = new Toolbar.LayoutParams(-2, -2,
++                Gravity.END | Gravity.CENTER_VERTICAL);
++        bar.addView(keys, end);
++        header.setMinimumHeight(0);
++        flat(header);
++    }
++
++    private static void flat(View view) {
++        if (view == null) return;
++        view.setMinimumHeight(0);
++        final ViewGroup.LayoutParams at = view.getLayoutParams();
++        at.height = 0;
++        view.setLayoutParams(at);
++    }
++
++    /** The name of the place: big for a root, small and centred inside of it. */
++    public static void title(Toolbar bar, String name, boolean inside, Runnable back) {
++        final Context context = bar.getContext();
++        TextView title = bar.findViewWithTag("angel_title");
++        if (title == null) {
++            title = new TextView(context);
++            title.setTag("angel_title");
++            title.setSingleLine();
++            title.setEllipsize(TextUtils.TruncateAt.END);
++            bar.addView(title, new Toolbar.LayoutParams(-2, -2, Gravity.CENTER));
++        }
++        letter(title, inside ? 17 : 28, inside ? 600 : 700, ink(context));
++        if (!inside && name != null) {
++            // A long one gets smaller beside the buttons rather than losing its end.
++            final float room = context.getResources().getDisplayMetrics().widthPixels
++                    - dp(bar, 56 + 3 * 48 + 8);
++            final float wide = title.getPaint().measureText(name);
++            if (wide > room) {
++                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(17, 28 * room / wide));
++            }
++        }
++        final Toolbar.LayoutParams at = (Toolbar.LayoutParams) title.getLayoutParams();
++        at.gravity = Gravity.CENTER_VERTICAL
++                | (inside ? Gravity.CENTER_HORIZONTAL : Gravity.START);
++        title.setLayoutParams(at);
++        title.setText(name);
++        title.setVisibility(name == null ? View.GONE : View.VISIBLE);
++        bar.setTitle(null);
++        bar.setBackgroundColor(ground(context));
++        bar.setElevation(0);
++        bar.setNavigationIcon(new Chevron(dp(bar, 24), BLUE));
++        bar.setNavigationOnClickListener(v -> back.run());
++    }
++
++    /** One file or folder of the grid. */
++    public static void tile(View tile) {
++        final Context context = tile.getContext();
++        if (!isOn(context)) return;
++        clear(tile);
++        final FrameLayout photo = tile.findViewById(R.id.thumbnail);
++        if (photo == null) return;
++        photo.setBackground(null);
++        final ImageView picture = tile.findViewById(R.id.icon_thumb);
++        picture.setImageTintList(null);
++        picture.setClipToOutline(true);
++        picture.setOutlineProvider(new ViewOutlineProvider() {
++            @Override
++            public void getOutline(View view, Outline outline) {
++                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(view, 8));
++            }
++        });
++        final int in = dp(tile, 10);
++        photo.setPadding(in, in, in, dp(tile, 4));
++        final ImageView icon = tile.findViewById(R.id.icon_mime_lg);
++        icon.setImageTintList(null);
++        icon.getLayoutParams().width = dp(tile, 78);
++        icon.getLayoutParams().height = dp(tile, 78);
++
++        final ImageView check = tile.findViewById(R.id.icon_check);
++        ((ViewGroup) check.getParent()).removeView(check);
++        photo.addView(check, new FrameLayout.LayoutParams(dp(tile, 24), dp(tile, 24),
++                Gravity.END | Gravity.BOTTOM));
++        final View side = tile.findViewById(R.id.icon);
++        side.getLayoutParams().width = 0;
++        side.setPadding(0, 0, 0, 0);
++        final View look = tile.findViewById(R.id.preview_icon);
++        look.getLayoutParams().width = 0;
++        look.getLayoutParams().height = 0;
++        final View plate = tile.findViewById(R.id.nameplate);
++        plate.setBackground(null);
++
++        final TextView name = tile.findViewById(android.R.id.title);
++        final TextView date = tile.findViewById(R.id.date);
++        final TextView size = tile.findViewById(R.id.details);
++        ((View) name.getParent()).setPadding(0, 0, 0, dp(tile, 8));
++        line(name, 13, ink(context), 0);
++        line(date, 12, soft(context), android.R.id.title);
++        line(size, 12, soft(context), R.id.date);
++    }
++
++    private static void line(TextView text, float size, int color, int above) {
++        letter(text, size, 400, color);
++        final RelativeLayout.LayoutParams at = new RelativeLayout.LayoutParams(-1, -2);
++        if (above != 0) at.addRule(RelativeLayout.BELOW, above);
++        at.topMargin = dp(text, 1);
++        text.setLayoutParams(at);
++        text.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
++    }
++
++    private static void clear(View view) {
++        if (view instanceof MaterialCardView) {
++            final MaterialCardView card = (MaterialCardView) view;
++            card.setStrokeWidth(0);
++            card.setCardElevation(0);
++            card.setCardBackgroundColor(Color.TRANSPARENT);
++        }
++        if (!(view instanceof ViewGroup)) return;
++        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++            clear(((ViewGroup) view).getChildAt(i));
++        }
++    }
++
++    /** One place of the list behind. */
++    public static void place(View row) {
++        final Context context = row.getContext();
++        if (!isOn(context)) return;
++        final TextView title = row.findViewById(android.R.id.title);
++        if (title != null) letter(title, 17, 400, ink(context));
++        final TextView about = row.findViewById(android.R.id.summary);
++        if (about != null) letter(about, 13, 400, soft(context));
++        final ImageView icon = row.findViewById(android.R.id.icon);
++        if (icon != null) {
++            icon.setImageTintList(ColorStateList.valueOf(BLUE));
++            row.setBackground(new Line(dp(row, 64), dp(row, 0.33f), isDark(context)));
++        }
++        row.setPadding(dp(row, 20), 0, row.getPaddingEnd(), 0);
++    }
++
++    /** Folders are blue and everything else is a sheet of paper. */
++    public static Drawable icon(Context context, String type, Drawable own) {
++        if (!isOn(context)) return own;
++        final float density = context.getResources().getDisplayMetrics().density;
++        if ("vnd.android.document/directory".equals(type) || "inode/directory".equals(type)) {
++            return new Paper(null, density);
++        }
++        return own == null ? null : new Paper(own, density);
++    }
++
++    private static final class Line extends ColorDrawable {
++        private final int mStart;
++        private final int mThick;
++        private final Paint mPaint = new Paint();
++
++        Line(int start, int thick, boolean dark) {
++            super(Color.TRANSPARENT);
++            mStart = start;
++            mThick = Math.max(1, thick);
++            mPaint.setColor(dark ? 0x99545458 : 0x4A3C3C43);
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            canvas.drawRect(mStart, getBounds().bottom - mThick, getBounds().right,
++                    getBounds().bottom, mPaint);
++        }
++    }
++
++    private abstract static class Drawing extends Drawable {
++        final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++
++        @Override
++        public void setAlpha(int alpha) {
++            mPaint.setAlpha(alpha);
++            invalidateSelf();
++        }
++
++        @Override
++        public void setColorFilter(ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    private static final class Chevron extends Drawing {
++        private final int mSize;
++
++        Chevron(int size, int color) {
++            mSize = size;
++            mPaint.setColor(color);
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++            mPaint.setStrokeJoin(Paint.Join.ROUND);
++            mPaint.setStrokeWidth(size / 10f);
++        }
++
++        @Override
++        public int getIntrinsicWidth() {
++            return mSize;
++        }
++
++        @Override
++        public int getIntrinsicHeight() {
++            return mSize;
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            final float x = getBounds().exactCenterX();
++            final float y = getBounds().exactCenterY();
++            final float unit = mSize / 24f;
++            final Path path = new Path();
++            path.moveTo(x + 3 * unit, y - 8 * unit);
++            path.lineTo(x - 5 * unit, y);
++            path.lineTo(x + 3 * unit, y + 8 * unit);
++            canvas.drawPath(path, mPaint);
++        }
++    }
++
++    /** A folder, or a sheet with a sign in the middle. */
++    private static final class Paper extends Drawing {
++        private final Drawable mSign;
++        private final int mSize;
++
++        Paper(Drawable sign, float density) {
++            mSign = sign;
++            mSize = Math.round(40 * density);
++        }
++
++        @Override
++        public int getIntrinsicWidth() {
++            return mSize;
++        }
++
++        @Override
++        public int getIntrinsicHeight() {
++            return mSize;
++        }
++
++        @Override
++        public void setAlpha(int alpha) {
++            if (mSign != null) mSign.setAlpha(alpha);
++            super.setAlpha(alpha);
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            final int alpha = mPaint.getAlpha();
++            final int saved = canvas.save();
++            canvas.translate(getBounds().left, getBounds().top);
++            final float unit = Math.min(getBounds().width(), getBounds().height()) / 100f;
++            canvas.scale(unit, unit);
++            if (mSign == null) {
++                folder(canvas);
++            } else {
++                sheet(canvas);
++            }
++            mPaint.setShader(null);
++            mPaint.setAlpha(alpha);
++            canvas.restoreToCount(saved);
++        }
++
++        private void folder(Canvas canvas) {
++            final Path back = new Path();
++            back.moveTo(4, 24);
++            back.quadTo(4, 15, 13, 15);
++            back.lineTo(33, 15);
++            back.quadTo(38, 15, 41, 18);
++            back.lineTo(45, 22);
++            back.lineTo(88, 22);
++            back.quadTo(96, 22, 96, 30);
++            back.lineTo(96, 60);
++            back.lineTo(4, 60);
++            back.close();
++            mPaint.setShader(new LinearGradient(0, 15, 0, 50, 0xFF3FA9EE, 0xFF2E95DF,
++                    Shader.TileMode.CLAMP));
++            canvas.drawPath(back, mPaint);
++            mPaint.setShader(new LinearGradient(0, 32, 0, 88, 0xFF7CD0FB, 0xFF48B2F4,
++                    Shader.TileMode.CLAMP));
++            canvas.drawRoundRect(4, 32, 96, 87, 8, 8, mPaint);
++        }
++
++        private void sheet(Canvas canvas) {
++            final Path page = new Path();
++            page.moveTo(24, 6);
++            page.lineTo(62, 6);
++            page.lineTo(84, 28);
++            page.lineTo(84, 88);
++            page.quadTo(84, 94, 78, 94);
++            page.lineTo(22, 94);
++            page.quadTo(16, 94, 16, 88);
++            page.lineTo(16, 12);
++            page.quadTo(16, 6, 22, 6);
++            page.close();
++            mPaint.setShader(null);
++            final int alpha = mPaint.getAlpha();
++            mPaint.setColor(0xFFFFFFFF);
++            mPaint.setAlpha(alpha);
++            canvas.drawPath(page, mPaint);
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeWidth(1);
++            mPaint.setColor(0xFFC6C6C8);
++            mPaint.setAlpha(alpha);
++            canvas.drawPath(page, mPaint);
++            mPaint.setStyle(Paint.Style.FILL);
++            final Path fold = new Path();
++            fold.moveTo(62, 6);
++            fold.lineTo(62, 23);
++            fold.quadTo(62, 28, 67, 28);
++            fold.lineTo(84, 28);
++            fold.close();
++            mPaint.setColor(0xFFE1E1E6);
++            mPaint.setAlpha(alpha);
++            canvas.drawPath(fold, mPaint);
++            mSign.setBounds(32, 42, 68, 78);
++            mSign.draw(canvas);
++        }
++    }
++}

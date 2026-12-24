@@ -1,3 +1,15 @@
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index e45bc1b23bf..837fa6fe280 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -24,6 +24,7 @@
+     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
++    <uses-permission android:name="android.permission.CONTROL_DISPLAY_BRIGHTNESS" />
+     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+     <uses-permission android:name="android.permission.DEVICE_POWER" />
+     <uses-permission android:name="android.permission.CHANGE_CONFIGURATION" />
 diff --git a/res/drawable/search_bar_selected_background.xml b/res/drawable/search_bar_selected_background.xml
 index a1299c5969b..2c319d62ac6 100644
 --- a/res/drawable/search_bar_selected_background.xml
@@ -9,6 +21,149 @@ index a1299c5969b..2c319d62ac6 100644
 -    <item android:drawable="@color/settingslib_materialColorSurfaceContainerLowest"/>
 +    <item android:drawable="@color/settingslib_materialColorSurfaceBright"/>
  </ripple>
+diff --git a/res/layout/angel_head.xml b/res/layout/angel_head.xml
+new file mode 100644
+index 00000000000..51cad35b496
+--- /dev/null
++++ b/res/layout/angel_head.xml
+@@ -0,0 +1,37 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:gravity="center_horizontal"
++    android:orientation="vertical"
++    android:paddingStart="20dp"
++    android:paddingEnd="20dp"
++    android:paddingTop="18dp"
++    android:paddingBottom="18dp">
++
++    <ImageView
++        android:id="@+id/angel_head_icon"
++        android:layout_width="58dp"
++        android:layout_height="58dp"
++        android:contentDescription="@null"
++        android:scaleType="fitCenter" />
++
++    <TextView
++        android:id="@+id/angel_head_title"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:textAlignment="center"
++        android:layout_marginTop="10dp"
++        android:textColor="?android:attr/textColorPrimary"
++        android:textSize="22sp" />
++
++    <TextView
++        android:id="@+id/angel_head_text"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:textAlignment="center"
++        android:layout_marginTop="3dp"
++        android:textColor="?android:attr/textColorPrimary"
++        android:textSize="15sp" />
++</LinearLayout>
+diff --git a/res/values-es/angel_strings.xml b/res/values-es/angel_strings.xml
+new file mode 100644
+index 00000000000..24aa16bd04c
+--- /dev/null
++++ b/res/values-es/angel_strings.xml
+@@ -0,0 +1,44 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="angel_general">General</string>
++    <string name="angel_standby">En reposo</string>
++    <string name="angel_control">Centro de control</string>
++    <string name="angel_home_screen">Pantalla de inicio y biblioteca de apps</string>
++    <string name="angel_focus">Modos de concentración</string>
++    <string name="angel_hotspot">Punto de acceso personal</string>
++    <string name="angel_connected">Conectada</string>
++    <string name="angel_sounds">Sonidos y vibraciones</string>
++    <string name="angel_display">Pantalla y brillo</string>
++    <string name="angel_looks">Aspecto</string>
++    <string name="angel_light">Claro</string>
++    <string name="angel_dark">Oscuro</string>
++    <string name="angel_automatic">Automático</string>
++    <string name="angel_about_general">Gestiona los ajustes y las preferencias generales, como las actualizaciones, el idioma, los gestos, las copias de seguridad y más.</string>
++    <string name="angel_about_accessibility">Personaliza el teléfono de la forma que mejor te funcione con opciones de visión, movilidad, audición y habla.</string>
++    <string name="angel_about_notifications">Elige qué apps pueden enviarte notificaciones, cómo se ven y cuándo pueden avisarte.</string>
++    <string name="angel_about_sound">Ajusta el volumen de cada cosa, el tono de llamada y la forma en que vibra el teléfono.</string>
++    <string name="angel_about_focus">Silencia el teléfono y deja pasar solo a las personas y las apps que importan en cada momento.</string>
++    <string name="angel_about_apps">Consulta tus apps, elige cuáles se usan por defecto y qué puede hacer cada una.</string>
++    <string name="angel_about_privacy">Controla qué apps pueden acceder a tus datos, la cámara, el micrófono y más.</string>
++    <string name="angel_about_location">Elige qué apps pueden saber dónde estás y cuándo.</string>
++    <string name="angel_about_bluetooth">Conecta accesorios para actividades como escuchar música, hacer llamadas o jugar.</string>
++    <string name="angel_my_devices">Mis dispositivos</string>
++    <string name="angel_other_devices">Otros dispositivos</string>
++    <string name="angel_discoverable">Este teléfono es visible como «%1$s» mientras los ajustes de Bluetooth están abiertos.</string>
++    <string name="angel_bluetooth_off">Compartir cerca y encontrar tus accesorios funciona mejor con el Bluetooth activado.</string>
++    <string name="angel_connecting">Conectando…</string>
++    <string name="angel_connected_device">Conectado</string>
++    <string name="angel_not_connected">No conectado</string>
++    <string name="angel_about_wifi">Conéctate a una red Wi-Fi, consulta las redes disponibles y gestiona cómo se une el teléfono a ellas y a los puntos de acceso cercanos.</string>
++    <string name="angel_about">Información</string>
++    <string name="angel_update">Actualización de software</string>
++    <string name="angel_reset">Transferir o restablecer el teléfono</string>
++    <string name="angel_off">Apagar</string>
++    <string name="angel_cellular">Datos móviles</string>
++    <string name="angel_wallpaper">Fondo de pantalla</string>
++    <string name="angel_passcode">Huella y código</string>
++    <string name="angel_sos">Emergencia SOS</string>
++    <string name="angel_privacy">Privacidad y seguridad</string>
++    <string name="angel_passwords">Contraseñas</string>
++    <string name="angel_owner">Cuentas, copias de seguridad y más</string>
++</resources>
+diff --git a/res/values/angel_strings.xml b/res/values/angel_strings.xml
+new file mode 100644
+index 00000000000..da04678ea48
+--- /dev/null
++++ b/res/values/angel_strings.xml
+@@ -0,0 +1,44 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="angel_general">General</string>
++    <string name="angel_standby">StandBy</string>
++    <string name="angel_control">Control Center</string>
++    <string name="angel_home_screen">Home Screen &amp; App Library</string>
++    <string name="angel_focus">Focus</string>
++    <string name="angel_hotspot">Personal Hotspot</string>
++    <string name="angel_connected">Connected</string>
++    <string name="angel_sounds">Sounds &amp; Haptics</string>
++    <string name="angel_display">Display &amp; Brightness</string>
++    <string name="angel_looks">Appearance</string>
++    <string name="angel_light">Light</string>
++    <string name="angel_dark">Dark</string>
++    <string name="angel_automatic">Automatic</string>
++    <string name="angel_about_general">Manage your overall setup and preferences, such as software updates, languages, gestures, backups and more.</string>
++    <string name="angel_about_accessibility">Personalize your phone in ways that work best for you with features for vision, mobility, hearing and speech.</string>
++    <string name="angel_about_notifications">Choose which apps can send you notifications, how they look and when they can reach you.</string>
++    <string name="angel_about_sound">Set the volume of each thing, the ringtone and how the phone vibrates.</string>
++    <string name="angel_about_focus">Silence the phone and let through only the people and the apps that matter at each moment.</string>
++    <string name="angel_about_apps">See your apps, choose the ones used by default and what each of them may do.</string>
++    <string name="angel_about_privacy">Control which apps can access your data, the camera, the microphone and more.</string>
++    <string name="angel_about_location">Choose which apps can know where you are, and when.</string>
++    <string name="angel_about_bluetooth">Connect to accessories you can use for activities such as streaming music, making phone calls and gaming.</string>
++    <string name="angel_my_devices">My devices</string>
++    <string name="angel_other_devices">Other devices</string>
++    <string name="angel_discoverable">This phone is discoverable as “%1$s” while Bluetooth Settings is open.</string>
++    <string name="angel_bluetooth_off">Sharing nearby and finding your accessories work better with Bluetooth on.</string>
++    <string name="angel_connecting">Connecting…</string>
++    <string name="angel_connected_device">Connected</string>
++    <string name="angel_not_connected">Not connected</string>
++    <string name="angel_about_wifi">Connect to Wi-Fi, view available networks, and manage settings for joining networks and nearby hotspots.</string>
++    <string name="angel_about">About</string>
++    <string name="angel_update">Software Update</string>
++    <string name="angel_reset">Transfer or Reset Phone</string>
++    <string name="angel_off">Shut Down</string>
++    <string name="angel_cellular">Cellular</string>
++    <string name="angel_wallpaper">Wallpaper</string>
++    <string name="angel_passcode">Fingerprint &amp; Passcode</string>
++    <string name="angel_sos">Emergency SOS</string>
++    <string name="angel_privacy">Privacy &amp; Security</string>
++    <string name="angel_passwords">Passwords</string>
++    <string name="angel_owner">Accounts, backup and more</string>
++</resources>
 diff --git a/res/xml/my_device_info.xml b/res/xml/my_device_info.xml
 index 9148a9d23f1..ec976c64b56 100644
 --- a/res/xml/my_device_info.xml
@@ -29,6 +184,76 @@ index 9148a9d23f1..ec976c64b56 100644
          <!-- Lineage version -->
          <Preference
              android:key="lineage_os_version"
+diff --git a/src/com/android/settings/SettingsActivity.java b/src/com/android/settings/SettingsActivity.java
+index a369a9b67e1..86dc74fda72 100644
+--- a/src/com/android/settings/SettingsActivity.java
++++ b/src/com/android/settings/SettingsActivity.java
+@@ -527,6 +527,19 @@ public class SettingsActivity extends SettingsBaseActivity
+ 
+     @VisibleForTesting
+     void launchSettingFragment(String initialFragmentName, Intent intent) {
++        if (initialFragmentName != null
++                && android.provider.Settings.ACTION_BLUETOOTH_SETTINGS.equals(intent.getAction())
++                && android.provider.Settings.Secure.getInt(
++                        getContentResolver(), "angel_home_ios", 0) == 1) {
++            new com.android.settings.core.SubSettingLauncher(this)
++                    .setDestination(com.android.settings.homepage.AngelBluetooth.class.getName())
++                    .setTitleRes(R.string.bluetooth_settings_title)
++                    .setSourceMetricsCategory(
++                            android.app.settings.SettingsEnums.BLUETOOTH_FRAGMENT)
++                    .launch();
++            finish();
++            return;
++        }
+         if (initialFragmentName != null) {
+             if (SettingsActivityUtil.launchSpaActivity(this, initialFragmentName, intent)) {
+                 finish();
+diff --git a/src/com/android/settings/core/RoundCornerPreferenceAdapter.java b/src/com/android/settings/core/RoundCornerPreferenceAdapter.java
+index 6c46d294c55..7939a0770b8 100644
+--- a/src/com/android/settings/core/RoundCornerPreferenceAdapter.java
++++ b/src/com/android/settings/core/RoundCornerPreferenceAdapter.java
+@@ -28,6 +28,7 @@ import androidx.preference.PreferenceGroup;
+ import androidx.preference.PreferenceGroupAdapter;
+ import androidx.preference.PreferenceViewHolder;
+ 
++import com.android.settingslib.widget.AngelRows;
+ import com.android.settingslib.widget.SettingsThemeHelper;
+ import com.android.settingslib.widget.theme.R;
+ 
+@@ -71,6 +72,20 @@ public class RoundCornerPreferenceAdapter extends PreferenceGroupAdapter {
+     public void onBindViewHolder(@NonNull PreferenceViewHolder holder, int position) {
+         super.onBindViewHolder(holder, position);
+         updateBackground(holder, position);
++        dressAngelRow(holder, position);
++    }
++
++    /** Again after anything that puts a background of its own. */
++    protected void dressAngelRow(PreferenceViewHolder holder, int position) {
++        if (!AngelRows.isOn(mPreferenceGroup.getContext())) return;
++        final int corners = mRoundCornerMappingList.get(position);
++        final boolean top = (corners & ROUND_CORNER_TOP) != 0;
++        final boolean bottom = (corners & ROUND_CORNER_BOTTOM) != 0;
++        AngelRows.INSTANCE.dress(holder, getItem(position),
++                (corners & ROUND_CORNER_CENTER) == 0 ? 0
++                        : top && bottom ? android.R.attr.state_single
++                        : top ? android.R.attr.state_first
++                        : bottom ? android.R.attr.state_last : android.R.attr.state_middle);
+     }
+ 
+     protected @DrawableRes int getRoundCornerDrawableRes(int position, boolean isSelected) {
+diff --git a/src/com/android/settings/dashboard/DashboardFragment.java b/src/com/android/settings/dashboard/DashboardFragment.java
+index b55de4b7446..53acd3b9553 100644
+--- a/src/com/android/settings/dashboard/DashboardFragment.java
++++ b/src/com/android/settings/dashboard/DashboardFragment.java
+@@ -210,6 +210,8 @@ public abstract class DashboardFragment extends SettingsPreferenceFragment
+     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
+         checkUiBlocker(mControllers);
+         refreshAllPreferences(getLogTag());
++        com.android.settings.homepage.AngelHead.add(
++                getPrefContext(), getPreferenceScreen(), getClass().getName());
+         mControllers.stream()
+                 .map(controller -> (Preference) findPreference(controller.getPreferenceKey()))
+                 .filter(Objects::nonNull)
 diff --git a/src/com/android/settings/deviceinfo/firmwareversion/AngelVersionPreferenceController.java b/src/com/android/settings/deviceinfo/firmwareversion/AngelVersionPreferenceController.java
 new file mode 100644
 index 00000000000..eea434dfc31
@@ -100,3 +325,1713 @@ index 00000000000..eea434dfc31
 +        return true;
 +    }
 +}
+diff --git a/src/com/android/settings/homepage/AngelBluetooth.java b/src/com/android/settings/homepage/AngelBluetooth.java
+new file mode 100644
+index 00000000000..90ba088fd92
+--- /dev/null
++++ b/src/com/android/settings/homepage/AngelBluetooth.java
+@@ -0,0 +1,271 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.homepage;
++
++import android.app.settings.SettingsEnums;
++import android.bluetooth.BluetoothAdapter;
++import android.bluetooth.BluetoothDevice;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.os.Bundle;
++import android.widget.ImageView;
++
++import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++import androidx.preference.PreferenceGroup;
++import androidx.preference.PreferenceScreen;
++import androidx.preference.PreferenceViewHolder;
++import androidx.preference.SwitchPreferenceCompat;
++
++import com.android.settings.R;
++import com.android.settings.SettingsPreferenceFragment;
++import com.android.settings.bluetooth.BluetoothDeviceDetailsFragment;
++import com.android.settings.bluetooth.Utils;
++import com.android.settings.core.SubSettingLauncher;
++import com.android.settings.widget.GearPreference;
++import com.android.settingslib.bluetooth.BluetoothCallback;
++import com.android.settingslib.bluetooth.CachedBluetoothDevice;
++import com.android.settingslib.bluetooth.LocalBluetoothManager;
++import com.android.settingslib.widget.FooterPreference;
++import com.android.settingslib.widget.UntitledPreferenceCategory;
++
++import java.util.ArrayList;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Set;
++
++/** Bluetooth in one page: its switch, the devices of the phone and the ones that are around. */
++public final class AngelBluetooth extends SettingsPreferenceFragment
++        implements BluetoothCallback {
++    private static final int BLUE = 0xFF0A84FF;
++
++    private LocalBluetoothManager mManager;
++    private SwitchPreferenceCompat mSwitch;
++    private FooterPreference mName;
++    private PreferenceCategory mMine;
++    private PreferenceCategory mOthers;
++    private final Runnable mFill = this::fill;
++
++    @Override
++    public int getMetricsCategory() {
++        return SettingsEnums.BLUETOOTH_FRAGMENT;
++    }
++
++    @Override
++    public void onCreate(Bundle state) {
++        super.onCreate(state);
++        final Context context = getPrefContext();
++        mManager = Utils.getLocalBtManager(getContext());
++        final PreferenceScreen screen = getPreferenceManager().createPreferenceScreen(context);
++        setPreferenceScreen(screen);
++        AngelHead.add(context, screen, getClass().getName());
++
++        final PreferenceCategory top = new UntitledPreferenceCategory(context);
++        top.setKey("angel_bluetooth_top");
++        top.setOrder(1);
++        screen.addPreference(top);
++        mSwitch = new SwitchPreferenceCompat(context);
++        mSwitch.setKey("angel_bluetooth_switch");
++        mSwitch.setPersistent(false);
++        mSwitch.setTitle(R.string.bluetooth_settings_title);
++        mSwitch.setOnPreferenceChangeListener((preference, value) -> mManager != null
++                && mManager.getBluetoothAdapter().setBluetoothEnabled((Boolean) value));
++        top.addPreference(mSwitch);
++
++        mName = new FooterPreference(context);
++        mName.setKey("angel_bluetooth_name");
++        mName.setIconVisibility(android.view.View.GONE);
++        // Alone in its group, or it would go to the end of the page.
++        final PreferenceCategory words = new UntitledPreferenceCategory(context);
++        words.setKey("angel_bluetooth_words");
++        words.setOrder(2);
++        screen.addPreference(words);
++        words.addPreference(mName);
++        mMine = category(screen, "angel_bluetooth_mine", R.string.angel_my_devices, 3);
++        mOthers = category(screen, "angel_bluetooth_others", R.string.angel_other_devices, 4);
++    }
++
++    private PreferenceCategory category(PreferenceScreen screen, String key, int title,
++            int order) {
++        final PreferenceCategory group = new PreferenceCategory(getPrefContext());
++        group.setKey(key);
++        group.setTitle(title);
++        group.setVisible(false);
++        group.setOrder(order);
++        screen.addPreference(group);
++        return group;
++    }
++
++    @Override
++    public void onStart() {
++        super.onStart();
++        requireActivity().setTitle(R.string.bluetooth_settings_title);
++        if (mManager == null) return;
++        mManager.setForegroundActivity(getActivity());
++        mManager.getEventManager().registerCallback(this);
++        look();
++        fill();
++    }
++
++    @Override
++    public void onStop() {
++        super.onStop();
++        requireView().removeCallbacks(mFill);
++        if (mManager == null) return;
++        mManager.getEventManager().unregisterCallback(this);
++        mManager.getBluetoothAdapter().stopScanning();
++        mManager.setForegroundActivity(null);
++    }
++
++    private boolean isOn() {
++        return mManager != null
++                && mManager.getBluetoothAdapter().getState() == BluetoothAdapter.STATE_ON;
++    }
++
++    private void look() {
++        if (isOn()) mManager.getBluetoothAdapter().startScanning(true);
++    }
++
++    /** Many things change at once, and the page is only written after all of them. */
++    private void soon() {
++        if (getView() == null) return;
++        getView().removeCallbacks(mFill);
++        getView().postDelayed(mFill, 120);
++    }
++
++    private void fill() {
++        if (getContext() == null || mManager == null) return;
++        final int state = mManager.getBluetoothAdapter().getState();
++        mSwitch.setChecked(state == BluetoothAdapter.STATE_ON
++                || state == BluetoothAdapter.STATE_TURNING_ON);
++        final BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
++        final String name = adapter == null ? null : adapter.getName();
++        mName.setTitle(isOn() && name != null
++                ? getString(R.string.angel_discoverable, name)
++                : getString(R.string.angel_bluetooth_off));
++        final List<CachedBluetoothDevice> mine = new ArrayList<>();
++        final List<CachedBluetoothDevice> others = new ArrayList<>();
++        if (isOn()) {
++            for (CachedBluetoothDevice device
++                    : mManager.getCachedDeviceManager().getCachedDevicesCopy()) {
++                if (device.getBondState() == BluetoothDevice.BOND_BONDED) {
++                    mine.add(device);
++                } else if (device.hasHumanReadableName()) {
++                    others.add(device);
++                }
++            }
++        }
++        write(mMine, mine, true);
++        write(mOthers, others, false);
++        mMine.setVisible(!mine.isEmpty());
++        mOthers.setVisible(isOn());
++    }
++
++    /** The rows that are already there stay, so that nothing moves under the finger. */
++    private void write(PreferenceGroup group, List<CachedBluetoothDevice> devices, boolean mine) {
++        final Set<String> kept = new HashSet<>();
++        for (CachedBluetoothDevice device : devices) kept.add(device.getAddress());
++        for (int i = group.getPreferenceCount() - 1; i >= 0; i--) {
++            if (!kept.contains(group.getPreference(i).getKey())) {
++                group.removePreference(group.getPreference(i));
++            }
++        }
++        for (CachedBluetoothDevice device : devices) {
++            Row row = group.findPreference(device.getAddress());
++            if (row == null) {
++                row = new Row(getPrefContext());
++                row.setKey(device.getAddress());
++                row.setPersistent(false);
++                row.getExtras().putBoolean(AngelTop.VALUE, true);
++                row.setOrder(group.getPreferenceCount());
++                row.setOnPreferenceClickListener(p -> {
++                    touch(device);
++                    return true;
++                });
++                if (mine) row.setOnGearClickListener(p -> open(device));
++                group.addPreference(row);
++            }
++            row.setTitle(device.getName());
++            row.setSummary(!mine
++                    ? (device.getBondState() == BluetoothDevice.BOND_BONDING
++                            ? getText(R.string.angel_connecting) : null)
++                    : device.isConnected() ? getText(R.string.angel_connected_device)
++                    : device.isBusy() ? getText(R.string.angel_connecting)
++                    : getText(R.string.angel_not_connected));
++        }
++    }
++
++    private void touch(CachedBluetoothDevice device) {
++        if (device.getBondState() == BluetoothDevice.BOND_NONE) {
++            mManager.getBluetoothAdapter().stopScanning();
++            device.startPairing();
++        } else if (device.isConnected()) {
++            open(device);
++        } else {
++            device.connect();
++        }
++        soon();
++    }
++
++    private void open(CachedBluetoothDevice device) {
++        final Bundle what = new Bundle();
++        what.putString("device_address", device.getAddress());
++        new SubSettingLauncher(getContext())
++                .setDestination(BluetoothDeviceDetailsFragment.class.getName())
++                .setArguments(what)
++                .setTitleRes(R.string.device_details_title)
++                .setSourceMetricsCategory(getMetricsCategory())
++                .launch();
++    }
++
++    @Override
++    public void onBluetoothStateChanged(int state) {
++        look();
++        soon();
++    }
++
++    @Override
++    public void onDeviceAdded(CachedBluetoothDevice device) {
++        soon();
++    }
++
++    @Override
++    public void onDeviceDeleted(CachedBluetoothDevice device) {
++        soon();
++    }
++
++    @Override
++    public void onDeviceBondStateChanged(CachedBluetoothDevice device, int state) {
++        if (state != BluetoothDevice.BOND_BONDING) look();
++        soon();
++    }
++
++    @Override
++    public void onConnectionStateChanged(CachedBluetoothDevice device, int state) {
++        soon();
++    }
++
++    @Override
++    public void onAclConnectionStateChanged(CachedBluetoothDevice device, int state) {
++        soon();
++    }
++
++    /** A device, with the round "i" that opens what is known of it. */
++    private static final class Row extends GearPreference {
++        Row(Context context) {
++            super(context, null);
++        }
++
++        @Override
++        public void onBindViewHolder(PreferenceViewHolder holder) {
++            super.onBindViewHolder(holder);
++            if (holder.findViewById(R.id.settings_button) instanceof ImageView sign) {
++                sign.setImageResource(R.drawable.ic_info_outline_24dp);
++                sign.setImageTintList(ColorStateList.valueOf(BLUE));
++            }
++        }
++    }
++}
+diff --git a/src/com/android/settings/homepage/AngelHead.java b/src/com/android/settings/homepage/AngelHead.java
+new file mode 100644
+index 00000000000..820347304f5
+--- /dev/null
++++ b/src/com/android/settings/homepage/AngelHead.java
+@@ -0,0 +1,146 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.homepage;
++
++import android.content.Context;
++import android.graphics.Typeface;
++import android.provider.Settings;
++import android.view.LayoutInflater;
++import android.view.View;
++import android.widget.ImageView;
++import android.widget.TextView;
++
++import androidx.preference.PreferenceScreen;
++
++import com.android.settings.R;
++import com.android.settingslib.widget.LayoutPreference;
++import com.android.settingslib.widget.UntitledPreferenceCategory;
++
++/** The card on top of the main pages: what the page is, and what it is for. */
++public final class AngelHead {
++    private static final int FIRST = -100000;
++
++    private AngelHead() {}
++
++    /** Puts it on [screen], if the theme is worn and [page] is one of those that have it. */
++    public static void add(Context context, PreferenceScreen screen, String page) {
++        if (screen == null || Settings.Secure.getInt(
++                context.getContentResolver(), "angel_home_ios", 0) != 1) {
++            return;
++        }
++        if (page.endsWith(".DisplaySettings")) {
++            AngelLooks.add(context, screen);
++            return;
++        }
++        if (page.endsWith(".SystemDashboardFragment")) AngelGeneral.arrange(context, screen);
++        if (page.endsWith(".MyDeviceInfoFragment")) name(context, R.string.angel_about);
++        final int[] what = of(page.substring(page.lastIndexOf('.') + 1));
++        if (what == null) return;
++        final View view = LayoutInflater.from(context).inflate(R.layout.angel_head, null);
++        final ImageView icon = view.findViewById(R.id.angel_head_icon);
++        if (what[0] == R.drawable.ic_settings_bluetooth
++                || what[0] == R.drawable.ic_wifi_signal_4) {
++            icon.setImageDrawable(AngelTop.icon(context, what[0], 0xFF0A84FF));
++        } else {
++            icon.setImageResource(what[0]);
++        }
++        final TextView title = view.findViewById(R.id.angel_head_title);
++        title.setText(what[1]);
++        title.setTypeface(font(700));
++        title.setAccessibilityHeading(true);
++        final TextView words = view.findViewById(R.id.angel_head_text);
++        words.setText(what[2]);
++        words.setTypeface(font(400));
++        if (what[1] == R.string.angel_general || what[1] == R.string.angel_focus
++                || what[1] == R.string.angel_sounds) {
++            name(context, what[1]);
++        }
++        if (what[1] == R.string.wifi_settings) {
++            name(context, what[1]);
++            // The mobile data has its own page, so here it comes after the rest.
++            final androidx.preference.Preference mobile =
++                    screen.findPreference("provider_model_mobile_network");
++            if (mobile != null) mobile.setOrder(-FIRST);
++        }
++        final boolean dark = (context.getResources().getConfiguration().uiMode
++                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
++                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
++        final android.graphics.drawable.GradientDrawable plate =
++                new android.graphics.drawable.GradientDrawable();
++        plate.setColor(dark ? 0xFF1C1C1E : 0xFFFFFFFF);
++        plate.setCornerRadius(26 * context.getResources().getDisplayMetrics().density);
++        view.setBackground(plate);
++        // It says the same as the introduction that some pages bring.
++        for (int i = 0; i < screen.getPreferenceCount(); i++) {
++            if (screen.getPreference(i)
++                    instanceof com.android.settingslib.widget.TopIntroPreference) {
++                screen.getPreference(i).setVisible(false);
++            }
++        }
++        final UntitledPreferenceCategory group = new UntitledPreferenceCategory(context);
++        group.setKey("angel_head_group");
++        group.setOrder(FIRST);
++        screen.addPreference(group);
++        final LayoutPreference card = new LayoutPreference(context, view);
++        card.setKey("angel_head");
++        card.setSelectable(false);
++        group.addPreference(card);
++    }
++
++    /** The page calls itself in another way. */
++    static void name(Context context, int title) {
++        Context inner = context;
++        while (inner instanceof android.content.ContextWrapper) {
++            if (inner instanceof android.app.Activity activity) {
++                activity.setTitle(title);
++                // The page writes its own once it has all its rows.
++                activity.getWindow().getDecorView().post(() -> activity.setTitle(title));
++                return;
++            }
++            inner = ((android.content.ContextWrapper) inner).getBaseContext();
++        }
++    }
++
++    private static Typeface font(int weight) {
++        return Typeface.create(Typeface.create("angel-inter", Typeface.NORMAL), weight, false);
++    }
++
++    /** Its icon, its title and its words. */
++    private static int[] of(String page) {
++        switch (page) {
++            case "SystemDashboardFragment":
++                return new int[] {R.drawable.ic_homepage_system_dashboard, R.string.angel_general,
++                        R.string.angel_about_general};
++            case "AccessibilitySettings":
++                return new int[] {R.drawable.ic_homepage_accessibility,
++                        R.string.accessibility_settings, R.string.angel_about_accessibility};
++            case "ConfigureNotificationSettings":
++                return new int[] {R.drawable.ic_homepage_notification,
++                        R.string.configure_notification_settings,
++                        R.string.angel_about_notifications};
++            case "SoundSettings":
++                return new int[] {R.drawable.ic_homepage_sound, R.string.angel_sounds,
++                        R.string.angel_about_sound};
++            case "ZenModesListFragment":
++                return new int[] {R.drawable.ic_homepage_modes, R.string.angel_focus,
++                        R.string.angel_about_focus};
++            case "AngelBluetooth":
++                return new int[] {R.drawable.ic_settings_bluetooth,
++                        R.string.bluetooth_settings_title, R.string.angel_about_bluetooth};
++            case "AppDashboardFragment":
++                return new int[] {R.drawable.ic_homepage_apps, R.string.apps_dashboard_title,
++                        R.string.angel_about_apps};
++            case "PrivacyDashboardFragment":
++                return new int[] {R.drawable.ic_homepage_privacy, R.string.privacy_dashboard_title,
++                        R.string.angel_about_privacy};
++            case "NetworkProviderSettings":
++                return new int[] {R.drawable.ic_wifi_signal_4, R.string.wifi_settings,
++                        R.string.angel_about_wifi};
++            default:
++                return null;
++        }
++    }
++}
+diff --git a/src/com/android/settings/homepage/AngelHome.java b/src/com/android/settings/homepage/AngelHome.java
+new file mode 100644
+index 00000000000..9eb29c3aa63
+--- /dev/null
++++ b/src/com/android/settings/homepage/AngelHome.java
+@@ -0,0 +1,147 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.homepage;
++
++import android.app.Activity;
++import android.content.res.Configuration;
++import android.content.res.ColorStateList;
++import android.graphics.Color;
++import android.graphics.Typeface;
++import android.graphics.drawable.GradientDrawable;
++import android.provider.Settings;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import androidx.coordinatorlayout.widget.CoordinatorLayout;
++import androidx.core.graphics.Insets;
++import androidx.core.widget.NestedScrollView;
++
++import com.android.settings.R;
++
++import com.google.android.material.card.MaterialCardView;
++
++/**
++ * The first page of Settings as iOS has it, while its theme is worn: a large title that goes away
++ * with the list, and the search in a capsule that floats over the end of the screen.
++ */
++final class AngelHome {
++    private static final String TITLE = "angel_title";
++    private static final String FADE = "angel_fade";
++
++    private AngelHome() {}
++
++    static boolean isOn(Activity activity) {
++        return Settings.Secure.getInt(activity.getContentResolver(), "angel_home_ios", 0) == 1;
++    }
++
++    private static int dp(Activity activity, float value) {
++        return (int) (value * activity.getResources().getDisplayMetrics().density);
++    }
++
++    private static Typeface font(int weight) {
++        return Typeface.create(Typeface.create("angel-inter", Typeface.NORMAL), weight, false);
++    }
++
++    static void dress(Activity activity) {
++        if (!isOn(activity)) return;
++        final boolean dark = (activity.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++        final int ink = dark ? Color.WHITE : Color.BLACK;
++        final int grey = dark ? 0x99EBEBF5 : 0x993C3C43;
++
++        final LinearLayout list = activity.findViewById(R.id.homepage_container);
++        final TextView title = new TextView(activity);
++        title.setTag(TITLE);
++        title.setText(R.string.settings_label);
++        title.setTextSize(34);
++        title.setTextColor(ink);
++        title.setTypeface(font(700));
++        title.setAccessibilityHeading(true);
++        list.addView(title, 0);
++
++        // The list goes from one end of the screen to the other, under the search.
++        final NestedScrollView scroll = activity.findViewById(R.id.main_content_scrollable_container);
++        final CoordinatorLayout.LayoutParams whole =
++                (CoordinatorLayout.LayoutParams) scroll.getLayoutParams();
++        whole.setBehavior(null);
++        scroll.setLayoutParams(whole);
++        scroll.setClipToPadding(false);
++        scroll.setVerticalScrollBarEnabled(false);
++        scroll.setPadding(0, 0, 0, dp(activity, 84));
++
++        final View bar = activity.findViewById(R.id.app_bar);
++        final CoordinatorLayout.LayoutParams low =
++                (CoordinatorLayout.LayoutParams) bar.getLayoutParams();
++        low.setBehavior(null);
++        low.gravity = Gravity.BOTTOM;
++        bar.setLayoutParams(low);
++        bar.setBackgroundColor(Color.TRANSPARENT);
++
++        final ViewGroup container = activity.findViewById(R.id.app_bar_container);
++        container.setBackgroundColor(Color.TRANSPARENT);
++        final View search = activity.findViewById(R.id.search_action_bar);
++        search.setMinimumHeight(dp(activity, 48));
++        search.setPadding(dp(activity, 16), 0, dp(activity, 16), 0);
++        search.setBackground(null);
++        if (search.getParent() instanceof MaterialCardView) {
++            final MaterialCardView card = (MaterialCardView) search.getParent();
++            card.setRadius(dp(activity, 24));
++            card.setCardBackgroundColor(dark ? 0xF22C2C2E : 0xF2FFFFFF);
++            card.setStrokeColor(ColorStateList.valueOf(dark ? 0x33FFFFFF : 0x14000000));
++            card.setCardElevation(dp(activity, 3));
++        }
++        final TextView words = activity.findViewById(R.id.search_bar_title);
++        words.setTextSize(17);
++        words.setTextColor(grey);
++        words.setTypeface(font(400));
++        final ImageView glass = activity.findViewById(R.id.imageView);
++        if (glass != null) glass.setImageTintList(ColorStateList.valueOf(grey));
++
++        // What passes behind the clock fades away.
++        final int ground = com.android.settings.Utils.getColorAttrDefaultColor(
++                activity, android.R.attr.colorBackground);
++        final TextView fade = new TextView(activity);
++        fade.setTag(FADE);
++        // Once the large title is gone, a small one takes its place in there.
++        fade.setText(R.string.settings_label);
++        fade.setTextSize(17);
++        fade.setTextColor(ink);
++        fade.setTypeface(font(600));
++        fade.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
++        fade.setPadding(0, 0, 0, dp(activity, 20));
++        fade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        fade.setAlpha(0);
++        scroll.getViewTreeObserver().addOnScrollChangedListener(() -> {
++            final float gone = (scroll.getScrollY() - dp(activity, 34)) / (float) dp(activity, 22);
++            fade.setAlpha(Math.max(0, Math.min(1, gone)));
++        });
++        fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
++                new int[] {ground, ground & 0xF7FFFFFF, ground & 0xE6FFFFFF, ground & 0x00FFFFFF}));
++        final CoordinatorLayout root = activity.findViewById(R.id.settings_homepage_container);
++        root.addView(fade, new CoordinatorLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 40)));
++    }
++
++    /** Returns whether the room for the bars of the system is already taken care of. */
++    static boolean onInsets(Activity activity, Insets insets) {
++        final View root = activity.findViewById(R.id.settings_homepage_container);
++        final View title = root == null ? null : root.findViewWithTag(TITLE);
++        if (title == null) return false;
++        title.setPadding(dp(activity, 20), insets.top + dp(activity, 40), dp(activity, 20),
++                dp(activity, 8));
++        final View container = activity.findViewById(R.id.app_bar_container);
++        container.setPadding(dp(activity, 28), 0, dp(activity, 28), dp(activity, 10));
++        final View fade = root.findViewWithTag(FADE);
++        final ViewGroup.LayoutParams size = fade.getLayoutParams();
++        size.height = insets.top + dp(activity, 54);
++        fade.setLayoutParams(size);
++        return true;
++    }
++}
+diff --git a/src/com/android/settings/homepage/AngelLooks.java b/src/com/android/settings/homepage/AngelLooks.java
+new file mode 100644
+index 00000000000..a6e894543d9
+--- /dev/null
++++ b/src/com/android/settings/homepage/AngelLooks.java
+@@ -0,0 +1,528 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.homepage;
++
++import android.app.UiModeManager;
++import android.content.Context;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.LinearGradient;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.RectF;
++import android.graphics.Shader;
++import android.graphics.Typeface;
++import android.graphics.drawable.GradientDrawable;
++import android.hardware.display.BrightnessInfo;
++import android.hardware.display.DisplayManager;
++import android.view.Gravity;
++import android.view.MotionEvent;
++import android.view.View;
++import android.widget.LinearLayout;
++import android.widget.Switch;
++import android.widget.TextView;
++
++import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++import androidx.preference.PreferenceGroup;
++import androidx.preference.PreferenceScreen;
++
++import com.android.settings.R;
++import com.android.settingslib.display.BrightnessUtils;
++import com.android.settingslib.widget.AngelRows;
++import com.android.settingslib.widget.LayoutPreference;
++import com.android.settingslib.widget.UntitledPreferenceCategory;
++
++/** The first card of the Display page: the phone light, the phone dark, or each at its time. */
++final class AngelLooks {
++    private AngelLooks() {}
++
++    static void add(Context context, PreferenceScreen screen) {
++        AngelHead.name(context, R.string.angel_display);
++        final UiModeManager modes = context.getSystemService(UiModeManager.class);
++        final PreferenceCategory group = new PreferenceCategory(context);
++        group.setKey("angel_looks_group");
++        group.setTitle(R.string.angel_looks);
++        group.setOrder(-100000);
++        screen.addPreference(group);
++
++        final boolean dark = isDark(context);
++        final LinearLayout row = new LinearLayout(context);
++        row.setGravity(Gravity.CENTER_HORIZONTAL);
++        row.setPadding(0, dp(context, 18), 0, dp(context, 10));
++        for (int i = 0; i < 2; i++) {
++            final boolean night = i == 1;
++            final Phone phone = new Phone(context, night, night == dark);
++            phone.setContentDescription(
++                    context.getString(night ? R.string.angel_dark : R.string.angel_light));
++            phone.setSelected(night == dark);
++            phone.setOnClickListener(v -> modes.setNightModeActivated(night));
++            row.addView(phone, new LinearLayout.LayoutParams(dp(context, 128), dp(context, 206)));
++        }
++
++        final LinearLayout own = new LinearLayout(context);
++        own.setGravity(Gravity.CENTER_VERTICAL);
++        own.setPadding(dp(context, 16), 0, dp(context, 14), 0);
++        final TextView name = new TextView(context);
++        name.setText(R.string.angel_automatic);
++        name.setTextSize(17);
++        name.setTypeface(Phone.font(400));
++        name.setTextColor(dark ? 0xFFFFFFFF : 0xFF000000);
++        own.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
++        final Switch turn = new Switch(context);
++        turn.setContentDescription(name.getText());
++        turn.setChecked(modes.getNightMode() == UiModeManager.MODE_NIGHT_AUTO);
++        turn.setOnCheckedChangeListener((button, value) ->
++                modes.setNightMode(value ? UiModeManager.MODE_NIGHT_AUTO
++                        : dark ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO));
++        AngelRows.dress(turn);
++        own.addView(turn, new LinearLayout.LayoutParams(-2, -2));
++
++        final LinearLayout all = new LinearLayout(context);
++        all.setOrientation(LinearLayout.VERTICAL);
++        all.setBackground(plate(context));
++        all.addView(row, new LinearLayout.LayoutParams(-1, -2));
++        final View line = new View(context);
++        line.setBackgroundColor(dark ? 0xFF38383A : 0xFFE0E0E4);
++        final LinearLayout.LayoutParams thin = new LinearLayout.LayoutParams(-1, 1);
++        thin.setMargins(dp(context, 16), 0, dp(context, 16), 0);
++        all.addView(line, thin);
++        all.addView(own, new LinearLayout.LayoutParams(-1, dp(context, 52)));
++        group.addPreference(card(context, all, "angel_looks"));
++
++        // It says the same that this card does.
++        final Preference old = screen.findPreference("dark_ui_mode");
++        if (old != null) old.setVisible(false);
++
++        // The rest goes in cards without a name, but for the brightness.
++        join(context, screen, "category_key_appearance", -99000);
++        final PreferenceGroup light = screen.findPreference("category_brightness");
++        if (light != null) {
++            light.setOrder(-98000);
++            final Preference level = screen.findPreference(
++                    context.getString(R.string.preference_key_brightness_level));
++            if (level != null && level.isVisible() && level.isEnabled()) {
++                level.setVisible(false);
++                final Preference bar = card(context, new Light(context), "angel_light");
++                bar.setOrder(-1);
++                light.addPreference(bar);
++            }
++        }
++        join(context, screen, "category_key_color", -97000);
++        join(context, screen, "category_lock_display", -96000);
++        join(context, screen, "category_other", -95000);
++    }
++
++    private static Preference card(Context context, View view, String key) {
++        final LayoutPreference card = new LayoutPreference(context, view);
++        card.setKey(key);
++        card.setSelectable(false);
++        return card;
++    }
++
++    /** What the group [key] holds, in one that has no name. */
++    private static void join(Context context, PreferenceScreen screen, String key, int order) {
++        final PreferenceGroup from = screen.findPreference(key);
++        if (from == null) return;
++        final UntitledPreferenceCategory to = new UntitledPreferenceCategory(context);
++        to.setKey("angel_" + key);
++        to.setOrder(order);
++        screen.addPreference(to);
++        while (from.getPreferenceCount() > 0) {
++            final Preference one = from.getPreference(0);
++            from.removePreference(one);
++            to.addPreference(one);
++        }
++        from.setVisible(false);
++    }
++
++    private static int dp(Context context, float value) {
++        return Math.round(value * context.getResources().getDisplayMetrics().density);
++    }
++
++    private static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static GradientDrawable plate(Context context) {
++        final GradientDrawable plate = new GradientDrawable();
++        plate.setColor(isDark(context) ? 0xFF1C1C1E : 0xFFFFFFFF);
++        plate.setCornerRadius(dp(context, 26));
++        return plate;
++    }
++
++    /** The brightness between a small sun and a large one. */
++    private static final class Light extends View implements DisplayManager.DisplayListener {
++        private final DisplayManager mDisplays;
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final float mDensity;
++        private float mLevel;
++        private float mGrab;
++        private boolean mHeld;
++
++        Light(Context context) {
++            super(context);
++            mDensity = getResources().getDisplayMetrics().density;
++            mDisplays = context.getSystemService(DisplayManager.class);
++            setBackground(plate(context));
++            setContentDescription(context.getString(R.string.brightness));
++            read();
++        }
++
++        private void read() {
++            final BrightnessInfo info = getContext().getDisplay().getBrightnessInfo();
++            if (info == null || mHeld) return;
++            mLevel = BrightnessUtils.convertLinearToGammaFloat(info.brightness,
++                    info.brightnessMinimum, info.brightnessMaximum)
++                    / (float) BrightnessUtils.GAMMA_SPACE_MAX;
++            setStateDescription(
++                    java.text.NumberFormat.getPercentInstance().format(mLevel));
++            invalidate();
++        }
++
++        private void write(boolean last) {
++            final BrightnessInfo info = getContext().getDisplay().getBrightnessInfo();
++            if (info == null) return;
++            final float value = BrightnessUtils.convertGammaToLinearFloat(
++                    Math.round(mLevel * BrightnessUtils.GAMMA_SPACE_MAX),
++                    info.brightnessMinimum, info.brightnessMaximum);
++            final int display = getContext().getDisplay().getDisplayId();
++            if (last) {
++                mDisplays.setBrightness(display, value);
++            } else {
++                mDisplays.setTemporaryBrightness(display, value);
++            }
++        }
++
++        @Override
++        protected void onMeasure(int width, int height) {
++            setMeasuredDimension(MeasureSpec.getSize(width), Math.round(56 * mDensity));
++        }
++
++        private float start() {
++            return 52 * mDensity;
++        }
++
++        private float length() {
++            return getWidth() - 108 * mDensity;
++        }
++
++        /** The middle of the knob, that never leaves the track. */
++        private float place() {
++            return start() + 19 * mDensity + mLevel * (length() - 38 * mDensity);
++        }
++
++        @Override
++        public boolean onTouchEvent(MotionEvent event) {
++            switch (event.getActionMasked()) {
++                case MotionEvent.ACTION_DOWN:
++                    if (Math.abs(event.getX() - place()) > 34 * mDensity) return false;
++                    mHeld = true;
++                    mGrab = event.getX() - place();
++                    getParent().requestDisallowInterceptTouchEvent(true);
++                    invalidate();
++                    return true;
++                case MotionEvent.ACTION_MOVE:
++                    mLevel = Math.max(0, Math.min(1, (event.getX() - mGrab - start()
++                            - 19 * mDensity) / (length() - 38 * mDensity)));
++                    write(false);
++                    invalidate();
++                    return true;
++                case MotionEvent.ACTION_UP:
++                case MotionEvent.ACTION_CANCEL:
++                    write(true);
++                    mHeld = false;
++                    invalidate();
++                    return true;
++                default:
++                    return true;
++            }
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float d = mDensity;
++            final float y = getHeight() / 2f;
++            final boolean dark = isDark(getContext());
++            sun(canvas, 28 * d, y, 3.6f * d);
++            sun(canvas, getWidth() - 28 * d, y, 5.4f * d);
++            mPaint.setStyle(Paint.Style.FILL);
++            mPaint.setColor(dark ? 0xFF3A3A3C : 0xFFE3E3E6);
++            canvas.drawRoundRect(start(), y - 3 * d, start() + length(), y + 3 * d, 3 * d, 3 * d,
++                    mPaint);
++            mPaint.setColor(dark ? 0xFF0A84FF : 0xFF007AFF);
++            canvas.drawRoundRect(start(), y - 3 * d, place(), y + 3 * d, 3 * d, 3 * d, mPaint);
++            final float w = (mHeld ? 25 : 19) * d;
++            final float h = (mHeld ? 16 : 12) * d;
++            mPaint.setShadowLayer(4 * d, 0, 1 * d, 0x40000000);
++            // Held, the knob is a drop of glass over the track.
++            mPaint.setColor(mHeld ? (dark ? 0x66FFFFFF : 0xB3FFFFFF) : 0xFFFFFFFF);
++            canvas.drawRoundRect(place() - w, y - h, place() + w, y + h, h, h, mPaint);
++            mPaint.clearShadowLayer();
++            if (mHeld) {
++                mPaint.setStyle(Paint.Style.STROKE);
++                mPaint.setStrokeWidth(d);
++                mPaint.setColor(0x99FFFFFF);
++                canvas.drawRoundRect(place() - w, y - h, place() + w, y + h, h, h, mPaint);
++            }
++        }
++
++        private void sun(Canvas canvas, float x, float y, float r) {
++            mPaint.setColor(isDark(getContext()) ? 0xFF98989F : 0xFF8A8A8E);
++            mPaint.setStyle(Paint.Style.FILL);
++            canvas.drawCircle(x, y, r, mPaint);
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++            mPaint.setStrokeWidth(r * 0.36f);
++            for (int i = 0; i < 8; i++) {
++                final double a = i * Math.PI / 4;
++                final float in = r * 1.55f;
++                final float out = r * 2;
++                canvas.drawLine(x + in * (float) Math.cos(a), y + in * (float) Math.sin(a),
++                        x + out * (float) Math.cos(a), y + out * (float) Math.sin(a), mPaint);
++            }
++        }
++
++        @Override
++        protected void onAttachedToWindow() {
++            super.onAttachedToWindow();
++            mDisplays.registerDisplayListener(this, getHandler(),
++                    DisplayManager.EVENT_TYPE_DISPLAY_BRIGHTNESS);
++            read();
++        }
++
++        @Override
++        protected void onDetachedFromWindow() {
++            mDisplays.unregisterDisplayListener(this);
++            super.onDetachedFromWindow();
++        }
++
++        @Override
++        public void onDisplayAdded(int display) {}
++
++        @Override
++        public void onDisplayRemoved(int display) {}
++
++        @Override
++        public void onDisplayChanged(int display) {
++            read();
++        }
++    }
++
++    /** A small phone with its time, its name under it, and whether it is the chosen one. */
++    private static final class Phone extends View {
++        private final boolean mNight;
++        private final boolean mChosen;
++        private final float mDensity;
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final RectF mBounds = new RectF();
++        private final Path mPath = new Path();
++
++        Phone(Context context, boolean night, boolean chosen) {
++            super(context);
++            mNight = night;
++            mChosen = chosen;
++            mDensity = getResources().getDisplayMetrics().density;
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float d = mDensity;
++            final float middle = getWidth() / 2f;
++            mBounds.set(middle - 31 * d, 0, middle + 31 * d, 130 * d);
++            canvas.save();
++            mPath.reset();
++            mPath.addRoundRect(mBounds, 13 * d, 13 * d, Path.Direction.CW);
++            canvas.clipPath(mPath);
++            mPaint.setStyle(Paint.Style.FILL);
++            mPaint.setShader(new LinearGradient(0, 0, 0, mBounds.bottom,
++                    mNight ? new int[] {0xFF0B1030, 0xFF1D2F6B, 0xFF4A2D73}
++                            : new int[] {0xFF8FC7F5, 0xFF5B9BE6, 0xFFF3B8A6},
++                    null, Shader.TileMode.CLAMP));
++            canvas.drawRect(mBounds, mPaint);
++            mPaint.setShader(null);
++            // Two hills, one behind the other.
++            for (int i = 0; i < 2; i++) {
++                mPath.reset();
++                final float top = (88 + 16 * i) * d;
++                mPath.moveTo(mBounds.left, top + (i == 0 ? 10 : 0) * d);
++                mPath.cubicTo(mBounds.left + 20 * d, top - 14 * d, mBounds.right - 26 * d,
++                        top + 18 * d, mBounds.right, top - (i == 0 ? 4 : -4) * d);
++                mPath.lineTo(mBounds.right, mBounds.bottom);
++                mPath.lineTo(mBounds.left, mBounds.bottom);
++                mPath.close();
++                mPaint.setColor(mNight ? (i == 0 ? 0xFF1B2450 : 0xFF0D1330)
++                        : (i == 0 ? 0xFF4D86C9 : 0xFF2F5F9E));
++                canvas.drawPath(mPath, mPaint);
++            }
++            mPaint.setColor(0xF2FFFFFF);
++            mPaint.setTextAlign(Paint.Align.CENTER);
++            mPaint.setTypeface(font(600));
++            mPaint.setTextSize(19 * d);
++            canvas.drawText("9:41", middle, 32 * d, mPaint);
++            canvas.restore();
++
++            mPaint.setColor(getContext().getColor(isDark()
++                    ? android.R.color.white : android.R.color.black));
++            mPaint.setTypeface(font(400));
++            mPaint.setTextSize(16 * getResources().getDisplayMetrics().scaledDensity);
++            canvas.drawText(getContentDescription().toString(), middle, 154 * d, mPaint);
++
++            final float y = 181 * d;
++            if (mChosen) {
++                mPaint.setColor(isDark() ? 0xFF0A84FF : 0xFF007AFF);
++                canvas.drawCircle(middle, y, 11 * d, mPaint);
++                mPath.reset();
++                mPath.moveTo(middle - 4.8f * d, y + 0.4f * d);
++                mPath.lineTo(middle - 1.4f * d, y + 4f * d);
++                mPath.lineTo(middle + 5 * d, y - 4.2f * d);
++                mPaint.setColor(0xFFFFFFFF);
++                mPaint.setStyle(Paint.Style.STROKE);
++                mPaint.setStrokeWidth(2 * d);
++                mPaint.setStrokeCap(Paint.Cap.ROUND);
++                mPaint.setStrokeJoin(Paint.Join.ROUND);
++                canvas.drawPath(mPath, mPaint);
++            } else {
++                mPaint.setStyle(Paint.Style.STROKE);
++                mPaint.setStrokeWidth(1.5f * d);
++                mPaint.setColor(isDark() ? 0xFF5A5A5F : 0xFFC4C4C7);
++                canvas.drawCircle(middle, y, 10.3f * d, mPaint);
++            }
++        }
++
++        private boolean isDark() {
++            return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
++                    == Configuration.UI_MODE_NIGHT_YES;
++        }
++
++        private static Typeface font(int weight) {
++            return Typeface.create(Typeface.create("angel-inter", Typeface.NORMAL), weight, false);
++        }
++    }
++}
++
++/** The General page: what it is called and where it goes in iOS. */
++final class AngelGeneral {
++    private static final int BLUE = 0xFF0088FF;
++    private static final int GREY = 0xFF8E8E93;
++
++    private final Context mContext;
++    private final PreferenceScreen mScreen;
++
++    private AngelGeneral(Context context, PreferenceScreen screen) {
++        mContext = context;
++        mScreen = screen;
++    }
++
++    static void arrange(Context context, PreferenceScreen screen) {
++        if (screen.findPreference("angel_about_group") == null) {
++            new AngelGeneral(context, screen).arrange();
++        }
++    }
++
++    private void arrange() {
++        final PreferenceGroup about = group("angel_about_group", 1);
++        page(about, "angel_about", R.string.angel_about, R.drawable.ic_settings_about_device, GREY,
++                "com.android.settings.deviceinfo.aboutphone.MyDeviceInfoFragment", 1);
++        move("system_update_settings", about, 2, R.string.angel_update,
++                com.android.settingslib.R.drawable.ic_system_update, GREY);
++        move("additional_system_update_settings", about, 3, 0, com.android.settingslib.R.drawable.ic_system_update, GREY);
++
++        page(group("angel_storage_group", 2), "angel_storage", R.string.storage_settings,
++                R.drawable.ic_storage, GREY,
++                "com.android.settings.deviceinfo.StorageDashboardFragment", 1);
++
++        final PreferenceGroup set = group("angel_set_group", 3);
++        move("date_time_settings", set, 1, 0, R.drawable.ic_settings_date_time, BLUE);
++        move("Keyboard_settings", set, 2, 0, R.drawable.ic_settings_keyboards, GREY);
++        move("language_and_region_settings", set, 3, 0, R.drawable.ic_settings_languages, BLUE);
++        move("trackpad_settings", set, 4, 0, R.drawable.ic_settings_touchpad, GREY);
++        move("touchpad_settings", set, 5, 0, R.drawable.ic_settings_touchpad, GREY);
++        move("mouse_settings", set, 6, 0, R.drawable.ic_settings_mouse, GREY);
++        move("game_controller_settings", set, 7, 0, R.drawable.ic_default_controller, GREY);
++        move("gesture_settings", set, 8, 0, R.drawable.ic_settings_gestures, BLUE);
++        move("search_gesture_press_hold", set, 9, 0, R.drawable.ic_gesture_24px, BLUE);
++        move("system_multiuser", set, 10, 0, R.drawable.ic_settings_multiuser, BLUE);
++
++        // Other apps put their rows in these, so they stay, only without their name.
++        plain("automation_intelligence_category", 4);
++        plain("advanced_category", 5);
++
++        final PreferenceGroup last = group("angel_reset_group", 6);
++        move("device_diagnostics", last, 1, 0, R.drawable.ic_device_diagnostics, GREY);
++        move("reset_dashboard", last, 2, R.string.angel_reset, R.drawable.ic_restore, GREY);
++
++        final Preference off = new Preference(mContext);
++        off.setKey("angel_off");
++        off.setPersistent(false);
++        final android.text.SpannableString words =
++                new android.text.SpannableString(mContext.getText(R.string.angel_off));
++        words.setSpan(new android.text.style.ForegroundColorSpan(BLUE), 0, words.length(), 0);
++        off.setTitle(words);
++        off.setOnPreferenceClickListener(row -> {
++            // The same slider as with the button.
++            try {
++                android.view.WindowManagerGlobal.getWindowManagerService().showGlobalActions();
++            } catch (android.os.RemoteException e) {
++                throw e.rethrowFromSystemServer();
++            }
++            return true;
++        });
++        group("angel_off_group", 7).addPreference(off);
++
++        for (String key : new String[] {"software_update_category", "languages_input_category",
++                "interaction_category", "system_management_category", "manage_data_category"}) {
++            final Preference old = mScreen.findPreference(key);
++            if (old instanceof PreferenceGroup group && group.getPreferenceCount() == 0) {
++                old.setVisible(false);
++            }
++        }
++    }
++
++    private PreferenceGroup group(String key, int order) {
++        final PreferenceCategory group = new UntitledPreferenceCategory(mContext);
++        group.setKey(key);
++        group.setOrder(-1000 + order);
++        mScreen.addPreference(group);
++        return group;
++    }
++
++    private void plain(String key, int order) {
++        final Preference group = mScreen.findPreference(key);
++        if (group == null) return;
++        group.setTitle(null);
++        group.setOrder(-1000 + order);
++    }
++
++    private void page(PreferenceGroup group, String key, int title, int glyph, int color,
++            String fragment, int order) {
++        final Preference row = new Preference(mContext);
++        row.setKey(key);
++        row.setPersistent(false);
++        row.setFragment(fragment);
++        row.setOrder(order);
++        row.setTitle(title);
++        dress(row, glyph, color);
++        group.addPreference(row);
++    }
++
++    private void move(String key, PreferenceGroup to, int order, int title, int glyph,
++            int color) {
++        final Preference row = mScreen.findPreference(key);
++        if (row == null || row.getParent() == null) return;
++        row.getParent().removePreference(row);
++        row.setOrder(order);
++        if (title != 0) row.setTitle(title);
++        dress(row, glyph, color);
++        to.addPreference(row);
++    }
++
++    private void dress(Preference row, int glyph, int color) {
++        row.getExtras().putBoolean("angel_row", true);
++        row.setIcon(AngelTop.icon(mContext, glyph, color));
++    }
++}
+diff --git a/src/com/android/settings/homepage/AngelTop.java b/src/com/android/settings/homepage/AngelTop.java
+new file mode 100644
+index 00000000000..2a103f50404
+--- /dev/null
++++ b/src/com/android/settings/homepage/AngelTop.java
+@@ -0,0 +1,497 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.homepage;
++
++import android.bluetooth.BluetoothAdapter;
++import android.bluetooth.BluetoothManager;
++import android.content.BroadcastReceiver;
++import android.content.ComponentName;
++import android.content.Context;
++import android.content.Intent;
++import android.content.IntentFilter;
++import android.content.pm.PackageManager;
++import android.content.res.ColorStateList;
++import android.graphics.Color;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.LayerDrawable;
++import android.net.ConnectivityManager;
++import android.net.NetworkCapabilities;
++import android.net.Network;
++import android.net.wifi.WifiInfo;
++import android.net.wifi.WifiManager;
++import android.provider.Settings;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.LinearLayout;
++import android.widget.Switch;
++
++import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++import androidx.preference.PreferenceGroup;
++import androidx.preference.PreferenceScreen;
++import androidx.preference.PreferenceViewHolder;
++
++import com.android.settings.R;
++import com.android.settings.widget.HomepagePreference;
++import com.android.settingslib.widget.AdaptiveIconShapeDrawable;
++import com.android.settingslib.widget.UntitledPreferenceCategory;
++
++/**
++ * The first page of Settings in the order iOS has it: the radios on top, each with what it is set
++ * to, and after them everything else in the groups it would be in.
++ */
++final class AngelTop {
++    /** Asks for the summary to be written at the end of the row. */
++    static final String VALUE = "angel_value";
++    private static final String STUDIO = "org.theangelos.studio";
++
++    private static final int BLUE = 0xFF0088FF;
++    private static final int GREEN = 0xFF34C759;
++    private static final int ORANGE = 0xFFFF8D28;
++    private static final int GREY = 0xFF8E8E93;
++    private static final int INDIGO = 0xFF6155F5;
++
++    private final Context mContext;
++    private final PreferenceScreen mScreen;
++    private Preference mWifi;
++    private Preference mBluetooth;
++    private Preference mHotspot;
++    private Preference mVpn;
++    private Airplane mAirplane;
++    private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
++        @Override
++        public void onReceive(Context context, Intent intent) {
++            refresh();
++        }
++    };
++
++    private AngelTop(Context context, PreferenceScreen screen) {
++        mContext = context;
++        mScreen = screen;
++    }
++
++    /** Null if the theme is not worn. */
++    static AngelTop arrange(Context context, PreferenceScreen screen) {
++        if (screen == null || Settings.Secure.getInt(
++                context.getContentResolver(), "angel_home_ios", 0) != 1) {
++            return null;
++        }
++        final AngelTop top = new AngelTop(context, screen);
++        top.arrange();
++        return top;
++    }
++
++    private void arrange() {
++        owner();
++        final PackageManager packages = mContext.getPackageManager();
++        final PreferenceGroup radios = group("angel_radios", -200);
++        mAirplane = new Airplane(mContext);
++        add(radios, mAirplane, "angel_airplane", R.string.airplane_mode,
++                R.drawable.ic_airplanemode_active, ORANGE, null, 1);
++        if (packages.hasSystemFeature(PackageManager.FEATURE_WIFI)) {
++            mWifi = row(radios, "angel_wifi", R.string.wifi_settings, R.drawable.ic_wifi_signal_4,
++                    BLUE, new Intent(Settings.ACTION_WIFI_SETTINGS), 2);
++        }
++        if (packages.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)) {
++            mBluetooth = row(radios, "angel_bluetooth", R.string.bluetooth_settings_title,
++                    R.drawable.ic_settings_bluetooth, BLUE,
++                    null, 3);
++            mBluetooth.setFragment(AngelBluetooth.class.getName());
++        }
++        if (packages.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
++            row(radios, "angel_mobile", R.string.angel_cellular,
++                    R.drawable.ic_settings_cellular, GREEN,
++                    new Intent(Settings.ACTION_NETWORK_OPERATOR_SETTINGS), 4);
++            mHotspot = row(radios, "angel_hotspot", R.string.angel_hotspot,
++                    R.drawable.ic_hotspot, GREEN, new Intent(Settings.ACTION_TETHER_SETTINGS), 5);
++        }
++        move("top_level_battery", radios, 6);
++        mVpn = row(radios, "angel_vpn", R.string.vpn_settings_title, R.drawable.ic_vpn_key, BLUE,
++                new Intent(Settings.ACTION_VPN_SETTINGS), 7);
++
++        final PreferenceGroup general = mScreen.findPreference("top_level_personalize_category");
++        if (general == null) return;
++        general.setOrder(-190);
++        final Preference system = move("top_level_system", general, -200);
++        if (system != null) system.setTitle(R.string.angel_general);
++        move("top_level_accessibility", general, -190);
++        room(general, "angel_control", R.string.angel_control, R.drawable.ic_settings_cellular,
++                GREY, ".PanelRoom", -180);
++        final Preference display = mScreen.findPreference("top_level_display");
++        if (display != null) {
++            display.setOrder(-170);
++            display.setTitle(R.string.angel_display);
++        }
++        room(general, "angel_home", R.string.angel_home_screen, R.drawable.ic_apps_expressive,
++                INDIGO, ".HomeRoom", -160);
++        room(general, "angel_standby", R.string.angel_standby, R.drawable.ic_settings_display,
++                Color.BLACK, ".StandByRoom", -155);
++        final Preference wall = mScreen.findPreference("top_level_wallpaper");
++        if (wall != null) {
++            wall.setOrder(-150);
++            wall.setTitle(R.string.angel_wallpaper);
++        }
++
++        final PreferenceGroup notices = group("angel_notices", -180);
++        move("top_level_notifications", notices, 1);
++        final Preference sound = move("top_level_sound", notices, 2);
++        if (sound != null) sound.setTitle(R.string.angel_sounds);
++        final Preference focus = move("top_level_priority_modes", notices, 3);
++        if (focus != null) focus.setTitle(R.string.angel_focus);
++
++        final Preference privacy = mScreen.findPreference("top_level_security_privacy_category");
++        if (privacy != null) privacy.setOrder(-170);
++        place("top_level_security", R.string.angel_passcode, 1);
++        place("top_level_emergency", R.string.angel_sos, 2);
++        place("top_level_safety_center", R.string.angel_privacy, 3);
++        place("top_level_privacy", R.string.angel_privacy, 4);
++        place("top_level_location", 0, 5);
++
++        final PreferenceGroup rest = mScreen.findPreference("top_level_system_info_category");
++        if (rest != null) {
++            rest.setOrder(-160);
++            final Preference keys = move("top_level_accounts", rest, -60);
++            if (keys != null) keys.setTitle(R.string.angel_passwords);
++            // Both are in General.
++            hide("top_level_storage");
++            hide("top_level_about_device");
++            move("top_level_network", rest, -20);
++            move("top_level_connected_devices", rest, -19);
++        }
++        final PreferenceGroup apps = group("angel_apps", 200);
++        move("top_level_apps", apps, 1);
++        final Preference old = mScreen.findPreference("top_level_connectivity_category");
++        if (old instanceof PreferenceGroup && ((PreferenceGroup) old).getPreferenceCount() == 0) {
++            old.setVisible(false);
++        }
++        refresh();
++    }
++
++    private void place(String key, int title, int order) {
++        final Preference row = mScreen.findPreference(key);
++        if (row == null) return;
++        row.setOrder(order);
++        if (title != 0) row.setTitle(title);
++    }
++
++    /** Out of the page, as what rules its visibility would bring it back. */
++    private void hide(String key) {
++        final Preference row = mScreen.findPreference(key);
++        if (row != null && row.getParent() != null) row.getParent().removePreference(row);
++    }
++
++    /** The first card: whose phone it is, with their accounts and copies behind. */
++    private void owner() {
++        final Preference old = mScreen.findPreference("top_level_accounts_and_backup");
++        if (old == null || old.getParent() == null) return;
++        old.getParent().removePreference(old);
++        final float density = mContext.getResources().getDisplayMetrics().density;
++        final android.os.UserManager users =
++                mContext.getSystemService(android.os.UserManager.class);
++        final String name = users.getUserName();
++
++        final LinearLayout card = new LinearLayout(mContext);
++        card.setGravity(Gravity.CENTER_VERTICAL);
++        card.setPaddingRelative((int) (16 * density), (int) (12 * density),
++                (int) (14 * density), (int) (12 * density));
++        final android.graphics.drawable.GradientDrawable plate =
++                new android.graphics.drawable.GradientDrawable();
++        final boolean dark = (mContext.getResources().getConfiguration().uiMode
++                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
++                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
++        plate.setColor(dark ? 0xFF1C1C1E : 0xFFFFFFFF);
++        plate.setCornerRadius(26 * density);
++        card.setBackground(plate);
++
++        final android.widget.ImageView face = new android.widget.ImageView(mContext);
++        final android.graphics.Bitmap photo = users.getUserIcon();
++        // The one it is born with is a black figure, and iOS shows the initials instead.
++        if (photo == null || isBlank(photo)) {
++            // It has no size of its own, and an image without one is not drawn.
++            face.setBackground(new Letters(name));
++        } else {
++            face.setImageDrawable(round(photo));
++        }
++        card.addView(face, new LinearLayout.LayoutParams((int) (60 * density),
++                (int) (60 * density)));
++
++        final LinearLayout words = new LinearLayout(mContext);
++        words.setOrientation(LinearLayout.VERTICAL);
++        words.addView(text(name, 22, 600, dark ? Color.WHITE : Color.BLACK));
++        words.addView(text(mContext.getString(R.string.angel_owner), 14, 400,
++                dark ? 0x99EBEBF5 : 0x993C3C43));
++        final LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(
++                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
++        wide.setMarginStart((int) (14 * density));
++        card.addView(words, wide);
++        card.addView(new Angle(mContext, dark ? 0x4DEBEBF5 : 0x4D3C3C43),
++                new LinearLayout.LayoutParams((int) (9 * density), (int) (16 * density)));
++
++        final com.android.settingslib.widget.LayoutPreference row =
++                new com.android.settingslib.widget.LayoutPreference(mContext, card);
++        row.setKey("angel_owner");
++        row.setSelectable(false);
++        final String page = old.getFragment();
++        card.setOnClickListener(view -> new com.android.settings.core.SubSettingLauncher(mContext)
++                .setDestination(page)
++                .setTitleText(old.getTitle())
++                .setSourceMetricsCategory(android.app.settings.SettingsEnums.SETTINGS_HOMEPAGE)
++                .launch());
++        group("angel_owner_group", -210).addPreference(row);
++    }
++
++    private android.widget.TextView text(CharSequence words, int size, int weight, int color) {
++        final android.widget.TextView text = new android.widget.TextView(mContext);
++        text.setText(words);
++        text.setTextSize(size);
++        text.setTextColor(color);
++        text.setSingleLine();
++        text.setEllipsize(android.text.TextUtils.TruncateAt.END);
++        text.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.create(
++                "angel-inter", android.graphics.Typeface.NORMAL), weight, false));
++        return text;
++    }
++
++    /** Whether it has a single color over nothing. */
++    private static boolean isBlank(android.graphics.Bitmap photo) {
++        final android.graphics.Bitmap small =
++                android.graphics.Bitmap.createScaledBitmap(photo, 16, 16, false)
++                        .copy(android.graphics.Bitmap.Config.ARGB_8888, false);
++        int color = 0;
++        for (int i = 0; i < 256; i++) {
++            final int pixel = small.getPixel(i % 16, i / 16);
++            if (Color.alpha(pixel) < 200) continue;
++            if (color == 0) color = pixel;
++            if (Math.abs(Color.red(pixel) - Color.red(color)) > 24
++                    || Math.abs(Color.green(pixel) - Color.green(color)) > 24
++                    || Math.abs(Color.blue(pixel) - Color.blue(color)) > 24) {
++                return false;
++            }
++        }
++        return true;
++    }
++
++    private Drawable round(android.graphics.Bitmap photo) {
++        final androidx.core.graphics.drawable.RoundedBitmapDrawable face =
++                androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(
++                        mContext.getResources(), photo);
++        face.setCircular(true);
++        return face;
++    }
++
++    /** The initials of who has no photo. */
++    private static final class Letters extends android.graphics.drawable.ShapeDrawable {
++        private final android.graphics.Paint mPen =
++                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
++        private final String mLetters;
++
++        Letters(String name) {
++            super(new android.graphics.drawable.shapes.OvalShape());
++            final StringBuilder letters = new StringBuilder();
++            for (String word : (name == null ? "" : name.trim()).split("\\s+")) {
++                if (!word.isEmpty() && letters.length() < 2) letters.append(word.charAt(0));
++            }
++            mLetters = letters.toString().toUpperCase(java.util.Locale.getDefault());
++            mPen.setColor(Color.WHITE);
++            mPen.setTextAlign(android.graphics.Paint.Align.CENTER);
++            mPen.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.create(
++                    "angel-inter", android.graphics.Typeface.NORMAL), 600, false));
++        }
++
++        @Override
++        protected void onBoundsChange(android.graphics.Rect bounds) {
++            super.onBoundsChange(bounds);
++            getPaint().setShader(new android.graphics.LinearGradient(0, 0, 0, bounds.height(),
++                    0xFFA6ABBA, 0xFF858994, android.graphics.Shader.TileMode.CLAMP));
++            mPen.setTextSize(bounds.height() * 0.42f);
++        }
++
++        @Override
++        public void draw(android.graphics.Canvas canvas) {
++            super.draw(canvas);
++            canvas.drawText(mLetters, getBounds().exactCenterX(), getBounds().exactCenterY()
++                    - (mPen.ascent() + mPen.descent()) / 2, mPen);
++        }
++    }
++
++    /** The angle at the end of a row that opens something. */
++    private static final class Angle extends View {
++        private final android.graphics.Paint mPen =
++                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
++
++        Angle(Context context, int color) {
++            super(context);
++            mPen.setColor(color);
++            mPen.setStyle(android.graphics.Paint.Style.STROKE);
++            mPen.setStrokeCap(android.graphics.Paint.Cap.ROUND);
++            mPen.setStrokeWidth(2 * context.getResources().getDisplayMetrics().density);
++        }
++
++        @Override
++        protected void onDraw(android.graphics.Canvas canvas) {
++            final float in = mPen.getStrokeWidth();
++            final float half = getHeight() / 2f;
++            canvas.drawLine(in, in, getWidth() - in, half, mPen);
++            canvas.drawLine(getWidth() - in, half, in, getHeight() - in, mPen);
++        }
++    }
++
++    private PreferenceGroup group(String key, int order) {
++        final PreferenceCategory group = new UntitledPreferenceCategory(mContext);
++        group.setKey(key);
++        group.setOrder(order);
++        mScreen.addPreference(group);
++        return group;
++    }
++
++    private Preference row(PreferenceGroup group, String key, int title, int glyph, int color,
++            Intent intent, int order) {
++        final Preference row = new HomepagePreference(mContext);
++        add(group, row, key, title, glyph, color, intent, order);
++        return row;
++    }
++
++    private void room(PreferenceGroup group, String key, int title, int glyph, int color,
++            String room, int order) {
++        final Intent intent = new Intent(Intent.ACTION_VIEW)
++                .setComponent(new ComponentName(STUDIO, STUDIO + room));
++        if (mContext.getPackageManager().resolveActivity(intent, 0) != null) {
++            row(group, key, title, glyph, color, intent, order);
++        }
++    }
++
++    private void add(PreferenceGroup group, Preference row, String key, int title, int glyph,
++            int color, Intent intent, int order) {
++        row.setKey(key);
++        row.setPersistent(false);
++        row.setTitle(title);
++        row.setIcon(icon(mContext, glyph, color));
++        row.setIntent(intent);
++        row.setOrder(order);
++        row.getExtras().putBoolean(VALUE, true);
++        group.addPreference(row);
++    }
++
++    static Drawable icon(Context context, int glyph, int color) {
++        final AdaptiveIconShapeDrawable ground =
++                new AdaptiveIconShapeDrawable(context.getResources());
++        ground.getPaint().setColor(color);
++        final Drawable sign = context.getDrawable(glyph).mutate();
++        sign.setTintList(ColorStateList.valueOf(Color.WHITE));
++        final LayerDrawable icon = new LayerDrawable(new Drawable[] {ground, sign});
++        final float density = context.getResources().getDisplayMetrics().density;
++        final int whole = (int) (40 * density);
++        final int inner = (int) (26 * density);
++        icon.setLayerSize(0, whole, whole);
++        icon.setLayerSize(1, inner, inner);
++        icon.setLayerGravity(1, Gravity.CENTER);
++        return icon;
++    }
++
++    private Preference move(String key, PreferenceGroup to, int order) {
++        final Preference preference = mScreen.findPreference(key);
++        if (preference == null || preference.getParent() == null) return null;
++        preference.getParent().removePreference(preference);
++        preference.setOrder(order);
++        to.addPreference(preference);
++        return preference;
++    }
++
++    void start() {
++        final IntentFilter filter = new IntentFilter();
++        filter.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
++        filter.addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION);
++        filter.addAction(WifiManager.WIFI_AP_STATE_CHANGED_ACTION);
++        filter.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
++        filter.addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED);
++        mContext.registerReceiver(mReceiver, filter, Context.RECEIVER_EXPORTED_UNAUDITED);
++        refresh();
++    }
++
++    void stop() {
++        mContext.unregisterReceiver(mReceiver);
++    }
++
++    private void refresh() {
++        mAirplane.set(Settings.Global.getInt(
++                mContext.getContentResolver(), Settings.Global.AIRPLANE_MODE_ON, 0) != 0);
++        final WifiManager wifi = mContext.getSystemService(WifiManager.class);
++        if (mWifi != null && wifi != null) mWifi.setSummary(nameOf(wifi));
++        if (mHotspot != null && wifi != null) {
++            mHotspot.setSummary(wifi.isWifiApEnabled()
++                    ? R.string.switch_on_text : R.string.switch_off_text);
++        }
++        final BluetoothManager bluetooth = mContext.getSystemService(BluetoothManager.class);
++        if (mBluetooth != null && bluetooth != null && bluetooth.getAdapter() != null) {
++            mBluetooth.setSummary(bluetooth.getAdapter().isEnabled()
++                    ? R.string.switch_on_text : R.string.switch_off_text);
++        }
++        mVpn.setSummary(hasVpn() ? R.string.angel_connected : R.string.disconnected);
++    }
++
++    private CharSequence nameOf(WifiManager wifi) {
++        if (!wifi.isWifiEnabled()) return mContext.getText(R.string.switch_off_text);
++        final WifiInfo info = wifi.getConnectionInfo();
++        final String name = info == null || info.getNetworkId() == -1 ? null : info.getSSID();
++        if (name == null || name.equals(WifiManager.UNKNOWN_SSID)) {
++            return mContext.getText(R.string.disconnected);
++        }
++        return WifiInfo.sanitizeSsid(name);
++    }
++
++    private boolean hasVpn() {
++        final ConnectivityManager manager = mContext.getSystemService(ConnectivityManager.class);
++        for (Network network : manager.getAllNetworks()) {
++            final NetworkCapabilities can = manager.getNetworkCapabilities(network);
++            if (can != null && can.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return true;
++        }
++        return false;
++    }
++
++    /** The only row of the page with a switch. */
++    static final class Airplane extends HomepagePreference {
++        private static final String TAG = "angel_switch";
++        private boolean mOn;
++
++        Airplane(Context context) {
++            super(context);
++        }
++
++        void set(boolean on) {
++            if (on == mOn) return;
++            mOn = on;
++            notifyChanged();
++        }
++
++        @Override
++        protected void onClick() {
++            getContext().getSystemService(ConnectivityManager.class).setAirplaneMode(!mOn);
++            set(!mOn);
++        }
++
++        @Override
++        public void onBindViewHolder(PreferenceViewHolder holder) {
++            super.onBindViewHolder(holder);
++            final ViewGroup row = (ViewGroup) holder.itemView;
++            Switch toggle = row.findViewWithTag(TAG);
++            if (toggle == null) {
++                toggle = new Switch(getContext());
++                toggle.setTag(TAG);
++                // The whole row is what is touched.
++                toggle.setClickable(false);
++                toggle.setFocusable(false);
++                toggle.setBackground(null);
++                toggle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++                row.addView(toggle, new LinearLayout.LayoutParams(
++                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
++            }
++            toggle.setChecked(mOn);
++            row.setStateDescription(getContext().getText(
++                    mOn ? R.string.switch_on_text : R.string.switch_off_text));
++        }
++    }
++}
+diff --git a/src/com/android/settings/homepage/SettingsHomepageActivity.java b/src/com/android/settings/homepage/SettingsHomepageActivity.java
+index 2da5db5f50a..5a37249b3fd 100644
+--- a/src/com/android/settings/homepage/SettingsHomepageActivity.java
++++ b/src/com/android/settings/homepage/SettingsHomepageActivity.java
+@@ -262,6 +262,7 @@ public class SettingsHomepageActivity extends FragmentActivity implements
+         mLoadedListeners = new ArraySet<>();
+ 
+         initSearchBarView();
++        AngelHome.dress(this);
+ 
+         getLifecycle().addObserver(new HideNonSystemOverlayMixin(this));
+         mCategoryMixin = new CategoryMixin(this);
+@@ -396,6 +397,10 @@ public class SettingsHomepageActivity extends FragmentActivity implements
+                     // Apply the insets paddings to the view.
+                     v.setPadding(insets.left, 0, insets.right, insets.bottom);
+ 
++                    if (AngelHome.onInsets(this, insets)) {
++                        return WindowInsetsCompat.CONSUMED;
++                    }
++
+                     // reset the top padding of search bar container to original top padding
+                     // plus insets top.
+                     View container = findViewById(R.id.app_bar_container);
+@@ -441,7 +446,9 @@ public class SettingsHomepageActivity extends FragmentActivity implements
+         // Update content background.
+         findViewById(android.R.id.content).setBackgroundColor(color);
+         //Update search bar background
+-        findViewById(R.id.app_bar_container).setBackgroundColor(color);
++        if (!AngelHome.isOn(this)) {
++            findViewById(R.id.app_bar_container).setBackgroundColor(color);
++        }
+     }
+ 
+     private void showSuggestionFragment(boolean scrollNeeded) {
+diff --git a/src/com/android/settings/homepage/TopLevelSettings.java b/src/com/android/settings/homepage/TopLevelSettings.java
+index 0dbf65dfa38..774fa83bd3d 100644
+--- a/src/com/android/settings/homepage/TopLevelSettings.java
++++ b/src/com/android/settings/homepage/TopLevelSettings.java
+@@ -76,6 +76,7 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
+     private int mPaddingHorizontal;
+     private boolean mScrollNeeded = true;
+     private boolean mFirstStarted = true;
++    private AngelTop mAngelTop;
+     private ActivityEmbeddingController mActivityEmbeddingController;
+ 
+     public TopLevelSettings() {
+@@ -190,6 +191,19 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
+                     getContext());
+         }
+         super.onStart();
++        if (mAngelTop != null) mAngelTop.start();
++    }
++
++    @Override
++    public void onStop() {
++        if (mAngelTop != null) mAngelTop.stop();
++        super.onStop();
++    }
++
++    @Override
++    public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
++        super.onCreatePreferences(savedInstanceState, rootKey);
++        mAngelTop = AngelTop.arrange(getPrefContext(), getPreferenceScreen());
+     }
+ 
+     void setDefaultHighlightIfNeeded() {
+diff --git a/src/com/android/settings/sound/VolumeSliderPreference.java b/src/com/android/settings/sound/VolumeSliderPreference.java
+index 9013e9d2c3e..a0229c22669 100644
+--- a/src/com/android/settings/sound/VolumeSliderPreference.java
++++ b/src/com/android/settings/sound/VolumeSliderPreference.java
+@@ -129,6 +129,8 @@ public class VolumeSliderPreference extends RestrictedSliderPreference {
+     public void onBindViewHolder(PreferenceViewHolder view) {
+         super.onBindViewHolder(view);
+         mIconView = (ImageView) view.findViewById(com.android.internal.R.id.icon);
++        com.android.settingslib.widget.AngelRows.dressVolume(
++                view.findViewById(R.id.slider_frame), view.findViewById(R.id.icon_frame));
+         mSuppressionTextView = (TextView) view.findViewById(R.id.suppression_text);
+         mTitle = (TextView) view.findViewById(com.android.internal.R.id.title);
+         getSlider().setTickInactiveTintList(getSlider().getTickActiveTintList());
+diff --git a/src/com/android/settings/widget/HighlightableTopLevelPreferenceAdapter.java b/src/com/android/settings/widget/HighlightableTopLevelPreferenceAdapter.java
+index c528825cf4e..94c35936624 100644
+--- a/src/com/android/settings/widget/HighlightableTopLevelPreferenceAdapter.java
++++ b/src/com/android/settings/widget/HighlightableTopLevelPreferenceAdapter.java
+@@ -72,6 +72,7 @@ public class HighlightableTopLevelPreferenceAdapter extends RoundCornerPreferenc
+         super.onBindViewHolder(holder, position);
+         mViewHolders.put(position, holder);
+         updateBackground(holder, position);
++        dressAngelRow(holder, position);
+     }
+ 
+     @VisibleForTesting

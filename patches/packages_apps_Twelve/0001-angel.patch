@@ -1,0 +1,2549 @@
+diff --git a/app/Android.bp b/app/Android.bp
+index 8464228..548fb88 100644
+--- a/app/Android.bp
++++ b/app/Android.bp
+@@ -10,7 +10,10 @@ package {
+ android_app {
+     name: "Twelve",
+ 
+-    srcs: ["src/main/java/**/*.kt"],
++    srcs: [
++        "src/main/java/**/*.java",
++        "src/main/java/**/*.kt",
++    ],
+     resource_dirs: ["src/main/res"],
+     manifest: "src/main/AndroidManifest.xml",
+ 
+diff --git a/app/src/main/java/org/lineageos/twelve/AngelSheet.java b/app/src/main/java/org/lineageos/twelve/AngelSheet.java
+new file mode 100644
+index 0000000..9b0724b
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/twelve/AngelSheet.java
+@@ -0,0 +1,501 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.twelve;
++
++import android.app.Activity;
++import android.app.Application;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Rect;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.InsetDrawable;
++import android.graphics.drawable.RippleDrawable;
++import android.graphics.drawable.StateListDrawable;
++import android.os.Bundle;
++import android.provider.Settings;
++import android.util.TypedValue;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.WindowInsetsController;
++import android.widget.CompoundButton;
++import android.widget.ImageButton;
++import android.widget.ImageView;
++import android.widget.RelativeLayout;
++import android.widget.TextView;
++
++import androidx.preference.ListPreference;
++import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++import androidx.preference.PreferenceGroupAdapter;
++import androidx.recyclerview.widget.RecyclerView;
++
++import com.google.android.material.appbar.AppBarLayout;
++import com.google.android.material.appbar.CollapsingToolbarLayout;
++import com.google.android.material.materialswitch.MaterialSwitch;
++
++import java.util.Collections;
++import java.util.Set;
++import java.util.WeakHashMap;
++
++/** The pages of settings of this app: rows in cards over a ground, as in the rest of the phone. */
++@SuppressWarnings("RestrictedApi")
++public final class AngelSheet implements Application.ActivityLifecycleCallbacks {
++    private final Set<View> mSeen = Collections.newSetFromMap(new WeakHashMap<>());
++
++    private AngelSheet() {}
++
++    public static void watch(Application app) {
++        app.registerActivityLifecycleCallbacks(new AngelSheet());
++    }
++
++    private static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static int dp(Context context, float value) {
++        return Math.round(value * context.getResources().getDisplayMetrics().density);
++    }
++
++    private static int ink(Context context) {
++        return isDark(context) ? Color.WHITE : Color.BLACK;
++    }
++
++    private static int grey(Context context) {
++        return isDark(context) ? 0xFF98989F : 0xFF85858B;
++    }
++
++    private static int ground(Context context) {
++        return isDark(context) ? Color.BLACK : 0xFFF2F2F7;
++    }
++
++    @Override
++    public void onActivityResumed(Activity activity) {
++        final String name = activity.getClass().getSimpleName();
++        if (!name.contains("Setting") && !name.contains("Preference")) return;
++        if (Settings.Secure.getInt(activity.getContentResolver(), "angel_home_ios", 0) != 1) return;
++        final View decor = activity.getWindow().getDecorView();
++        if (!mSeen.add(decor)) return;
++        decor.getViewTreeObserver().addOnPreDrawListener(() -> {
++            final RecyclerView list = list(decor);
++            if (list != null) {
++                page(activity, decor, list);
++                rows(list, (PreferenceGroupAdapter) list.getAdapter());
++            }
++            return true;
++        });
++    }
++
++    private static RecyclerView list(View view) {
++        if (view instanceof RecyclerView) {
++            final RecyclerView list = (RecyclerView) view;
++            return list.getAdapter() instanceof PreferenceGroupAdapter ? list : null;
++        }
++        if (!(view instanceof ViewGroup) || view.getVisibility() != View.VISIBLE) return null;
++        for (int i = ((ViewGroup) view).getChildCount() - 1; i >= 0; i--) {
++            final RecyclerView found = list(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    // The page
++
++    private void page(Activity activity, View decor, RecyclerView list) {
++        if (mSeen.add(list)) {
++            final int ground = ground(activity);
++            activity.getWindow().setStatusBarColor(Color.TRANSPARENT);
++            activity.getWindow().setNavigationBarColor(Color.TRANSPARENT);
++            activity.getWindow().setNavigationBarContrastEnforced(false);
++            final int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
++            decor.getWindowInsetsController()
++                    .setSystemBarsAppearance(isDark(activity) ? 0 : light, light);
++            decor.setBackgroundColor(ground);
++            for (View up = list; up != decor && up != null; up = (View) up.getParent()) {
++                up.setBackgroundColor(ground);
++                if (up == list) continue;
++                // Each app leaves a different margin at the sides, and the cards bring theirs.
++                up.setPadding(0, up.getPaddingTop(), 0, up.getPaddingBottom());
++                if (up.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
++                    final ViewGroup.MarginLayoutParams lp =
++                            (ViewGroup.MarginLayoutParams) up.getLayoutParams();
++                    if (lp.getMarginStart() != 0 || lp.leftMargin != 0) {
++                        lp.setMarginStart(0);
++                        lp.leftMargin = 0;
++                        up.setLayoutParams(lp);
++                    }
++                }
++            }
++            list.setPadding(0, 0, 0, Math.max(list.getPaddingBottom(), dp(activity, 40)));
++            list.setClipToPadding(false);
++            list.setVerticalScrollBarEnabled(false);
++            while (list.getItemDecorationCount() > 0) list.removeItemDecorationAt(0);
++            list.addItemDecoration(new Cards(activity));
++        }
++        final ViewGroup bar = bar(decor);
++        if (bar != null) bar(activity, decor, bar);
++    }
++
++    private static ViewGroup bar(View view) {
++        if (!(view instanceof ViewGroup) || view instanceof RecyclerView) return null;
++        if (view instanceof android.widget.Toolbar
++                || view instanceof androidx.appcompat.widget.Toolbar) {
++            return view.getVisibility() == View.VISIBLE ? (ViewGroup) view : null;
++        }
++        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++            final ViewGroup found = bar(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    private void bar(Activity activity, View decor, ViewGroup bar) {
++        final int ink = ink(activity);
++        if (mSeen.add(bar)) {
++            for (View up = bar; up != decor && up.getParent() instanceof View;
++                    up = (View) up.getParent()) {
++                up.setBackgroundColor(ground(activity));
++                up.setElevation(0);
++                up.setStateListAnimator(null);
++                if (up instanceof CollapsingToolbarLayout) {
++                    final CollapsingToolbarLayout large = (CollapsingToolbarLayout) up;
++                    large.setTitleEnabled(false);
++                    large.setContentScrim(null);
++                    large.setStatusBarScrim(null);
++                    final ViewGroup.LayoutParams lp = large.getLayoutParams();
++                    lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
++                    if (lp instanceof AppBarLayout.LayoutParams) {
++                        ((AppBarLayout.LayoutParams) lp).setScrollFlags(0);
++                    }
++                    large.setLayoutParams(lp);
++                }
++            }
++        }
++        for (int i = 0; i < bar.getChildCount(); i++) {
++            final View child = bar.getChildAt(i);
++            if (child instanceof ImageButton) {
++                if (!mSeen.add(child)) continue;
++                final GradientDrawable disc = new GradientDrawable();
++                disc.setShape(GradientDrawable.OVAL);
++                disc.setColor(isDark(activity) ? 0xFF1F1F22 : Color.WHITE);
++                disc.setStroke(Math.max(1, dp(activity, 0.7f)),
++                        isDark(activity) ? 0x30FFFFFF : 0x14000000);
++                final int in = dp(activity, 7);
++                child.setBackground(new InsetDrawable(disc, in));
++                child.setPadding(0, 0, 0, 0);
++                child.setTranslationX(dp(activity, 8));
++                ((ImageButton) child).setScaleType(ImageView.ScaleType.CENTER);
++                ((ImageButton) child).setImageDrawable(new Sign(activity, ink, true));
++            } else if (child instanceof TextView) {
++                final TextView title = (TextView) child;
++                if (title.getTypeface() == null || title.getTypeface().getWeight() != 600) {
++                    title.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++                    title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++                    title.setTextColor(ink);
++                }
++                final float to = bar.getWidth() / 2f - title.getLeft() - title.getWidth() / 2f;
++                if (Math.abs(to - title.getTranslationX()) > 1) title.setTranslationX(to);
++            }
++        }
++    }
++
++    // The rows
++
++    private static boolean isRow(PreferenceGroupAdapter adapter, int at) {
++        return at >= 0 && at < adapter.getItemCount()
++                && !(adapter.getItem(at) instanceof PreferenceCategory);
++    }
++
++    private static boolean leads(Preference row) {
++        return row.isSelectable() && (row.getFragment() != null || row.getIntent() != null
++                || row.getOnPreferenceClickListener() != null || row instanceof ListPreference);
++    }
++
++    private void rows(RecyclerView list, PreferenceGroupAdapter adapter) {
++        for (int i = 0; i < list.getChildCount(); i++) {
++            final View row = list.getChildAt(i);
++            final int at = list.getChildAdapterPosition(row);
++            if (at < 0 || at >= adapter.getItemCount()) continue;
++            final Preference what = adapter.getItem(at);
++            final Context context = row.getContext();
++            final TextView title = row.findViewById(android.R.id.title);
++            final TextView words = row.findViewById(android.R.id.summary);
++            if (what instanceof PreferenceCategory) {
++                if (row.getBackground() != null) row.setBackground(null);
++                if (title == null) continue;
++                row.setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 6));
++                row.setMinimumHeight(0);
++                look(title, grey(context), 15, 600);
++                continue;
++            }
++            final boolean top = !isRow(adapter, at - 1);
++            final boolean bottom = !isRow(adapter, at + 1);
++            // The bindings put their own ground back.
++            if (!(row.getBackground() instanceof Plate)
++                    || !((Plate) row.getBackground()).is(top, bottom)) {
++                row.setBackground(new Plate(context, top, bottom));
++            }
++            final CompoundButton turn = turn(row);
++            if (turn != null) dress(turn);
++            final int end = turn == null && leads(what) ? 36 : 14;
++            if (row.getPaddingRight() != dp(context, end)) {
++                row.setPadding(dp(context, 16), 0, dp(context, end), 0);
++            }
++            row.setMinimumHeight(dp(context, 52));
++            if (title != null) look(title, ink(context), 17, 400);
++            if (words == null) continue;
++            final boolean aside = turn == null && title != null
++                    && words.getVisibility() == View.VISIBLE
++                    && words.length() > 0 && words.length() < 18 && title.length() < 24;
++            look(words, grey(context), aside ? 17 : 13, 400);
++            place(title, words, aside);
++        }
++    }
++
++    /** What is chosen goes at the end of the row, if it fits. */
++    private static void place(TextView title, TextView words, boolean aside) {
++        if (!(words.getLayoutParams() instanceof RelativeLayout.LayoutParams)
++                || !(title.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
++            return;
++        }
++        final RelativeLayout.LayoutParams lp =
++                (RelativeLayout.LayoutParams) words.getLayoutParams();
++        final boolean now = lp.getRule(RelativeLayout.ALIGN_PARENT_END) == RelativeLayout.TRUE;
++        if (now == aside) return;
++        final RelativeLayout.LayoutParams own =
++                (RelativeLayout.LayoutParams) title.getLayoutParams();
++        if (aside) {
++            lp.removeRule(RelativeLayout.BELOW);
++            lp.removeRule(RelativeLayout.ALIGN_START);
++            lp.removeRule(RelativeLayout.ALIGN_LEFT);
++            lp.addRule(RelativeLayout.ALIGN_PARENT_END);
++            lp.addRule(RelativeLayout.CENTER_VERTICAL);
++            own.addRule(RelativeLayout.CENTER_VERTICAL);
++        } else {
++            lp.removeRule(RelativeLayout.ALIGN_PARENT_END);
++            lp.removeRule(RelativeLayout.CENTER_VERTICAL);
++            own.removeRule(RelativeLayout.CENTER_VERTICAL);
++            lp.addRule(RelativeLayout.BELOW, title.getId());
++            lp.addRule(RelativeLayout.ALIGN_START, title.getId());
++        }
++        words.setLayoutParams(lp);
++        title.setLayoutParams(own);
++    }
++
++    private static void look(TextView view, int color, int size, int weight) {
++        final float px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size,
++                view.getResources().getDisplayMetrics());
++        if (Math.abs(view.getTextSize() - px) > 0.5f) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
++        final int shown = view.isEnabled() ? color : (color & 0xFFFFFF) | 0x59000000;
++        if (view.getCurrentTextColor() != shown) view.setTextColor(shown);
++        if (view.getTypeface() == null || view.getTypeface().getWeight() != weight) {
++            view.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++        }
++        if (view.isAllCaps()) view.setAllCaps(false);
++    }
++
++    private static CompoundButton turn(View view) {
++        if (view instanceof androidx.appcompat.widget.SwitchCompat
++                || view instanceof android.widget.Switch) {
++            return (CompoundButton) view;
++        }
++        if (!(view instanceof ViewGroup)) return null;
++        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++            final CompoundButton found = turn(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    private void dress(CompoundButton turn) {
++        if (!mSeen.add(turn)) return;
++        final Context context = turn.getContext();
++        final boolean dark = isDark(context);
++        final StateListDrawable track = new StateListDrawable();
++        track.addState(new int[] {android.R.attr.state_checked},
++                pill(context, 64, 28, dark ? 0xFF30D158 : 0xFF34C759));
++        track.addState(new int[] {}, pill(context, 64, 28, dark ? 0xFF39393D : 0xFFE4E4E7));
++        track.setExitFadeDuration(220);
++        final int edge = dp(context, 2);
++        final Drawable thumb =
++                new InsetDrawable(pill(context, 28, 24, Color.WHITE), edge, edge, edge, edge);
++        turn.setBackground(null);
++        if (turn instanceof MaterialSwitch) {
++            ((MaterialSwitch) turn).setTrackDecorationDrawable(null);
++            ((MaterialSwitch) turn).setThumbIconDrawable(null);
++        }
++        if (turn instanceof androidx.appcompat.widget.SwitchCompat) {
++            final androidx.appcompat.widget.SwitchCompat view =
++                    (androidx.appcompat.widget.SwitchCompat) turn;
++            view.setTrackTintList(null);
++            view.setThumbTintList(null);
++            view.setTrackDrawable(track);
++            view.setThumbDrawable(thumb);
++            view.setSwitchMinWidth(dp(context, 64));
++        } else {
++            final android.widget.Switch view = (android.widget.Switch) turn;
++            view.setTrackTintList(null);
++            view.setThumbTintList(null);
++            view.setTrackDrawable(track);
++            view.setThumbDrawable(thumb);
++            view.setSwitchMinWidth(dp(context, 64));
++        }
++    }
++
++    private static Drawable pill(Context context, int width, int height, int color) {
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setColor(color);
++        shape.setCornerRadius(dp(context, height / 2f));
++        shape.setSize(dp(context, width), dp(context, height));
++        return shape;
++    }
++
++    /** The ground of a row, round where the card ends. */
++    private static final class Plate extends RippleDrawable {
++        private final boolean mTop;
++        private final boolean mBottom;
++
++        Plate(Context context, boolean top, boolean bottom) {
++            super(ColorStateList.valueOf(isDark(context) ? 0x24FFFFFF : 0x1A000000),
++                    shape(context, top, bottom), null);
++            mTop = top;
++            mBottom = bottom;
++        }
++
++        boolean is(boolean top, boolean bottom) {
++            return mTop == top && mBottom == bottom;
++        }
++
++        private static Drawable shape(Context context, boolean top, boolean bottom) {
++            final GradientDrawable plate = new GradientDrawable();
++            plate.setColor(isDark(context) ? 0xFF1C1C1E : Color.WHITE);
++            final float t = top ? dp(context, 26) : 0;
++            final float b = bottom ? dp(context, 26) : 0;
++            plate.setCornerRadii(new float[] {t, t, t, t, b, b, b, b});
++            return plate;
++        }
++    }
++
++    /** The room around the cards, the lines between their rows and the signs at their end. */
++    private static final class Cards extends RecyclerView.ItemDecoration {
++        private final Paint mLine = new Paint();
++        private final Sign mSign;
++
++        Cards(Context context) {
++            mLine.setColor(isDark(context) ? 0xFF38383A : 0xFFE0E0E4);
++            mSign = new Sign(context, isDark(context) ? 0xFF5E5E63 : 0xFFC2C2C6, false);
++        }
++
++        @Override
++        public void getItemOffsets(Rect out, View view, RecyclerView list,
++                RecyclerView.State state) {
++            final Context context = view.getContext();
++            final int at = list.getChildAdapterPosition(view);
++            out.set(dp(context, 16), at == 0 ? dp(context, 10) : 0, dp(context, 16), 0);
++        }
++
++        @Override
++        public void onDrawOver(Canvas canvas, RecyclerView list, RecyclerView.State state) {
++            if (!(list.getAdapter() instanceof PreferenceGroupAdapter)) return;
++            final PreferenceGroupAdapter adapter = (PreferenceGroupAdapter) list.getAdapter();
++            final Context context = list.getContext();
++            for (int i = 0; i < list.getChildCount(); i++) {
++                final View row = list.getChildAt(i);
++                final int at = list.getChildAdapterPosition(row);
++                if (!isRow(adapter, at)) continue;
++                final float y = row.getY();
++                if (isRow(adapter, at - 1)) {
++                    canvas.drawRect(row.getLeft() + dp(context, 16), y,
++                            row.getRight() - dp(context, 16), y + 1, mLine);
++                }
++                if (leads(adapter.getItem(at)) && turn(row) == null) {
++                    final int side = dp(context, 24);
++                    final int right = row.getRight() - dp(context, 10);
++                    final int top = Math.round(y + (row.getHeight() - side) / 2f);
++                    mSign.setBounds(right - side, top, right, top + side);
++                    mSign.draw(canvas);
++                }
++            }
++        }
++    }
++
++    /** The angle that goes back, for the bars of the app. */
++    public static Drawable back(Context context, int ink) {
++        return new Sign(context, ink, true);
++    }
++
++    /** The angle that goes on, or the one that goes back. */
++    private static final class Sign extends Drawable {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final float mDensity;
++        private final boolean mBack;
++
++        Sign(Context context, int color, boolean back) {
++            mDensity = context.getResources().getDisplayMetrics().density;
++            mBack = back;
++            mPaint.setColor(color);
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++            mPaint.setStrokeWidth((back ? 2.3f : 2f) * mDensity);
++        }
++
++        @Override
++        public int getIntrinsicWidth() {
++            return Math.round(24 * mDensity);
++        }
++
++        @Override
++        public int getIntrinsicHeight() {
++            return Math.round(24 * mDensity);
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            final float x = getBounds().exactCenterX();
++            final float y = getBounds().exactCenterY();
++            final float h = (mBack ? 7.5f : 5) * mDensity;
++            final float to = mBack ? x - h * 0.55f : x + h * 0.5f;
++            final float from = mBack ? x + h * 0.45f : x - h * 0.5f;
++            canvas.drawLine(from, y - h, to, y, mPaint);
++            canvas.drawLine(to, y, from, y + h, mPaint);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(android.graphics.ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return android.graphics.PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    @Override
++    public void onActivityCreated(Activity activity, Bundle state) {}
++
++    @Override
++    public void onActivityStarted(Activity activity) {}
++
++    @Override
++    public void onActivityPaused(Activity activity) {}
++
++    @Override
++    public void onActivityStopped(Activity activity) {}
++
++    @Override
++    public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
++
++    @Override
++    public void onActivityDestroyed(Activity activity) {}
++}
+diff --git a/app/src/main/java/org/lineageos/twelve/MainActivity.kt b/app/src/main/java/org/lineageos/twelve/MainActivity.kt
+index 9e722b0..bbc6532 100644
+--- a/app/src/main/java/org/lineageos/twelve/MainActivity.kt
++++ b/app/src/main/java/org/lineageos/twelve/MainActivity.kt
+@@ -45,6 +45,8 @@ import org.lineageos.twelve.viewmodels.FullscreenViewModel
+ import org.lineageos.twelve.viewmodels.IntentsViewModel
+ import org.lineageos.twelve.viewmodels.NowPlayingViewModel
+ import kotlin.reflect.cast
++import org.lineageos.twelve.ui.AngelPlayer
++import org.lineageos.twelve.ui.AngelTabs
+ 
+ class MainActivity : AppCompatActivity(R.layout.activity_main) {
+     // View models
+@@ -68,11 +70,24 @@ class MainActivity : AppCompatActivity(R.layout.activity_main) {
+     private val intentListener = Consumer<Intent> { intentsViewModel.onIntent(it) }
+ 
+     override fun onCreate(savedInstanceState: Bundle?) {
++        if (AngelTabs.isOn(this)) {
++            theme.applyStyle(R.style.AngelSkin, true)
++        }
++
+         super.onCreate(savedInstanceState)
+ 
+         // Enable edge-to-edge
+         enableEdgeToEdge()
+ 
++        AngelPlayer.mini(nowPlayingBar) {
++            nowPlayingViewModel.seekToNext()
++        }
++        if (AngelTabs.isOn(this)) {
++            navController.addOnDestinationChangedListener { _, _, _ ->
++                frameLayout.requestApplyInsets()
++            }
++        }
++
+         // Insets
+         ViewCompat.setOnApplyWindowInsetsListener(frameLayout) { _, windowInsets ->
+             val insets = windowInsets.getInsets(
+@@ -82,6 +97,25 @@ class MainActivity : AppCompatActivity(R.layout.activity_main) {
+                 WindowInsetsCompat.Type.systemBars()
+             )
+ 
++            if (AngelTabs.isOn(this)) {
++                val taken = AngelPlayer.place(
++                    nowPlayingBar,
++                    insets.bottom,
++                    navController.currentDestination?.id == R.id.mainFragment,
++                )
++                return@setOnApplyWindowInsetsListener WindowInsetsCompat.Builder(windowInsets)
++                    .setInsets(
++                        WindowInsetsCompat.Type.systemBars(),
++                        Insets.of(
++                            insets.left,
++                            insets.top,
++                            insets.right,
++                            insets.bottom + taken,
++                        )
++                    )
++                    .build()
++            }
++
+             nowPlayingBar.setContentPadding(
+                 insets.left,
+                 0,
+diff --git a/app/src/main/java/org/lineageos/twelve/TwelveApplication.kt b/app/src/main/java/org/lineageos/twelve/TwelveApplication.kt
+index b1a3204..f9b5ef2 100644
+--- a/app/src/main/java/org/lineageos/twelve/TwelveApplication.kt
++++ b/app/src/main/java/org/lineageos/twelve/TwelveApplication.kt
+@@ -34,6 +34,7 @@ class TwelveApplication : Application(), SingletonImageLoader.Factory {
+ 
+     override fun onCreate() {
+         super.onCreate()
++        AngelSheet.watch(this)
+ 
+         // Observe dynamic colors changes
+         DynamicColors.applyToActivitiesIfAvailable(this)
+diff --git a/app/src/main/java/org/lineageos/twelve/fragments/AlbumFragment.kt b/app/src/main/java/org/lineageos/twelve/fragments/AlbumFragment.kt
+index c1861e7..c3b7622 100644
+--- a/app/src/main/java/org/lineageos/twelve/fragments/AlbumFragment.kt
++++ b/app/src/main/java/org/lineageos/twelve/fragments/AlbumFragment.kt
+@@ -43,6 +43,7 @@ import org.lineageos.twelve.ext.setProgressCompat
+ import org.lineageos.twelve.ext.updatePadding
+ import org.lineageos.twelve.models.Error
+ import org.lineageos.twelve.models.FlowResult
++import org.lineageos.twelve.ui.AngelPlayer
+ import org.lineageos.twelve.ui.recyclerview.SimpleListAdapter
+ import org.lineageos.twelve.ui.recyclerview.UniqueItemDiffCallback
+ import org.lineageos.twelve.ui.views.ListItem
+@@ -90,6 +91,7 @@ class AlbumFragment : CollapsingToolbarLayoutFragment(R.layout.fragment_album) {
+ 
+             override fun ViewHolder.onPrepareView() {
+                 view.setLeadingView(R.layout.audio_track_index)
++                AngelPlayer.number(view.leadingView)
+             }
+ 
+             override fun ViewHolder.onBindView(item: AlbumViewModel.AlbumContent) {
+@@ -236,7 +238,10 @@ class AlbumFragment : CollapsingToolbarLayoutFragment(R.layout.fragment_album) {
+             windowInsets
+         }
+ 
++        AngelPlayer.record(view)
++
+         toolbar.setupWithNavController(findNavController())
++        AngelPlayer.back(toolbar)
+ 
+         recyclerView.adapter = adapter
+ 
+diff --git a/app/src/main/java/org/lineageos/twelve/fragments/ArtistFragment.kt b/app/src/main/java/org/lineageos/twelve/fragments/ArtistFragment.kt
+index 2daf132..eed009a 100644
+--- a/app/src/main/java/org/lineageos/twelve/fragments/ArtistFragment.kt
++++ b/app/src/main/java/org/lineageos/twelve/fragments/ArtistFragment.kt
+@@ -41,6 +41,7 @@ import org.lineageos.twelve.models.Album
+ import org.lineageos.twelve.models.Error
+ import org.lineageos.twelve.models.FlowResult
+ import org.lineageos.twelve.models.Playlist
++import org.lineageos.twelve.ui.AngelPlayer
+ import org.lineageos.twelve.ui.recyclerview.SimpleListAdapter
+ import org.lineageos.twelve.ui.recyclerview.UniqueItemDiffCallback
+ import org.lineageos.twelve.ui.views.HorizontalMediaItemView
+@@ -187,7 +188,10 @@ class ArtistFragment : CollapsingToolbarLayoutFragment(R.layout.fragment_artist)
+             windowInsets
+         }
+ 
++        AngelPlayer.person(view)
++
+         toolbar.setupWithNavController(findNavController())
++        AngelPlayer.back(toolbar)
+ 
+         albumsRecyclerView.adapter = albumsAdapter
+         appearsInAlbumRecyclerView.adapter = appearsInAlbumAdapter
+diff --git a/app/src/main/java/org/lineageos/twelve/fragments/GenreFragment.kt b/app/src/main/java/org/lineageos/twelve/fragments/GenreFragment.kt
+index 3fda3ef..4181b01 100644
+--- a/app/src/main/java/org/lineageos/twelve/fragments/GenreFragment.kt
++++ b/app/src/main/java/org/lineageos/twelve/fragments/GenreFragment.kt
+@@ -42,6 +42,7 @@ import org.lineageos.twelve.models.Audio
+ import org.lineageos.twelve.models.Error
+ import org.lineageos.twelve.models.FlowResult
+ import org.lineageos.twelve.models.Playlist
++import org.lineageos.twelve.ui.AngelPlayer
+ import org.lineageos.twelve.ui.recyclerview.SimpleListAdapter
+ import org.lineageos.twelve.ui.recyclerview.UniqueItemDiffCallback
+ import org.lineageos.twelve.ui.views.HorizontalMediaItemView
+@@ -207,7 +208,10 @@ class GenreFragment : CollapsingToolbarLayoutFragment(R.layout.fragment_genre) {
+             windowInsets
+         }
+ 
++        AngelPlayer.person(view)
++
+         toolbar.setupWithNavController(findNavController())
++        AngelPlayer.back(toolbar)
+ 
+         appearsInAlbumsRecyclerView.adapter = appearsInAlbumsAdapter
+         appearsInPlaylistsRecyclerView.adapter = appearsInPlaylistsAdapter
+diff --git a/app/src/main/java/org/lineageos/twelve/fragments/LibraryFragment.kt b/app/src/main/java/org/lineageos/twelve/fragments/LibraryFragment.kt
+index bda970e..179861b 100644
+--- a/app/src/main/java/org/lineageos/twelve/fragments/LibraryFragment.kt
++++ b/app/src/main/java/org/lineageos/twelve/fragments/LibraryFragment.kt
+@@ -7,6 +7,7 @@ package org.lineageos.twelve.fragments
+ 
+ import android.os.Bundle
+ import android.view.View
++import android.widget.LinearLayout
+ import androidx.annotation.StringRes
+ import androidx.fragment.app.Fragment
+ import androidx.viewpager2.adapter.FragmentStateAdapter
+@@ -15,6 +16,7 @@ import com.google.android.material.tabs.TabLayout
+ import com.google.android.material.tabs.TabLayoutMediator
+ import org.lineageos.twelve.R
+ import org.lineageos.twelve.ext.getViewProperty
++import org.lineageos.twelve.ui.AngelPlayer
+ 
+ /**
+  * Music library.
+@@ -64,6 +66,14 @@ class LibraryFragment : Fragment(R.layout.fragment_library) {
+             tab.setText(menu.titleStringResId)
+             tab.setContentDescription(menu.titleStringResId)
+         }.attach()
++
++        AngelPlayer.library(
++            requireActivity(),
++            viewLifecycleOwner,
++            view as LinearLayout,
++            tabLayout,
++            viewPager2,
++        )
+     }
+ 
+     override fun onDestroyView() {
+diff --git a/app/src/main/java/org/lineageos/twelve/fragments/MainFragment.kt b/app/src/main/java/org/lineageos/twelve/fragments/MainFragment.kt
+index b84f5ef..3afdc35 100644
+--- a/app/src/main/java/org/lineageos/twelve/fragments/MainFragment.kt
++++ b/app/src/main/java/org/lineageos/twelve/fragments/MainFragment.kt
+@@ -57,6 +57,9 @@ import org.lineageos.twelve.models.Playlist
+ import org.lineageos.twelve.models.Result.Companion.onError
+ import org.lineageos.twelve.models.areContentsTheSame
+ import org.lineageos.twelve.models.areItemsTheSame
++import org.lineageos.twelve.ui.AngelPlayer
++import org.lineageos.twelve.ui.AngelShelf
++import org.lineageos.twelve.ui.AngelTabs
+ import org.lineageos.twelve.ui.recyclerview.SimpleListAdapter
+ import org.lineageos.twelve.ui.views.ListItem
+ import org.lineageos.twelve.viewmodels.MainViewModel
+@@ -318,6 +321,27 @@ class MainFragment : Fragment(R.layout.fragment_main) {
+             startActivity(intent)
+         }
+ 
++        if (AngelTabs.isOn(requireContext())) {
++            navigationBarView.menu.findItem(R.id.activityFragment).setTitle(R.string.angel_home)
++            providerMaterialButton.isVisible = false
++            playRandomSongsButton.isVisible = false
++            // The source of the music is one long press away.
++            settingsMaterialButton.setOnLongClickListener {
++                providerMaterialButton.performClick()
++            }
++        }
++
++        AngelShelf.dress(
++            requireActivity(),
++            view,
++            toolbar,
++            navigationBarView,
++            0xFFFF375F.toInt(),
++            settingsMaterialButton,
++            providerMaterialButton,
++            playRandomSongsButton,
++        )
++
+         playRandomSongsButton.setOnClickListener {
+             viewLifecycleOwner.lifecycleScope.launch {
+                 viewModel.playAllAudios().onError {
+@@ -356,6 +380,7 @@ class MainFragment : Fragment(R.layout.fragment_main) {
+ 
+         // Search
+         searchRecyclerView.adapter = searchAdapter
++        AngelPlayer.search(searchView)
+ 
+         searchView.editText.addTextChangedListener { text ->
+             viewModel.setSearchQuery(text.toString())
+diff --git a/app/src/main/java/org/lineageos/twelve/fragments/NowPlayingFragment.kt b/app/src/main/java/org/lineageos/twelve/fragments/NowPlayingFragment.kt
+index e76e402..e2e25d9 100644
+--- a/app/src/main/java/org/lineageos/twelve/fragments/NowPlayingFragment.kt
++++ b/app/src/main/java/org/lineageos/twelve/fragments/NowPlayingFragment.kt
+@@ -14,6 +14,7 @@ import android.os.Bundle
+ import android.util.Log
+ import android.view.SurfaceView
+ import android.view.View
++import android.view.ViewGroup
+ import android.widget.ImageView
+ import android.widget.TextView
+ import androidx.activity.result.contract.ActivityResultContracts
+@@ -57,6 +58,7 @@ import org.lineageos.twelve.utils.TimestampFormatter
+ import org.lineageos.twelve.viewmodels.NowPlayingViewModel
+ import java.util.Locale
+ import kotlin.math.roundToLong
++import org.lineageos.twelve.ui.AngelPlayer
+ 
+ /**
+  * Now playing fragment.
+@@ -276,6 +278,13 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
+             }
+         }
+ 
++        AngelPlayer.page(
++            requireActivity(),
++            view as ViewGroup,
++            { viewModel.seekToPosition(it) },
++            { findNavController().navigateUp() },
++        )
++
+         // Lyrics
+         showLyricsMaterialButton.setOnClickListener {
+             findNavController().navigateSafe(R.id.action_nowPlayingFragment_to_fragment_lyrics)
+@@ -285,6 +294,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
+             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                 launch {
+                     viewModel.isPlaying.collectLatest { isPlaying ->
++                        AngelPlayer.setPlaying(isPlaying)
+                         playPauseMaterialButton.setIconResource(
+                             when (isPlaying) {
+                                 true -> R.drawable.ic_pause
+diff --git a/app/src/main/java/org/lineageos/twelve/fragments/PlaylistFragment.kt b/app/src/main/java/org/lineageos/twelve/fragments/PlaylistFragment.kt
+index 05727b1..e1da598 100644
+--- a/app/src/main/java/org/lineageos/twelve/fragments/PlaylistFragment.kt
++++ b/app/src/main/java/org/lineageos/twelve/fragments/PlaylistFragment.kt
+@@ -45,6 +45,7 @@ import org.lineageos.twelve.models.Audio
+ import org.lineageos.twelve.models.Error
+ import org.lineageos.twelve.models.FlowResult
+ import org.lineageos.twelve.models.Playlist
++import org.lineageos.twelve.ui.AngelPlayer
+ import org.lineageos.twelve.ui.dialogs.EditTextMaterialAlertDialogBuilder
+ import org.lineageos.twelve.ui.recyclerview.SimpleListAdapter
+ import org.lineageos.twelve.ui.recyclerview.UniqueItemDiffCallback
+@@ -191,7 +192,10 @@ class PlaylistFragment : CollapsingToolbarLayoutFragment(R.layout.fragment_playl
+             windowInsets
+         }
+ 
++        AngelPlayer.record(view)
++
+         toolbar.setupWithNavController(findNavController())
++        AngelPlayer.back(toolbar)
+         toolbar.inflateMenu(R.menu.fragment_playlist_toolbar)
+         toolbar.setOnMenuItemClickListener {
+             when (it.itemId) {
+diff --git a/app/src/main/java/org/lineageos/twelve/ui/AngelPlayer.java b/app/src/main/java/org/lineageos/twelve/ui/AngelPlayer.java
+new file mode 100644
+index 0000000..742acbb
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/twelve/ui/AngelPlayer.java
+@@ -0,0 +1,1171 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.twelve.ui;
++
++import android.animation.Animator;
++import android.animation.AnimatorListenerAdapter;
++import android.animation.ValueAnimator;
++import android.app.Activity;
++import android.content.Context;
++import android.content.Intent;
++import android.graphics.Bitmap;
++import android.graphics.BitmapShader;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.ColorFilter;
++import android.graphics.Matrix;
++import android.graphics.Outline;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.Picture;
++import android.graphics.PixelFormat;
++import android.graphics.Rect;
++import android.graphics.RectF;
++import android.graphics.Shader;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.media.AudioManager;
++import android.text.TextPaint;
++import android.text.TextUtils;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.MotionEvent;
++import android.view.VelocityTracker;
++import android.view.View;
++import android.view.ViewConfiguration;
++import android.view.ViewGroup;
++import android.view.ViewOutlineProvider;
++import android.view.animation.PathInterpolator;
++import android.widget.FrameLayout;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import androidx.activity.ComponentActivity;
++import androidx.activity.OnBackPressedCallback;
++import androidx.constraintlayout.widget.ConstraintLayout;
++import androidx.lifecycle.LifecycleOwner;
++import androidx.viewpager2.widget.ViewPager2;
++
++import com.google.android.material.card.MaterialCardView;
++import com.google.android.material.slider.Slider;
++import com.google.android.material.tabs.TabLayout;
++
++import org.lineageos.twelve.R;
++
++import java.util.Locale;
++import java.util.function.LongConsumer;
++
++/** The pieces of the music app while the iOS theme is worn. */
++public final class AngelPlayer {
++    private static final int PINK = 0xFFFF375F;
++    /** Height of the small player and the air under it, in dp. */
++    private static final int MINI = 48;
++    private static final int AIR = 8;
++    private static final PathInterpolator GLIDE = new PathInterpolator(0.22f, 1f, 0.36f, 1f);
++
++    private static boolean sPlaying;
++
++    private AngelPlayer() {}
++
++    public static void setPlaying(boolean playing) {
++        sPlaying = playing;
++    }
++
++    private static int dp(View view, float value) {
++        return Math.round(value * view.getResources().getDisplayMetrics().density);
++    }
++
++    private static int ink(View view) {
++        return AngelTabs.isDark(view.getContext()) ? Color.WHITE : Color.BLACK;
++    }
++
++    private static void letter(TextView text, float size, int weight, int color) {
++        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
++        text.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++        text.setTextColor(color);
++        text.setLetterSpacing(0);
++    }
++
++    // The small player
++
++    /** Turns the bar into the capsule that floats over the tabs. */
++    public static void mini(MaterialCardView bar, Runnable next) {
++        if (!AngelTabs.isOn(bar.getContext())) return;
++        final boolean dark = AngelTabs.isDark(bar.getContext());
++        final int ink = ink(bar);
++        bar.setCardBackgroundColor(dark ? 0xF51F1F22 : 0xF7FFFFFF);
++        bar.setRadius(dp(bar, MINI / 2f));
++        bar.setStrokeWidth(Math.max(1, dp(bar, 0.7f)));
++        bar.setStrokeColor(dark ? 0x33FFFFFF : 0x1F000000);
++        bar.setContentPadding(0, 0, 0, 0);
++
++        final View cover = bar.findViewById(R.id.thumbnailMaterialCardView);
++        final ViewGroup row = (ViewGroup) cover.getParent();
++        row.setPadding(dp(bar, 12), 0, dp(bar, 6), 0);
++        cover.getLayoutParams().width = dp(bar, 32);
++        cover.getLayoutParams().height = dp(bar, 32);
++        ((MaterialCardView) cover).setRadius(dp(bar, 6));
++        ((MaterialCardView) cover).setStrokeWidth(0);
++
++        final TextView title = bar.findViewById(R.id.titleTextView);
++        final TextView artist = bar.findViewById(R.id.artistNameTextView);
++        letter(title, 14, 600, ink);
++        letter(artist, 12, 400, dark ? 0x99EBEBF5 : 0x993C3C43);
++        bar.findViewById(R.id.albumTitleTextView).setVisibility(View.GONE);
++        final ViewGroup.MarginLayoutParams words =
++                (ViewGroup.MarginLayoutParams) ((View) title.getParent()).getLayoutParams();
++        words.setMarginStart(dp(bar, 10));
++        words.setMarginEnd(dp(bar, 4));
++        bar.findViewById(R.id.circularProgressIndicator).setVisibility(View.GONE);
++        final View play = bar.findViewById(R.id.playPauseMaterialButton);
++        play.getLayoutParams().width = dp(bar, 42);
++
++        final ImageView ahead = new ImageView(bar.getContext());
++        ahead.setScaleType(ImageView.ScaleType.CENTER);
++        ahead.setImageDrawable(new Sign(Sign.NEXT, dp(bar, 24), ink));
++        ahead.setContentDescription(
++                bar.getResources().getString(R.string.angel_next));
++        ahead.setOnClickListener(v -> next.run());
++        row.addView(ahead, new LinearLayout.LayoutParams(dp(bar, 42), dp(bar, MINI)));
++    }
++
++    /** Puts the capsule in its place; answers what it takes from the page under it. */
++    public static int place(View bar, int bottom, boolean home) {
++        final ViewGroup.MarginLayoutParams at =
++                (ViewGroup.MarginLayoutParams) bar.getLayoutParams();
++        final int side = dp(bar, 21);
++        final int under = bottom + (home ? dp(bar, AngelTabs.HEIGHT + AIR) : dp(bar, 4));
++        if (at.height != dp(bar, MINI) || at.bottomMargin != under || at.leftMargin != side) {
++            at.height = dp(bar, MINI);
++            at.bottomMargin = under;
++            at.leftMargin = side;
++            at.rightMargin = side;
++            bar.setLayoutParams(at);
++        }
++        final int taken = bar.getVisibility() == View.VISIBLE ? dp(bar, MINI + AIR) : 0;
++        AngelShelf.setExtra(taken);
++        return home ? 0 : taken;
++    }
++
++    // Home
++
++    /** A row of covers, straight on the page. */
++    public static void section(ViewGroup section) {
++        if (!AngelTabs.isOn(section.getContext())) return;
++        final MaterialCardView card = (MaterialCardView) section.getChildAt(0);
++        card.setCardBackgroundColor(Color.TRANSPARENT);
++        card.setCardElevation(0);
++        card.setStrokeWidth(0);
++        card.setRadius(0);
++        card.setContentPadding(0, 0, 0, 0);
++        final ViewGroup.MarginLayoutParams at =
++                (ViewGroup.MarginLayoutParams) card.getLayoutParams();
++        at.setMargins(0, dp(section, 8), 0, dp(section, 12));
++        final TextView title = section.findViewById(R.id.titleTextView);
++        letter(title, 22, 700, ink(section));
++        final View list = section.findViewById(R.id.recyclerView);
++        ((ViewGroup.MarginLayoutParams) list.getLayoutParams()).topMargin = dp(section, 4);
++    }
++
++    /** A cover with its two lines. */
++    public static void item(MaterialCardView item) {
++        if (!AngelTabs.isOn(item.getContext())) return;
++        item.setCardBackgroundColor(Color.TRANSPARENT);
++        final ViewGroup column = (ViewGroup) item.getChildAt(0);
++        final ViewGroup.LayoutParams cover = column.getChildAt(0).getLayoutParams();
++        cover.width = dp(item, 160);
++        cover.height = dp(item, 160);
++        final int soft = AngelTabs.isDark(item.getContext()) ? 0x99EBEBF5 : 0x993C3C43;
++        letter(item.findViewById(R.id.headlineTextView), 14, 400, ink(item));
++        letter(item.findViewById(R.id.subheadTextView), 14, 400, soft);
++        letter(item.findViewById(R.id.supportingTextView), 14, 400, soft);
++    }
++
++    // Library
++
++    /** A list that leads to each page, instead of tabs in a row. */
++    public static void library(Activity activity, LifecycleOwner owner, LinearLayout page,
++            TabLayout tabs, ViewPager2 pager) {
++        final Context context = page.getContext();
++        if (!AngelTabs.isOn(context)) return;
++        final boolean dark = AngelTabs.isDark(context);
++        tabs.setVisibility(View.GONE);
++        pager.setUserInputEnabled(false);
++        page.removeView(pager);
++        final FrameLayout room = new FrameLayout(context);
++        page.addView(room, new LinearLayout.LayoutParams(-1, -1));
++        final LinearLayout list = new LinearLayout(context);
++        list.setOrientation(LinearLayout.VERTICAL);
++        room.addView(pager, new FrameLayout.LayoutParams(-1, -1));
++        room.addView(list, new FrameLayout.LayoutParams(-1, -1));
++        pager.setVisibility(View.INVISIBLE);
++
++        final OnBackPressedCallback back = new OnBackPressedCallback(false) {
++            @Override
++            public void handleOnBackPressed() {
++                setEnabled(false);
++                AngelShelf.inner(null, null);
++                list.setVisibility(View.VISIBLE);
++                list.animate().translationX(0).alpha(1).setDuration(420)
++                        .setInterpolator(GLIDE).withEndAction(null);
++                pager.animate().translationX(room.getWidth()).setDuration(420)
++                        .setInterpolator(GLIDE)
++                        .withEndAction(() -> pager.setVisibility(View.INVISIBLE));
++            }
++        };
++        ((ComponentActivity) activity).getOnBackPressedDispatcher().addCallback(owner, back);
++        AngelShelf.inner(null, null);
++
++        final int[] order = {3, 1, 0, 2};
++        final int[] signs = {Sign.LIST, Sign.MIC, Sign.ALBUM, Sign.GUITAR};
++        for (int i = 0; i < order.length; i++) {
++            final int which = order[i];
++            final TabLayout.Tab tab = tabs.getTabAt(which);
++            if (tab == null) continue;
++            final CharSequence name = tab.getText();
++            final Row row = new Row(context, signs[i], name, dark);
++            row.setOnClickListener(v -> {
++                if (back.isEnabled()) return;
++                back.setEnabled(true);
++                pager.setCurrentItem(which, false);
++                pager.setTranslationX(room.getWidth());
++                pager.setVisibility(View.VISIBLE);
++                pager.animate().translationX(0).setDuration(480)
++                        .setInterpolator(GLIDE).withEndAction(null);
++                list.animate().translationX(-room.getWidth() * 0.3f).alpha(0).setDuration(480)
++                        .setInterpolator(GLIDE)
++                        .withEndAction(() -> list.setVisibility(View.GONE));
++                AngelShelf.inner(name, back::handleOnBackPressed);
++            });
++            list.addView(row, new LinearLayout.LayoutParams(-1, dp(page, 53)));
++        }
++    }
++
++    /** One line of the library. */
++    private static final class Row extends View {
++        private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final String mName;
++        private final int mSign;
++        private final boolean mDark;
++
++        Row(Context context, int sign, CharSequence name, boolean dark) {
++            super(context);
++            mSign = sign;
++            mName = String.valueOf(name);
++            mDark = dark;
++            mText.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 20,
++                    getResources().getDisplayMetrics()));
++            mText.setColor(dark ? Color.WHITE : Color.BLACK);
++            setContentDescription(name);
++            setClickable(true);
++        }
++
++        @Override
++        protected void drawableStateChanged() {
++            super.drawableStateChanged();
++            invalidate();
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float d = getResources().getDisplayMetrics().density;
++            final float middle = getHeight() / 2f;
++            if (isPressed()) canvas.drawColor(mDark ? 0xFF1C1C1E : 0xFFE5E5EA);
++            mPaint.setColor(PINK);
++            Sign.draw(canvas, mSign, 34 * d, middle, 24 * d, mPaint);
++            canvas.drawText(mName, 62 * d,
++                    middle - (mText.ascent() + mText.descent()) / 2, mText);
++            mPaint.setColor(mDark ? 0x4DEBEBF5 : 0x4D3C3C43);
++            Sign.draw(canvas, Sign.AHEAD, getWidth() - 25 * d, middle, 14 * d, mPaint);
++            mPaint.setStyle(Paint.Style.FILL);
++            mPaint.setColor(mDark ? 0xA6545458 : 0x493C3C43);
++            canvas.drawRect(62 * d, getHeight() - Math.max(1, d / 3), getWidth(), getHeight(),
++                    mPaint);
++        }
++    }
++
++    // A record
++
++    /** The number of a song, bare. */
++    public static void number(View leading) {
++        if (leading == null || !AngelTabs.isOn(leading.getContext())) return;
++        ((MaterialCardView) leading).setCardBackgroundColor(Color.TRANSPARENT);
++        letter(leading.findViewById(R.id.trackTextView), 16, 400,
++                AngelTabs.isDark(leading.getContext()) ? 0x99EBEBF5 : 0x993C3C43);
++    }
++
++    /** The cover in the middle, its names under it, and two capsules to play it. */
++    public static void record(View page) {
++        final Context context = page.getContext();
++        if (!AngelTabs.isOn(context) || page.getResources().getConfiguration().orientation
++                != android.content.res.Configuration.ORIENTATION_PORTRAIT) {
++            return;
++        }
++        final boolean dark = AngelTabs.isDark(context);
++        final ImageView cover = page.findViewById(R.id.thumbnailImageView);
++        final ConstraintLayout stage = (ConstraintLayout) cover.getParent();
++        final ViewGroup header = (ViewGroup) stage.getParent();
++        for (int i = 0; i < stage.getChildCount(); i++) {
++            if (stage.getChildAt(i) != cover) stage.getChildAt(i).setVisibility(View.GONE);
++        }
++        final ConstraintLayout.LayoutParams at =
++                (ConstraintLayout.LayoutParams) cover.getLayoutParams();
++        at.width = dp(page, 250);
++        at.height = dp(page, 250);
++        at.dimensionRatio = null;
++        at.topMargin = dp(page, 52);
++        at.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
++        at.bottomMargin = dp(page, 190);
++        cover.setLayoutParams(at);
++        cover.setClipToOutline(true);
++        cover.setOutlineProvider(new ViewOutlineProvider() {
++            @Override
++            public void getOutline(View view, Outline outline) {
++                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(view, 9));
++            }
++        });
++
++        final TextView album = page.findViewById(R.id.albumTitleTextView);
++        final TextView title = album != null ? album
++                : page.findViewById(R.id.playlistNameTextView);
++        final LinearLayout words = (LinearLayout) title.getParent();
++        words.setGravity(Gravity.CENTER_HORIZONTAL);
++        centre(title);
++        letter(title, 20, 600, ink(page));
++        title.setMaxLines(1);
++        final TextView artist = page.findViewById(R.id.artistNameTextView);
++        final TextView about = page.findViewById(R.id.tracksInfoTextView);
++        letter(about, 12, 500, dark ? 0x99EBEBF5 : 0x993C3C43);
++        centre(about);
++        if (artist != null) {
++            letter(artist, 20, 400, PINK);
++            artist.setCompoundDrawablesRelative(null, null, null, null);
++            artist.setPadding(0, 0, 0, 0);
++            centre(artist);
++            final TextView year = page.findViewById(R.id.yearTextView);
++            letter(year, 12, 500, dark ? 0x99EBEBF5 : 0x993C3C43);
++            centre(year);
++            final View kind = page.findViewById(R.id.fileTypeMaterialCardView);
++            // Its padding would push the names to one side.
++            ((ViewGroup) kind.getParent()).removeView(kind);
++            words.addView(kind, new LinearLayout.LayoutParams(0, 0));
++        }
++
++        final LinearLayout row = new LinearLayout(context);
++        final View play = page.findViewById(R.id.playAllButton);
++        final View mix = page.findViewById(R.id.shufflePlayButton);
++        final Capsule first = new Capsule(context, Sign.PLAY, R.string.angel_play, dark);
++        first.setOnClickListener(v -> play.performClick());
++        final Capsule second = new Capsule(context, Sign.MIX, R.string.angel_shuffle, dark);
++        second.setOnClickListener(v -> mix.performClick());
++        final LinearLayout.LayoutParams left =
++                new LinearLayout.LayoutParams(0, dp(page, 48), 1);
++        left.setMarginEnd(dp(page, 8));
++        row.addView(first, left);
++        final LinearLayout.LayoutParams right =
++                new LinearLayout.LayoutParams(0, dp(page, 48), 1);
++        right.setMarginStart(dp(page, 8));
++        row.addView(second, right);
++        final LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(-1, -2);
++        under.setMargins(dp(page, 4), dp(page, 18), dp(page, 4), dp(page, 6));
++        words.addView(row, under);
++        // Its buttons still do the work, out of sight.
++        page.findViewById(R.id.playButtonsLinearLayout).setTranslationX(100000);
++        header.setBackground(null);
++    }
++
++    /** Somebody's picture across the page, with the name written over it. */
++    public static void person(View page) {
++        final Context context = page.getContext();
++        if (!AngelTabs.isOn(context) || page.getResources().getConfiguration().orientation
++                != android.content.res.Configuration.ORIENTATION_PORTRAIT) {
++            return;
++        }
++        final ImageView photo = page.findViewById(R.id.thumbnailImageView);
++        final ViewGroup stage = (ViewGroup) photo.getParent();
++        boolean first = true;
++        for (int i = 0; i < stage.getChildCount(); i++) {
++            final View veil = stage.getChildAt(i);
++            if (veil == photo) continue;
++            veil.setAlpha(1);
++            // Only one shadow, at the foot, for the name to be read.
++            veil.setBackground(!first ? null : new android.graphics.drawable.GradientDrawable(
++                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
++                    new int[] {0x33000000, 0, 0, 0x99000000}));
++            first = false;
++        }
++        final TextView artist = page.findViewById(R.id.artistNameTextView);
++        final TextView name = artist != null ? artist : page.findViewById(R.id.genreNameTextView);
++        if (name != null) {
++            letter(name, 34, 700, Color.WHITE);
++            name.setMaxLines(2);
++            ((ViewGroup.MarginLayoutParams) ((View) name.getParent()).getLayoutParams())
++                    .bottomMargin = dp(page, 14);
++        }
++        final View list = page.findViewById(R.id.nestedScrollView);
++        if (list instanceof ViewGroup) headings((ViewGroup) list);
++    }
++
++    private static void headings(ViewGroup group) {
++        for (int i = 0; i < group.getChildCount(); i++) {
++            final View child = group.getChildAt(i);
++            if (child instanceof androidx.recyclerview.widget.RecyclerView) continue;
++            if (child instanceof ViewGroup) headings((ViewGroup) child);
++            if (!(child instanceof TextView)) continue;
++            letter((TextView) child, 22, 700, ink(child));
++            ((ViewGroup.MarginLayoutParams) child.getLayoutParams()).bottomMargin = dp(child, 6);
++        }
++    }
++
++    /** The arrow of a record, once the navigation has put its own. */
++    public static void back(com.google.android.material.appbar.MaterialToolbar bar) {
++        if (AngelTabs.isOn(bar.getContext())) bar.setNavigationIcon(R.drawable.angel_back);
++    }
++
++    /** The page that looks for songs: a grey capsule over the plain colour of the app. */
++    public static void search(ViewGroup search) {
++        final Context context = search.getContext();
++        if (!AngelTabs.isOn(context)) return;
++        final boolean dark = AngelTabs.isDark(context);
++        final int ground = dark ? 0xFF000000 : 0xFFFFFFFF;
++        for (String name : new String[] {"root", "background", "header_container",
++                "toolbar_container", "content_container", "toolbar"}) {
++            final View part = part(search, name);
++            if (part != null) part.setBackgroundColor(ground);
++        }
++        final View line = part(search, "divider");
++        if (line != null) line.setAlpha(0);
++        final View bar = part(search, "toolbar");
++        if (bar instanceof androidx.appcompat.widget.Toolbar) {
++            ((androidx.appcompat.widget.Toolbar) bar).setNavigationIcon(R.drawable.angel_back);
++        }
++        final View words = part(search, "edit_text");
++        if (!(words instanceof TextView)) return;
++        letter((TextView) words, 17, 400, dark ? 0xFFFFFFFF : 0xFF000000);
++        ((TextView) words).setHintTextColor(dark ? 0x99EBEBF5 : 0x993C3C43);
++        final android.graphics.drawable.GradientDrawable plate =
++                new android.graphics.drawable.GradientDrawable();
++        plate.setColor(dark ? 0xFF1C1C1E : 0xFFEEEEEF);
++        plate.setCornerRadius(dp(search, 22));
++        final ViewGroup room = (ViewGroup) words.getParent();
++        room.setBackground(new android.graphics.drawable.InsetDrawable(plate, 0, dp(search, 8),
++                dp(search, 16), dp(search, 8)));
++        room.setPadding(dp(search, 16), dp(search, 8), dp(search, 20), dp(search, 8));
++    }
++
++    private static View part(ViewGroup search, String name) {
++        final int id = search.getResources().getIdentifier("open_search_view_" + name, "id",
++                search.getContext().getPackageName());
++        return id == 0 ? null : search.findViewById(id);
++    }
++
++    /** Centres a line, whatever its style says. */
++    private static void centre(TextView text) {
++        text.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
++        text.setGravity(Gravity.CENTER);
++        final ViewGroup.LayoutParams at = text.getLayoutParams();
++        at.width = ViewGroup.LayoutParams.MATCH_PARENT;
++        text.setLayoutParams(at);
++    }
++
++    /** A grey capsule with a pink sign and its name. */
++    private static final class Capsule extends View {
++        private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final String mName;
++        private final int mSign;
++        private final boolean mDark;
++
++        Capsule(Context context, int sign, int name, boolean dark) {
++            super(context);
++            mSign = sign;
++            mName = context.getString(name);
++            mDark = dark;
++            mText.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17,
++                    getResources().getDisplayMetrics()));
++            mText.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++            mText.setColor(PINK);
++            setContentDescription(mName);
++            setClickable(true);
++        }
++
++        @Override
++        protected void drawableStateChanged() {
++            super.drawableStateChanged();
++            animate().alpha(isPressed() ? 0.5f : 1).setDuration(isPressed() ? 60 : 260);
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float d = getResources().getDisplayMetrics().density;
++            final float middle = getHeight() / 2f;
++            mPaint.setColor(mDark ? 0xFF1C1C1E : 0xFFEEEEF0);
++            canvas.drawRoundRect(0, 0, getWidth(), getHeight(), middle, middle, mPaint);
++            final float wide = mText.measureText(mName) + 25 * d;
++            final float from = (getWidth() - wide) / 2;
++            mPaint.setColor(PINK);
++            Sign.draw(canvas, mSign, from + 8 * d, middle, 17 * d, mPaint);
++            canvas.drawText(mName, from + 25 * d,
++                    middle - (mText.ascent() + mText.descent()) / 2, mText);
++        }
++    }
++
++    // The page of what is playing
++
++    /** Lays the page over the one of the app, which keeps doing the work underneath. */
++    public static void page(Activity activity, ViewGroup page, LongConsumer seek,
++            Runnable close) {
++        if (!AngelTabs.isOn(page.getContext())
++                || page.getResources().getConfiguration().orientation
++                        != android.content.res.Configuration.ORIENTATION_PORTRAIT) {
++            return;
++        }
++        for (int i = 0; i < page.getChildCount(); i++) {
++            page.getChildAt(i).setVisibility(View.INVISIBLE);
++        }
++        page.addView(new Page(activity, page, seek, close), new ViewGroup.LayoutParams(-1, -1));
++    }
++
++    private static final class Page extends View {
++        private static final int NONE = 0;
++        private static final int BACK = 1;
++        private static final int PLAY = 2;
++        private static final int NEXT = 3;
++        private static final int STAR = 4;
++        private static final int MORE = 5;
++        private static final int WORDS = 6;
++        private static final int OUT = 7;
++        private static final int QUEUE = 8;
++        private static final int TIME = 9;
++        private static final int SOUND = 10;
++        private static final int SHEET = 11;
++
++        private final Activity mActivity;
++        private final View mUnder;
++        private final LongConsumer mSeek;
++        private final Runnable mClose;
++        private final AudioManager mAudio;
++        private final float mD;
++        private final int mSlop;
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
++        private final Paint mGround = new Paint(Paint.FILTER_BITMAP_FLAG);
++        private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++        private final RectF mBox = new RectF();
++        private final Matrix mMatrix = new Matrix();
++        private final Runnable mTick = this::look;
++
++        private Drawable mSeen;
++        private long mSeenAt;
++        private boolean mSettled;
++        private Bitmap mCover;
++        private Bitmap mAir;
++        private String mTitle = "";
++        private String mArtist = "";
++        private boolean mLiked;
++        private boolean mPlaying = sPlaying;
++        private float mSize = sPlaying ? 1 : 0;
++        private ValueAnimator mGrow;
++        private float mAt;
++        private float mLength = 1;
++        private float mVolume;
++        private int mHeld;
++        private float mPress;
++        private ValueAnimator mLet;
++        private float mDownX;
++        private float mDownY;
++        private float mStart;
++        private boolean mMoved;
++        private VelocityTracker mSpeed;
++
++        Page(Activity activity, View under, LongConsumer seek, Runnable close) {
++            super(activity);
++            mActivity = activity;
++            mUnder = under;
++            mSeek = seek;
++            mClose = close;
++            mAudio = activity.getSystemService(AudioManager.class);
++            mD = getResources().getDisplayMetrics().density;
++            mSlop = ViewConfiguration.get(activity).getScaledTouchSlop();
++        }
++
++        @Override
++        protected void onAttachedToWindow() {
++            super.onAttachedToWindow();
++            bright(false);
++            look();
++        }
++
++        @Override
++        protected void onDetachedFromWindow() {
++            removeCallbacks(mTick);
++            bright(!AngelTabs.isDark(getContext()));
++            super.onDetachedFromWindow();
++        }
++
++        private void bright(boolean light) {
++            mActivity.getWindow().getInsetsController().setSystemBarsAppearance(light
++                    ? android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS : 0,
++                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
++        }
++
++        private <T extends View> T under(int id) {
++            return mUnder.findViewById(id);
++        }
++
++        /** Reads what the page underneath shows. */
++        private void look() {
++            removeCallbacks(mTick);
++            postDelayed(mTick, 200);
++            final Slider time = under(R.id.progressSlider);
++            mLength = Math.max(1, time.getValueTo());
++            if (mHeld != TIME) mAt = Math.min(time.getValue(), mLength);
++            mTitle = String.valueOf(this.<TextView>under(R.id.audioTitleTextView).getText());
++            mArtist = String.valueOf(this.<TextView>under(R.id.artistNameTextView).getText());
++            mLiked = TextUtils.equals(under(R.id.isFavoriteMaterialButton).getTooltipText(),
++                    getResources().getString(R.string.remove_from_favorites));
++            if (mHeld != SOUND) {
++                mVolume = mAudio.getStreamVolume(AudioManager.STREAM_MUSIC)
++                        / (float) Math.max(1, mAudio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
++            }
++            if (mPlaying != sPlaying) {
++                mPlaying = sPlaying;
++                if (mGrow != null) mGrow.cancel();
++                mGrow = ValueAnimator.ofFloat(mSize, mPlaying ? 1 : 0);
++                mGrow.setDuration(mPlaying ? 620 : 420);
++                mGrow.setInterpolator(mPlaying
++                        ? new PathInterpolator(0.3f, 1.55f, 0.5f, 1f) : GLIDE);
++                mGrow.addUpdateListener(a -> {
++                    mSize = (float) a.getAnimatedValue();
++                    invalidate();
++                });
++                mGrow.start();
++            }
++            final Drawable cover = this.<ImageView>under(R.id.albumArtImageView).getDrawable();
++            final long now = System.currentTimeMillis();
++            if (cover != mSeen) {
++                mSeen = cover;
++                mSeenAt = now;
++                mSettled = false;
++                keep();
++            } else if (!mSettled && now - mSeenAt > 700) {
++                mSettled = true;
++                keep();
++            }
++            invalidate();
++        }
++
++        /** Keeps a copy of the cover, and a tiny one that colours the page. */
++        private void keep() {
++            if (mSeen == null) return;
++            mCover = shot(Math.round(345 * mD));
++            mAir = shot(5);
++        }
++
++        private Bitmap shot(int side) {
++            final Rect before = mSeen.copyBounds();
++            final Picture picture = new Picture();
++            final Canvas canvas = picture.beginRecording(side, side);
++            canvas.drawColor(0xFF3A3A3E);
++            mSeen.setBounds(0, 0, side, side);
++            mSeen.draw(canvas);
++            picture.endRecording();
++            mSeen.setBounds(before);
++            return Bitmap.createBitmap(picture, side, side, Bitmap.Config.ARGB_8888);
++        }
++
++        private float y(float at) {
++            return at * getHeight() / 873f;
++        }
++
++        private float x(float at) {
++            return at * getWidth() / 393f;
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float w = getWidth();
++            final float h = getHeight();
++            canvas.drawColor(0xFF3A3A3E);
++            if (mAir != null) {
++                final BitmapShader air = new BitmapShader(mAir, Shader.TileMode.CLAMP,
++                        Shader.TileMode.CLAMP);
++                air.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
++                mMatrix.setScale(w / 5f, h / 5f);
++                air.setLocalMatrix(mMatrix);
++                mGround.setShader(air);
++                canvas.drawRect(0, 0, w, h, mGround);
++            }
++            canvas.drawColor(0x59000000);
++
++            mPaint.setShader(null);
++            mPaint.setStyle(Paint.Style.FILL);
++            mPaint.setColor(0x66FFFFFF);
++            mBox.set(w / 2 - 18 * mD, y(62), w / 2 + 18 * mD, y(62) + 5 * mD);
++            canvas.drawRoundRect(mBox, 3 * mD, 3 * mD, mPaint);
++
++            final float half = (w / 2 - 24 * mD) * (0.77f + 0.23f * mSize);
++            final float middle = y(272);
++            mBox.set(w / 2 - half, middle - half, w / 2 + half, middle + half);
++            mPaint.setColor(0xFF000000);
++            mPaint.setShadowLayer(26 * mD * Math.max(0, mSize), 0, 12 * mD, 0x59000000);
++            canvas.drawRoundRect(mBox, 11 * mD, 11 * mD, mPaint);
++            mPaint.clearShadowLayer();
++            if (mCover != null) {
++                final BitmapShader cover = new BitmapShader(mCover, Shader.TileMode.CLAMP,
++                        Shader.TileMode.CLAMP);
++                final float scale = half * 2 / mCover.getWidth();
++                mMatrix.setScale(scale, scale);
++                mMatrix.postTranslate(mBox.left, mBox.top);
++                cover.setLocalMatrix(mMatrix);
++                mPaint.setShader(cover);
++                canvas.drawRoundRect(mBox, 11 * mD, 11 * mD, mPaint);
++                mPaint.setShader(null);
++            }
++
++            final float room = x(393 - 24 - 24) - 88 * mD;
++            write(canvas, mTitle, 24 * mD, y(502), 20, 600, 0xFFFFFFFF, room, false);
++            write(canvas, mArtist, 24 * mD, y(502) + 26 * mD, 20, 400, 0xA6FFFFFF, room, false);
++            disc(canvas, STAR, w - 81 * mD, y(502) + 5 * mD, mLiked ? Sign.STAR : Sign.STAR_LINE);
++            disc(canvas, MORE, w - 39 * mD, y(502) + 5 * mD, Sign.MORE);
++
++            track(canvas, 24 * mD, w - 24 * mD, y(568), mAt / mLength, mHeld == TIME);
++            final int gone = Math.round(mAt / 1000);
++            final int left = Math.max(0, Math.round(mLength / 1000) - gone);
++            final int faint = mHeld == TIME ? 0xFFFFFFFF : 0x80FFFFFF;
++            write(canvas, clock(gone), 24 * mD, y(568) + 24 * mD, 12, 500, faint, w, false);
++            write(canvas, "-" + clock(left), w - 24 * mD, y(568) + 24 * mD, 12, 500, faint, w,
++                    true);
++
++            sign(canvas, BACK, Sign.BACK, x(98), y(660), 40, 0xFFFFFFFF);
++            sign(canvas, PLAY, mPlaying ? Sign.PAUSE : Sign.PLAY, x(196.5f), y(660), 50,
++                    0xFFFFFFFF);
++            sign(canvas, NEXT, Sign.NEXT, x(295), y(660), 40, 0xFFFFFFFF);
++
++            mPaint.setColor(mHeld == SOUND ? 0xFFFFFFFF : 0x99FFFFFF);
++            Sign.draw(canvas, Sign.QUIET, 31 * mD, y(748), 15 * mD, mPaint);
++            Sign.draw(canvas, Sign.LOUD, w - 33 * mD, y(748), 18 * mD, mPaint);
++            track(canvas, 50 * mD, w - 54 * mD, y(748), mVolume, mHeld == SOUND);
++
++            sign(canvas, WORDS, Sign.WORDS, x(88), y(812), 24, 0xB3FFFFFF);
++            sign(canvas, OUT, Sign.OUT, x(196.5f), y(812), 24, 0xB3FFFFFF);
++            sign(canvas, QUEUE, Sign.LIST, x(305), y(812), 24, 0xB3FFFFFF);
++        }
++
++        private static String clock(int seconds) {
++            return String.format(Locale.getDefault(), "%d:%02d", seconds / 60, seconds % 60);
++        }
++
++        private void write(Canvas canvas, String text, float x, float y, float size, int weight,
++                int color, float room, boolean end) {
++            mText.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size,
++                    getResources().getDisplayMetrics()));
++            mText.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++            mText.setColor(color);
++            mText.setTextAlign(end ? Paint.Align.RIGHT : Paint.Align.LEFT);
++            canvas.drawText(TextUtils.ellipsize(text, mText, room, TextUtils.TruncateAt.END)
++                    .toString(), x, y, mText);
++        }
++
++        private void track(Canvas canvas, float from, float to, float y, float part,
++                boolean held) {
++            final float thick = (held ? 6 : 3.5f) * mD;
++            final float wide = held ? 4 * mD : 0;
++            mBox.set(from - wide, y - thick, to + wide, y + thick);
++            final int saved = canvas.save();
++            final Path shape = new Path();
++            shape.addRoundRect(mBox, thick, thick, Path.Direction.CW);
++            canvas.clipPath(shape);
++            canvas.drawColor(0x40FFFFFF);
++            mPaint.setColor(held ? 0xFFFFFFFF : 0xB3FFFFFF);
++            canvas.drawRect(mBox.left, mBox.top,
++                    mBox.left + mBox.width() * Math.max(0, Math.min(1, part)), mBox.bottom, mPaint);
++            canvas.restoreToCount(saved);
++        }
++
++        private void disc(Canvas canvas, int which, float x, float y, int sign) {
++            mPaint.setColor(0x29FFFFFF);
++            canvas.drawCircle(x, y, 15 * mD, mPaint);
++            sign(canvas, which, sign, x, y, 17, 0xFFFFFFFF);
++        }
++
++        private void sign(Canvas canvas, int which, int sign, float x, float y, float size,
++                int color) {
++            float scale = 1;
++            if (mHeld == which && mPress > 0) {
++                mPaint.setColor(Color.argb(Math.round(46 * mPress), 255, 255, 255));
++                canvas.drawCircle(x, y, size * mD * 0.85f, mPaint);
++                scale = 1 - 0.14f * mPress;
++            }
++            mPaint.setColor(color);
++            Sign.draw(canvas, sign, x, y, size * mD * scale, mPaint);
++        }
++
++        private int at(float x, float y) {
++            if (Math.abs(y - y(502) - 5 * mD) < 26 * mD) {
++                if (Math.abs(x - getWidth() + 81 * mD) < 21 * mD) return STAR;
++                if (x > getWidth() - 60 * mD) return MORE;
++            }
++            if (Math.abs(y - y(568)) < 24 * mD) return TIME;
++            if (Math.abs(y - y(660)) < 40 * mD) {
++                if (Math.abs(x - x(98)) < 42 * mD) return BACK;
++                if (Math.abs(x - x(196.5f)) < 46 * mD) return PLAY;
++                if (Math.abs(x - x(295)) < 42 * mD) return NEXT;
++            }
++            if (Math.abs(y - y(748)) < 24 * mD) return SOUND;
++            if (Math.abs(y - y(812)) < 28 * mD) {
++                if (Math.abs(x - x(88)) < 36 * mD) return WORDS;
++                if (Math.abs(x - x(196.5f)) < 36 * mD) return OUT;
++                if (Math.abs(x - x(305)) < 36 * mD) return QUEUE;
++            }
++            return NONE;
++        }
++
++        @Override
++        public boolean onTouchEvent(MotionEvent event) {
++            final float dx = event.getX() - mDownX;
++            // The sheet itself moves, so distances are read on the screen.
++            final float dy = event.getRawY() - mDownY;
++            switch (event.getActionMasked()) {
++                case MotionEvent.ACTION_DOWN:
++                    mDownX = event.getX();
++                    mDownY = event.getRawY();
++                    mMoved = false;
++                    if (mLet != null) mLet.cancel();
++                    mHeld = at(event.getX(), event.getY());
++                    mPress = 1;
++                    mStart = mHeld == TIME ? mAt / mLength : mVolume;
++                    mSpeed = VelocityTracker.obtain();
++                    track(event);
++                    invalidate();
++                    return true;
++                case MotionEvent.ACTION_MOVE:
++                    track(event);
++                    if (mHeld == TIME) {
++                        mAt = clamp(mStart + dx / (getWidth() - 48 * mD)) * mLength;
++                    } else if (mHeld == SOUND) {
++                        mVolume = clamp(mStart + dx / (getWidth() - 104 * mD));
++                        final int top = mAudio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
++                        final int level = Math.round(mVolume * top);
++                        if (level != mAudio.getStreamVolume(AudioManager.STREAM_MUSIC)) {
++                            mAudio.setStreamVolume(AudioManager.STREAM_MUSIC, level, 0);
++                        }
++                    } else if (mHeld == SHEET || dy > mSlop && dy > Math.abs(dx)) {
++                        mHeld = SHEET;
++                        setTranslationY(Math.max(0, dy - mSlop));
++                    } else if (Math.abs(dx) > 3 * mSlop) {
++                        mMoved = true;
++                    }
++                    invalidate();
++                    return true;
++                case MotionEvent.ACTION_UP:
++                case MotionEvent.ACTION_CANCEL:
++                    track(event);
++                    mSpeed.computeCurrentVelocity(1000);
++                    final float speed = mSpeed.getYVelocity();
++                    mSpeed.recycle();
++                    mSpeed = null;
++                    final boolean up = event.getActionMasked() == MotionEvent.ACTION_UP;
++                    if (mHeld == SHEET) {
++                        settle(up && (getTranslationY() > getHeight() * 0.28f
++                                || speed > 900 * mD));
++                    } else if (mHeld == TIME) {
++                        if (up) mSeek.accept(Math.round((double) mAt));
++                    } else if (up && !mMoved) {
++                        press(mHeld);
++                    }
++                    release();
++                    return true;
++                default:
++                    return true;
++            }
++        }
++
++        private void track(MotionEvent event) {
++            final MotionEvent copy = MotionEvent.obtain(event);
++            copy.setLocation(event.getRawX(), event.getRawY());
++            mSpeed.addMovement(copy);
++            copy.recycle();
++        }
++
++        private static float clamp(float part) {
++            return Math.max(0, Math.min(1, part));
++        }
++
++        private void release() {
++            if (mHeld == TIME || mHeld == SOUND || mHeld == SHEET) {
++                mHeld = NONE;
++                invalidate();
++                return;
++            }
++            mLet = ValueAnimator.ofFloat(1, 0);
++            mLet.setDuration(320);
++            mLet.setInterpolator(GLIDE);
++            mLet.addUpdateListener(a -> {
++                mPress = (float) a.getAnimatedValue();
++                invalidate();
++            });
++            mLet.start();
++        }
++
++        private void settle(boolean away) {
++            animate().translationY(away ? getHeight() : 0).setDuration(away ? 260 : 480)
++                    .setInterpolator(GLIDE).setListener(new AnimatorListenerAdapter() {
++                        @Override
++                        public void onAnimationEnd(Animator animation) {
++                            if (away) mClose.run();
++                        }
++                    });
++        }
++
++        private void press(int which) {
++            final int id;
++            switch (which) {
++                case BACK: id = R.id.previousTrackMaterialButton; break;
++                case PLAY: id = R.id.playPauseMaterialButton; break;
++                case NEXT: id = R.id.nextTrackMaterialButton; break;
++                case STAR: id = R.id.isFavoriteMaterialButton; break;
++                case MORE: id = R.id.audioInformationMaterialButton; break;
++                case WORDS: id = R.id.showLyricsMaterialButton; break;
++                case QUEUE: id = R.id.queueMaterialButton; break;
++                case OUT:
++                    getContext().sendBroadcast(new Intent(
++                            "com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG")
++                            .setPackage("com.android.systemui")
++                            .putExtra("package_name", getContext().getPackageName()));
++                    return;
++                default: return;
++            }
++            performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK);
++            under(id).performClick();
++        }
++    }
++
++    /** The signs of the app, drawn by hand. */
++    static final class Sign extends Drawable {
++        static final int PLAY = 0;
++        static final int PAUSE = 1;
++        static final int NEXT = 2;
++        static final int BACK = 3;
++        static final int STAR = 4;
++        static final int STAR_LINE = 5;
++        static final int MORE = 6;
++        static final int LIST = 7;
++        static final int WORDS = 8;
++        static final int OUT = 9;
++        static final int QUIET = 10;
++        static final int LOUD = 11;
++        static final int AHEAD = 12;
++        static final int MIC = 13;
++        static final int ALBUM = 14;
++        static final int GUITAR = 15;
++        static final int MIX = 16;
++
++        private final int mSign;
++        private final int mSize;
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++
++        Sign(int sign, int size, int color) {
++            mSign = sign;
++            mSize = size;
++            mPaint.setColor(color);
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            draw(canvas, mSign, getBounds().exactCenterX(), getBounds().exactCenterY(), mSize,
++                    mPaint);
++        }
++
++        @Override
++        public int getIntrinsicWidth() {
++            return mSize;
++        }
++
++        @Override
++        public int getIntrinsicHeight() {
++            return mSize;
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return PixelFormat.TRANSLUCENT;
++        }
++
++        private static void wedge(Path path, float left, float right, float tall) {
++            path.moveTo(left, -tall);
++            path.lineTo(right, 0);
++            path.lineTo(left, tall);
++            path.close();
++        }
++
++        /** Draws {@code sign} centred, {@code size} across, on a square that goes from -1 to 1. */
++        static void draw(Canvas canvas, int sign, float x, float y, float size, Paint paint) {
++            final int saved = canvas.save();
++            canvas.translate(x, y);
++            canvas.scale(size / 2, size / 2);
++            final Path path = new Path();
++            final Paint.Style style = paint.getStyle();
++            final Paint.Join join = paint.getStrokeJoin();
++            final Paint.Cap cap = paint.getStrokeCap();
++            final float wide = paint.getStrokeWidth();
++            paint.setStrokeJoin(Paint.Join.ROUND);
++            paint.setStrokeCap(Paint.Cap.ROUND);
++            paint.setStyle(Paint.Style.FILL);
++            paint.setStrokeWidth(0.17f);
++            switch (sign) {
++                case PLAY:
++                    // Filled and outlined in one layer, so that the corners come out round.
++                    paint.setStyle(Paint.Style.FILL_AND_STROKE);
++                    wedge(path, -0.52f, 0.72f, 0.72f);
++                    canvas.drawPath(path, paint);
++                    break;
++                case PAUSE:
++                    canvas.drawRoundRect(-0.6f, -0.78f, -0.16f, 0.78f, 0.12f, 0.12f, paint);
++                    canvas.drawRoundRect(0.16f, -0.78f, 0.6f, 0.78f, 0.12f, 0.12f, paint);
++                    break;
++                case BACK:
++                case NEXT:
++                    if (sign == BACK) canvas.scale(-1, 1);
++                    paint.setStrokeWidth(0.13f);
++                    paint.setStyle(Paint.Style.FILL_AND_STROKE);
++                    wedge(path, -0.92f, -0.06f, 0.5f);
++                    wedge(path, 0.06f, 0.92f, 0.5f);
++                    canvas.drawPath(path, paint);
++                    break;
++                case STAR:
++                case STAR_LINE:
++                    for (int i = 0; i < 10; i++) {
++                        final double angle = Math.PI * i / 5 - Math.PI / 2;
++                        final float far = i % 2 == 0 ? 0.84f : 0.38f;
++                        final float px = (float) Math.cos(angle) * far;
++                        final float py = (float) Math.sin(angle) * far + 0.05f;
++                        if (i == 0) path.moveTo(px, py); else path.lineTo(px, py);
++                    }
++                    path.close();
++                    paint.setStrokeWidth(0.14f);
++                    paint.setStyle(sign == STAR ? Paint.Style.FILL_AND_STROKE
++                            : Paint.Style.STROKE);
++                    canvas.drawPath(path, paint);
++                    break;
++                case MORE:
++                    for (int i = -1; i <= 1; i++) canvas.drawCircle(i * 0.6f, 0, 0.18f, paint);
++                    break;
++                case LIST:
++                    paint.setStyle(Paint.Style.STROKE);
++                    for (int i = -1; i <= 1; i++) {
++                        canvas.drawLine(-0.35f, i * 0.58f, 0.88f, i * 0.58f, paint);
++                    }
++                    paint.setStyle(Paint.Style.FILL);
++                    for (int i = -1; i <= 1; i++) {
++                        canvas.drawCircle(-0.8f, i * 0.58f, 0.13f, paint);
++                    }
++                    break;
++                case WORDS:
++                    paint.setStyle(Paint.Style.STROKE);
++                    path.addRoundRect(-0.9f, -0.8f, 0.9f, 0.5f, 0.32f, 0.32f, Path.Direction.CW);
++                    path.moveTo(-0.45f, 0.5f);
++                    path.lineTo(-0.45f, 0.88f);
++                    path.lineTo(-0.02f, 0.5f);
++                    canvas.drawPath(path, paint);
++                    paint.setStyle(Paint.Style.FILL);
++                    canvas.drawCircle(-0.28f, -0.15f, 0.17f, paint);
++                    canvas.drawCircle(0.28f, -0.15f, 0.17f, paint);
++                    break;
++                case OUT:
++                    paint.setStyle(Paint.Style.STROKE);
++                    canvas.drawArc(-0.9f, -0.95f, 0.9f, 0.85f, 140, 260, false, paint);
++                    canvas.drawArc(-0.52f, -0.57f, 0.52f, 0.47f, 150, 240, false, paint);
++                    paint.setStyle(Paint.Style.FILL_AND_STROKE);
++                    path.moveTo(0, 0.2f);
++                    path.lineTo(0.5f, 0.85f);
++                    path.lineTo(-0.5f, 0.85f);
++                    path.close();
++                    canvas.drawPath(path, paint);
++                    break;
++                case QUIET:
++                case LOUD:
++                    final float shift = sign == LOUD ? -0.4f : 0;
++                    paint.setStyle(Paint.Style.FILL_AND_STROKE);
++                    path.moveTo(shift - 0.5f, -0.22f);
++                    path.lineTo(shift - 0.2f, -0.22f);
++                    path.lineTo(shift + 0.2f, -0.6f);
++                    path.lineTo(shift + 0.2f, 0.6f);
++                    path.lineTo(shift - 0.2f, 0.22f);
++                    path.lineTo(shift - 0.5f, 0.22f);
++                    path.close();
++                    canvas.drawPath(path, paint);
++                    if (sign == LOUD) {
++                        paint.setStyle(Paint.Style.STROKE);
++                        for (int i = 1; i <= 3; i++) {
++                            final float far = 0.27f * i;
++                            canvas.drawArc(-0.2f - far, -far, -0.2f + far, far, -42, 84, false,
++                                    paint);
++                        }
++                    }
++                    break;
++                case AHEAD:
++                    paint.setStyle(Paint.Style.STROKE);
++                    paint.setStrokeWidth(0.3f);
++                    path.moveTo(-0.35f, -0.8f);
++                    path.lineTo(0.4f, 0);
++                    path.lineTo(-0.35f, 0.8f);
++                    canvas.drawPath(path, paint);
++                    break;
++                case MIC:
++                    canvas.rotate(45);
++                    paint.setStyle(Paint.Style.STROKE);
++                    canvas.drawCircle(0, -0.55f, 0.38f, paint);
++                    path.moveTo(-0.3f, -0.25f);
++                    path.lineTo(-0.13f, 0.95f);
++                    path.lineTo(0.13f, 0.95f);
++                    path.lineTo(0.3f, -0.25f);
++                    canvas.drawPath(path, paint);
++                    break;
++                case ALBUM:
++                    paint.setStyle(Paint.Style.STROKE);
++                    canvas.drawRoundRect(-0.85f, -0.45f, 0.85f, 0.88f, 0.24f, 0.24f, paint);
++                    canvas.drawLine(-0.62f, -0.72f, 0.62f, -0.72f, paint);
++                    canvas.drawLine(-0.4f, -0.95f, 0.4f, -0.95f, paint);
++                    break;
++                case MIX:
++                    paint.setStyle(Paint.Style.STROKE);
++                    for (int i = -1; i <= 1; i += 2) {
++                        path.moveTo(-0.95f, i * 0.5f);
++                        path.lineTo(-0.5f, i * 0.5f);
++                        path.cubicTo(0, i * 0.5f, 0, -i * 0.5f, 0.5f, -i * 0.5f);
++                        path.lineTo(0.9f, -i * 0.5f);
++                        path.moveTo(0.62f, -i * 0.5f - 0.3f);
++                        path.lineTo(0.95f, -i * 0.5f);
++                        path.lineTo(0.62f, -i * 0.5f + 0.3f);
++                    }
++                    canvas.drawPath(path, paint);
++                    break;
++                case GUITAR:
++                    paint.setStyle(Paint.Style.STROKE);
++                    canvas.drawCircle(-0.38f, 0.4f, 0.46f, paint);
++                    canvas.drawLine(-0.05f, 0.08f, 0.72f, -0.7f, paint);
++                    canvas.drawLine(0.55f, -0.88f, 0.9f, -0.52f, paint);
++                    paint.setStyle(Paint.Style.FILL);
++                    canvas.drawCircle(-0.38f, 0.4f, 0.14f, paint);
++                    break;
++                default:
++                    break;
++            }
++            paint.setStyle(style);
++            paint.setStrokeJoin(join);
++            paint.setStrokeCap(cap);
++            paint.setStrokeWidth(wide);
++            canvas.restoreToCount(saved);
++        }
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/twelve/ui/AngelShelf.java b/app/src/main/java/org/lineageos/twelve/ui/AngelShelf.java
+new file mode 100644
+index 0000000..9a0c3f0
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/twelve/ui/AngelShelf.java
+@@ -0,0 +1,199 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.twelve.ui;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.graphics.Color;
++import android.graphics.Typeface;
++import android.graphics.drawable.ColorDrawable;
++import android.text.TextUtils;
++import android.text.format.DateUtils;
++import android.util.TypedValue;
++import android.view.Menu;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.TextView;
++
++import androidx.constraintlayout.widget.ConstraintLayout;
++import androidx.core.graphics.Insets;
++import androidx.core.view.ViewCompat;
++import androidx.core.view.WindowInsetsCompat;
++
++import com.google.android.material.appbar.AppBarLayout;
++import com.google.android.material.appbar.MaterialToolbar;
++import com.google.android.material.button.MaterialButton;
++import com.google.android.material.navigation.NavigationBarView;
++
++/** The main page of an app with tabs while the iOS theme is worn. */
++public final class AngelShelf {
++    private static int sExtra;
++    private static CharSequence sInner;
++    private static Runnable sBack;
++
++    private AngelShelf() {}
++
++    /** What else floats over the page, over the tabs. */
++    public static void setExtra(int extra) {
++        sExtra = extra;
++    }
++
++    /** Names the page that is open inside the last tab, and the way out of it. */
++    public static void inner(CharSequence title, Runnable back) {
++        sInner = title;
++        sBack = back;
++    }
++
++    /** Dresses the grid of photos: edge to edge, with a hair between them. */
++    public static void tile(View tile, View photo) {
++        if (!AngelTabs.isOn(tile.getContext())) return;
++        final int gap = Math.max(1,
++                Math.round(tile.getResources().getDisplayMetrics().density * 0.75f));
++        tile.setPadding(gap, gap, gap, gap);
++        photo.setBackground(null);
++        photo.setClipToOutline(false);
++    }
++
++    /** The day of a photo is told once, under the title, and not between the rows. */
++    public static void hide(View header) {
++        if (!AngelTabs.isOn(header.getContext())) return;
++        header.setPadding(0, 0, 0, 0);
++        header.getLayoutParams().height = 0;
++    }
++
++    /** Tells {@code tile} the day of its photo. */
++    public static void day(View tile, long time) {
++        tile.setTag(time);
++    }
++
++    /** The day of the first photo in sight, or nothing where there are no photos. */
++    private static CharSequence day(View page) {
++        final ViewGroup grid = page.findViewById(org.lineageos.twelve.R.id.recyclerView);
++        for (int i = 0; grid != null && i < grid.getChildCount(); i++) {
++            final View tile = grid.getChildAt(i);
++            if (tile.getBottom() <= 0 || !(tile.getTag() instanceof Long)) continue;
++            return DateUtils.formatDateTime(page.getContext(), (Long) tile.getTag(),
++                    DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_YEAR);
++        }
++        return null;
++    }
++
++    /** Dresses the page, with {@code tint} on the tab that is chosen. */
++    public static void dress(Activity activity, View page, MaterialToolbar toolbar,
++            NavigationBarView tabs, int tint, MaterialButton... buttons) {
++        final Context context = page.getContext();
++        if (!AngelTabs.isOn(context) || page.getResources().getConfiguration().orientation
++                != android.content.res.Configuration.ORIENTATION_PORTRAIT) {
++            return;
++        }
++        final boolean dark = AngelTabs.isDark(context);
++        final int ground = dark ? Color.BLACK : Color.WHITE;
++        final int ink = dark ? Color.WHITE : Color.BLACK;
++        final float density = page.getResources().getDisplayMetrics().density;
++        activity.getWindow().setBackgroundDrawable(new ColorDrawable(ground));
++        activity.getWindow().setNavigationBarContrastEnforced(false);
++        page.setBackgroundColor(ground);
++        if (toolbar.getParent() instanceof AppBarLayout) {
++            final AppBarLayout bar = (AppBarLayout) toolbar.getParent();
++            bar.setBackgroundColor(ground);
++            bar.setLiftable(false);
++            bar.setStatusBarForeground(null);
++        }
++        toolbar.setBackgroundColor(ground);
++        for (MaterialButton button : buttons) {
++            button.setBackgroundTintList(ColorStateList.valueOf(dark ? 0xFF1F1F22 : 0xFFF2F2F5));
++            button.setIconTint(ColorStateList.valueOf(ink));
++            button.setTextColor(ink);
++        }
++
++        final ColorStateList colors = new ColorStateList(
++                new int[][] {{android.R.attr.state_checked}, {}}, new int[] {tint, ink});
++        tabs.setItemActiveIndicatorEnabled(false);
++        tabs.setItemRippleColor(ColorStateList.valueOf(Color.TRANSPARENT));
++        tabs.setItemIconTintList(colors);
++        tabs.setItemTextColor(colors);
++        tabs.setItemIconSize(Math.round(26 * density));
++        tabs.setItemPaddingTop(0);
++        tabs.setItemPaddingBottom(0);
++        tabs.setItemGravity(NavigationBarView.ITEM_GRAVITY_CENTER);
++        tabs.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_LABELED);
++        tabs.setMinimumHeight(0);
++        final ViewGroup.MarginLayoutParams at =
++                (ViewGroup.MarginLayoutParams) tabs.getLayoutParams();
++        at.height = Math.round(AngelTabs.HEIGHT * density);
++        AngelTabs.dress(tabs, (ViewGroup) tabs.getChildAt(0));
++        // The plate floats over the home bar, not under it.
++        ViewCompat.setOnApplyWindowInsetsListener(tabs, (view, insets) -> {
++            final int bottom =
++                    insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
++            if (at.bottomMargin != bottom) {
++                at.bottomMargin = bottom;
++                view.setLayoutParams(at);
++            }
++            return insets;
++        });
++
++        // The page runs under the plate, down to the edge.
++        final ViewGroup room = (ViewGroup) tabs.getParent();
++        for (int i = 0; i < room.getChildCount(); i++) {
++            final View child = room.getChildAt(i);
++            final ConstraintLayout.LayoutParams place =
++                    (ConstraintLayout.LayoutParams) child.getLayoutParams();
++            if (place.bottomToTop != tabs.getId()) continue;
++            place.bottomToTop = ConstraintLayout.LayoutParams.UNSET;
++            place.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
++            child.setLayoutParams(place);
++        }
++        final View pager = page.findViewById(org.lineageos.twelve.R.id.viewPager2);
++        ViewCompat.setOnApplyWindowInsetsListener(pager, (view, insets) -> {
++            final Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
++            return new WindowInsetsCompat.Builder(insets)
++                    .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(bars.left, bars.top,
++                            bars.right, bars.bottom + sExtra
++                                    + Math.round((AngelTabs.HEIGHT + 8) * density)))
++                    .build();
++        });
++
++        page.getViewTreeObserver().addOnPreDrawListener(() -> {
++            final Menu menu = tabs.getMenu();
++            for (int i = 0; i < menu.size(); i++) {
++                if (!menu.getItem(i).isChecked()) continue;
++                final boolean inside = sInner != null && i == menu.size() - 1;
++                final CharSequence name = inside ? sInner : menu.getItem(i).getTitle();
++                if (!TextUtils.equals(toolbar.getTitle(), name)) toolbar.setTitle(name);
++                final CharSequence day = i == 0 ? day(page) : null;
++                if (!TextUtils.equals(toolbar.getSubtitle(), day)) toolbar.setSubtitle(day);
++                if (inside != (toolbar.getNavigationIcon() != null)) {
++                    toolbar.setNavigationIcon(inside
++                            ? context.getDrawable(org.lineageos.twelve.R.drawable.angel_back) : null);
++                    if (inside) {
++                        toolbar.setNavigationOnClickListener(v -> {
++                            if (sBack != null) sBack.run();
++                        });
++                    }
++                }
++            }
++            for (int i = 0; i < toolbar.getChildCount(); i++) {
++                final View child = toolbar.getChildAt(i);
++                if (!(child instanceof TextView) || child instanceof MaterialButton) continue;
++                final TextView title = (TextView) child;
++                if (TextUtils.equals(title.getText(), toolbar.getSubtitle())) {
++                    title.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++                    title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
++                    title.setTextColor(ink);
++                    continue;
++                }
++                final float size = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 34,
++                        page.getResources().getDisplayMetrics());
++                if (Math.abs(title.getTextSize() - size) < 1) continue;
++                title.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
++                title.setTypeface(Typeface.create(Typeface.DEFAULT, 700, false));
++                title.setTextColor(ink);
++            }
++            return true;
++        });
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/twelve/ui/AngelTabs.java b/app/src/main/java/org/lineageos/twelve/ui/AngelTabs.java
+new file mode 100644
+index 0000000..bcf1764
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/twelve/ui/AngelTabs.java
+@@ -0,0 +1,159 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.twelve.ui;
++
++import android.animation.ValueAnimator;
++import android.content.Context;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.ColorFilter;
++import android.graphics.LinearGradient;
++import android.graphics.Paint;
++import android.graphics.PixelFormat;
++import android.graphics.Rect;
++import android.graphics.RectF;
++import android.graphics.Shader;
++import android.graphics.drawable.Drawable;
++import android.provider.Settings;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.animation.PathInterpolator;
++
++/**
++ * The tabs of an app while the iOS theme is worn: a plate that floats over the page, with a drop
++ * that runs to the tab that is chosen.
++ */
++public final class AngelTabs extends Drawable {
++    /** Height of the plate, and what is left free at its sides, in dp. */
++    public static final int HEIGHT = 62;
++    private static final int SIDE = 21;
++    private static final int GAP = 4;
++
++    private final View mBar;
++    private final ViewGroup mItems;
++    private final float mDensity;
++    private final boolean mDark;
++    private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Paint mRim = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final RectF mPlate = new RectF();
++    private final RectF mDrop = new RectF();
++    private final Rect mPlace = new Rect();
++    private final PathInterpolator mAhead = new PathInterpolator(0.2f, 0.9f, 0.25f, 1f);
++    private final PathInterpolator mBehind = new PathInterpolator(0.55f, 0.1f, 0.25f, 1f);
++    private float mFrom = -1;
++    private float mTo = -1;
++    private float mRun = 1;
++    private View mChosen;
++    private ValueAnimator mGo;
++
++    public static boolean isOn(Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
++    }
++
++    public static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    /** Dresses {@code bar}, whose tabs are the children of {@code items}. */
++    public static void dress(View bar, ViewGroup items) {
++        final AngelTabs tabs = new AngelTabs(bar, items);
++        final int side = Math.round((SIDE + GAP) * tabs.mDensity);
++        bar.setPadding(side, 0, side, 0);
++        bar.setElevation(0);
++        bar.setBackground(tabs);
++        bar.getViewTreeObserver().addOnPreDrawListener(() -> {
++            tabs.look();
++            return true;
++        });
++    }
++
++    private AngelTabs(View bar, ViewGroup items) {
++        mBar = bar;
++        mItems = items;
++        mDensity = bar.getResources().getDisplayMetrics().density;
++        mDark = isDark(bar.getContext());
++        mRim.setStyle(Paint.Style.STROKE);
++        mRim.setStrokeWidth(Math.max(1, 0.8f * mDensity));
++    }
++
++    private void look() {
++        View chosen = null;
++        for (int i = 0; i < mItems.getChildCount(); i++) {
++            final View child = mItems.getChildAt(i);
++            if (child.isSelected() && child.getVisibility() == View.VISIBLE) chosen = child;
++        }
++        if (chosen == null || chosen.getWidth() == 0) return;
++        mPlace.set(0, 0, chosen.getWidth(), chosen.getHeight());
++        ((ViewGroup) mBar).offsetDescendantRectToMyCoords(chosen, mPlace);
++        final float to = mPlace.exactCenterX();
++        if (chosen == mChosen && Math.abs(to - mTo) < 1) return;
++        final boolean first = mChosen == null || chosen == mChosen;
++        mFrom = first ? to : middle();
++        mTo = to;
++        mChosen = chosen;
++        if (mGo != null) mGo.cancel();
++        if (first) {
++            mRun = 1;
++            invalidateSelf();
++            return;
++        }
++        mRun = 0;
++        mGo = ValueAnimator.ofFloat(0, 1);
++        mGo.setDuration(460);
++        mGo.setInterpolator(null);
++        mGo.addUpdateListener(a -> {
++            mRun = (float) a.getAnimatedValue();
++            invalidateSelf();
++        });
++        mGo.start();
++    }
++
++    private float middle() {
++        return mFrom + (mTo - mFrom) * (mAhead.getInterpolation(mRun)
++                + mBehind.getInterpolation(mRun)) / 2;
++    }
++
++    @Override
++    protected void onBoundsChange(Rect box) {
++        mPlate.set(box.left + SIDE * mDensity, box.top, box.right - SIDE * mDensity, box.bottom);
++        mRim.setShader(new LinearGradient(mPlate.left, mPlate.top, mPlate.right, mPlate.bottom,
++                mDark ? new int[] {0x59FFFFFF, 0x1AFFFFFF, 0x1AFFFFFF, 0x40FFFFFF}
++                        : new int[] {0x14000000, 0x0F000000, 0x0F000000, 0x1F000000},
++                new float[] {0, 0.3f, 0.7f, 1}, Shader.TileMode.CLAMP));
++    }
++
++    @Override
++    public void draw(Canvas canvas) {
++        final float round = mPlate.height() / 2;
++        mPaint.setColor(mDark ? 0xFF1B1B1E : 0xFFFBFBFD);
++        canvas.drawRoundRect(mPlate, round, round, mPaint);
++        final float half = mRim.getStrokeWidth() / 2;
++        mDrop.set(mPlate);
++        mDrop.inset(half, half);
++        canvas.drawRoundRect(mDrop, round, round, mRim);
++        if (mTo < 0 || mChosen == null) return;
++        // The edge that leads arrives before the one that follows.
++        final float ahead = mFrom + (mTo - mFrom) * mAhead.getInterpolation(mRun);
++        final float behind = mFrom + (mTo - mFrom) * mBehind.getInterpolation(mRun);
++        final float wide = mChosen.getWidth() / 2f;
++        final float gap = GAP * mDensity;
++        mDrop.set(Math.min(ahead, behind) - wide, mPlate.top + gap,
++                Math.max(ahead, behind) + wide, mPlate.bottom - gap);
++        mPaint.setColor(mDark ? 0xFF38383C : 0xFFE6E6EA);
++        canvas.drawRoundRect(mDrop, mDrop.height() / 2, mDrop.height() / 2, mPaint);
++    }
++
++    @Override
++    public void setAlpha(int alpha) {}
++
++    @Override
++    public void setColorFilter(ColorFilter filter) {}
++
++    @Override
++    public int getOpacity() {
++        return PixelFormat.TRANSLUCENT;
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/twelve/ui/views/ActivityTabView.kt b/app/src/main/java/org/lineageos/twelve/ui/views/ActivityTabView.kt
+index 27b3a44..50cf390 100644
+--- a/app/src/main/java/org/lineageos/twelve/ui/views/ActivityTabView.kt
++++ b/app/src/main/java/org/lineageos/twelve/ui/views/ActivityTabView.kt
+@@ -21,6 +21,7 @@ import org.lineageos.twelve.models.MediaItem
+ import org.lineageos.twelve.models.Playlist
+ import org.lineageos.twelve.models.areContentsTheSame
+ import org.lineageos.twelve.models.areItemsTheSame
++import org.lineageos.twelve.ui.AngelPlayer
+ import org.lineageos.twelve.ui.recyclerview.SimpleListAdapter
+ 
+ class ActivityTabView(context: Context) : FrameLayout(context) {
+@@ -59,6 +60,7 @@ class ActivityTabView(context: Context) : FrameLayout(context) {
+         inflate(context, R.layout.view_activity_tab, this)
+ 
+         recyclerView.adapter = adapter
++        AngelPlayer.section(this)
+     }
+ 
+     fun setOnItemClickListener(listener: ((item: MediaItem<*>) -> Unit)?) {
+diff --git a/app/src/main/java/org/lineageos/twelve/ui/views/HorizontalMediaItemView.kt b/app/src/main/java/org/lineageos/twelve/ui/views/HorizontalMediaItemView.kt
+index 9a6d5fe..c5798e6 100644
+--- a/app/src/main/java/org/lineageos/twelve/ui/views/HorizontalMediaItemView.kt
++++ b/app/src/main/java/org/lineageos/twelve/ui/views/HorizontalMediaItemView.kt
+@@ -9,9 +9,14 @@ import android.content.Context
+ import android.util.AttributeSet
+ import androidx.annotation.AttrRes
+ import org.lineageos.twelve.R
++import org.lineageos.twelve.ui.AngelPlayer
+ 
+ class HorizontalMediaItemView @JvmOverloads constructor(
+     context: Context,
+     attrs: AttributeSet? = null,
+     @AttrRes defStyleAttr: Int = com.google.android.material.R.attr.materialCardViewStyle,
+-) : BaseMediaItemView(context, attrs, defStyleAttr, R.layout.horizontal_media_item_view)
++) : BaseMediaItemView(context, attrs, defStyleAttr, R.layout.horizontal_media_item_view) {
++    init {
++        AngelPlayer.item(this)
++    }
++}
+diff --git a/app/src/main/res/drawable/angel_back.xml b/app/src/main/res/drawable/angel_back.xml
+new file mode 100644
+index 0000000..865e8e4
+--- /dev/null
++++ b/app/src/main/res/drawable/angel_back.xml
+@@ -0,0 +1,18 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:autoMirrored="true"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M15,4.5L7.5,12L15,19.5"
++        android:strokeWidth="2.4"
++        android:strokeColor="?android:attr/textColorPrimary"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/app/src/main/res/values-es/angel_strings.xml b/app/src/main/res/values-es/angel_strings.xml
+new file mode 100644
+index 0000000..b4bc852
+--- /dev/null
++++ b/app/src/main/res/values-es/angel_strings.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="angel_home">Inicio</string>
++    <string name="angel_next">Siguiente</string>
++    <string name="angel_play">Reproducir</string>
++    <string name="angel_shuffle">Aleatorio</string>
++</resources>
+diff --git a/app/src/main/res/values-night/angel_skin.xml b/app/src/main/res/values-night/angel_skin.xml
+new file mode 100644
+index 0000000..995e48c
+--- /dev/null
++++ b/app/src/main/res/values-night/angel_skin.xml
+@@ -0,0 +1,33 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- Laid over the theme while the iOS one is worn -->
++    <style name="AngelSkin" parent="">
++        <item name="colorPrimary">#FFFF375F</item>
++        <item name="colorOnPrimary">#FFFFFFFF</item>
++        <item name="colorPrimaryContainer">#FF2C2C2E</item>
++        <item name="colorOnPrimaryContainer">#FFFF375F</item>
++        <item name="colorSecondary">#FFFF375F</item>
++        <item name="colorOnSecondary">#FFFFFFFF</item>
++        <item name="colorSecondaryContainer">#FF2C2C2E</item>
++        <item name="colorOnSecondaryContainer">#FFFF375F</item>
++        <item name="colorTertiary">#FFFF375F</item>
++        <item name="colorOnTertiary">#FFFFFFFF</item>
++        <item name="colorTertiaryContainer">#FF2C2C2E</item>
++        <item name="colorOnTertiaryContainer">#FFFF375F</item>
++        <item name="colorAccent">#FFFF375F</item>
++        <item name="android:colorBackground">#FF000000</item>
++        <item name="android:windowBackground">#FF000000</item>
++        <item name="colorSurface">#FF000000</item>
++        <item name="colorOnSurface">#FFFFFFFF</item>
++        <item name="colorOnSurfaceVariant">#99EBEBF5</item>
++        <item name="colorSurfaceContainerLowest">#FF000000</item>
++        <item name="colorSurfaceContainerLow">#FF1C1C1E</item>
++        <item name="colorSurfaceContainer">#FF1C1C1E</item>
++        <item name="colorSurfaceContainerHigh">#FF1C1C1E</item>
++        <item name="colorSurfaceContainerHighest">#FF2C2C2E</item>
++    </style>
++</resources>
+diff --git a/app/src/main/res/values/angel_skin.xml b/app/src/main/res/values/angel_skin.xml
+new file mode 100644
+index 0000000..becb108
+--- /dev/null
++++ b/app/src/main/res/values/angel_skin.xml
+@@ -0,0 +1,33 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- Laid over the theme while the iOS one is worn -->
++    <style name="AngelSkin" parent="">
++        <item name="colorPrimary">#FFFF2D55</item>
++        <item name="colorOnPrimary">#FFFFFFFF</item>
++        <item name="colorPrimaryContainer">#FFE9E9EE</item>
++        <item name="colorOnPrimaryContainer">#FFFF2D55</item>
++        <item name="colorSecondary">#FFFF2D55</item>
++        <item name="colorOnSecondary">#FFFFFFFF</item>
++        <item name="colorSecondaryContainer">#FFE9E9EE</item>
++        <item name="colorOnSecondaryContainer">#FFFF2D55</item>
++        <item name="colorTertiary">#FFFF2D55</item>
++        <item name="colorOnTertiary">#FFFFFFFF</item>
++        <item name="colorTertiaryContainer">#FFE9E9EE</item>
++        <item name="colorOnTertiaryContainer">#FFFF2D55</item>
++        <item name="colorAccent">#FFFF2D55</item>
++        <item name="android:colorBackground">#FFFFFFFF</item>
++        <item name="android:windowBackground">#FFFFFFFF</item>
++        <item name="colorSurface">#FFFFFFFF</item>
++        <item name="colorOnSurface">#FF000000</item>
++        <item name="colorOnSurfaceVariant">#993C3C43</item>
++        <item name="colorSurfaceContainerLowest">#FFFFFFFF</item>
++        <item name="colorSurfaceContainerLow">#FFF2F2F7</item>
++        <item name="colorSurfaceContainer">#FFF2F2F7</item>
++        <item name="colorSurfaceContainerHigh">#FFF2F2F7</item>
++        <item name="colorSurfaceContainerHighest">#FFE9E9EE</item>
++    </style>
++</resources>
+diff --git a/app/src/main/res/values/angel_strings.xml b/app/src/main/res/values/angel_strings.xml
+new file mode 100644
+index 0000000..7fa602e
+--- /dev/null
++++ b/app/src/main/res/values/angel_strings.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="angel_home">Home</string>
++    <string name="angel_next">Next</string>
++    <string name="angel_play">Play</string>
++    <string name="angel_shuffle">Shuffle</string>
++</resources>

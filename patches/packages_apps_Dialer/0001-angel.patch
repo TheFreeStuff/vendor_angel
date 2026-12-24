@@ -1,0 +1,2431 @@
+diff --git a/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java b/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
+index 6ed0a9fe6..2f53f3fc6 100644
+--- a/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
++++ b/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
+@@ -273,6 +273,10 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+     quickContactView.setPrioritizedMimeType(Phone.CONTENT_ITEM_TYPE);
+     primaryActionButtonView.setOnClickListener(this);
+     primaryActionButtonView.setOnLongClickListener(this);
++    if (com.android.incallui.AngelCall.isOn(context)) {
++      primaryActionButtonView.setImageTintList(
++          android.content.res.ColorStateList.valueOf(0xFF0A84FF));
++    }
+     primaryActionView.setOnClickListener(this.expandCollapseListener);
+     if (this.voicemailPlaybackPresenter != null) {
+       primaryActionView.setOnLongClickListener(longPressListener);
+diff --git a/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java b/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
+index de22ef735..f62f4b261 100644
+--- a/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
++++ b/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
+@@ -170,6 +170,21 @@ public class PhoneCallDetailsHelper {
+         details.isRead
+             ? ThemeComponent.get(context).theme().getTextColorSecondary()
+             : ThemeComponent.get(context).theme().getTextColorPrimary());
++    if (com.android.incallui.AngelCall.isOn(context)) dressAngel(views, details);
++  }
++
++  /** A lost call has its name in red; the rest is as quiet as when it was already seen. */
++  private void dressAngel(PhoneCallDetailsViews views, PhoneCallDetails details) {
++    boolean dark = com.android.dialer.main.impl.bottomnav.AngelTabs.isDark(context);
++    boolean lost = details.callTypes[0] == Calls.MISSED_TYPE;
++    views.nameView.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++    views.nameView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17);
++    views.nameView.setTextColor(
++        lost ? (dark ? 0xFFFF453A : 0xFFFF3B30) : dark ? 0xFFFFFFFF : 0xFF000000);
++    views.callLocationAndDate.setTypeface(Typeface.DEFAULT);
++    views.callLocationAndDate.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
++    views.callLocationAndDate.setTextColor(dark ? 0xFF8E8E93 : 0xFF86868B);
++    if (lost) views.callTypeIcons.setVisibility(View.GONE);
+   }
+ 
+   private void setNameView(PhoneCallDetailsViews views, PhoneCallDetails details) {
+diff --git a/java/com/android/dialer/binary/common/AngelSheet.java b/java/com/android/dialer/binary/common/AngelSheet.java
+new file mode 100644
+index 000000000..015e0ef54
+--- /dev/null
++++ b/java/com/android/dialer/binary/common/AngelSheet.java
+@@ -0,0 +1,501 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.dialer.binary.common;
++
++import android.app.Activity;
++import android.app.Application;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Rect;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.InsetDrawable;
++import android.graphics.drawable.RippleDrawable;
++import android.graphics.drawable.StateListDrawable;
++import android.os.Bundle;
++import android.provider.Settings;
++import android.util.TypedValue;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.WindowInsetsController;
++import android.widget.CompoundButton;
++import android.widget.ImageButton;
++import android.widget.ImageView;
++import android.widget.RelativeLayout;
++import android.widget.TextView;
++
++import androidx.preference.ListPreference;
++import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++import androidx.preference.PreferenceGroupAdapter;
++import androidx.recyclerview.widget.RecyclerView;
++
++import com.google.android.material.appbar.AppBarLayout;
++import com.google.android.material.appbar.CollapsingToolbarLayout;
++import com.google.android.material.materialswitch.MaterialSwitch;
++
++import java.util.Collections;
++import java.util.Set;
++import java.util.WeakHashMap;
++
++/** The pages of settings of this app: rows in cards over a ground, as in the rest of the phone. */
++@SuppressWarnings("RestrictedApi")
++public final class AngelSheet implements Application.ActivityLifecycleCallbacks {
++    private final Set<View> mSeen = Collections.newSetFromMap(new WeakHashMap<>());
++
++    private AngelSheet() {}
++
++    public static void watch(Application app) {
++        app.registerActivityLifecycleCallbacks(new AngelSheet());
++    }
++
++    private static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static int dp(Context context, float value) {
++        return Math.round(value * context.getResources().getDisplayMetrics().density);
++    }
++
++    private static int ink(Context context) {
++        return isDark(context) ? Color.WHITE : Color.BLACK;
++    }
++
++    private static int grey(Context context) {
++        return isDark(context) ? 0xFF98989F : 0xFF85858B;
++    }
++
++    private static int ground(Context context) {
++        return isDark(context) ? Color.BLACK : 0xFFF2F2F7;
++    }
++
++    @Override
++    public void onActivityResumed(Activity activity) {
++        final String name = activity.getClass().getSimpleName();
++        if (!name.contains("Setting") && !name.contains("Preference")) return;
++        if (Settings.Secure.getInt(activity.getContentResolver(), "angel_home_ios", 0) != 1) return;
++        final View decor = activity.getWindow().getDecorView();
++        if (!mSeen.add(decor)) return;
++        decor.getViewTreeObserver().addOnPreDrawListener(() -> {
++            final RecyclerView list = list(decor);
++            if (list != null) {
++                page(activity, decor, list);
++                rows(list, (PreferenceGroupAdapter) list.getAdapter());
++            }
++            return true;
++        });
++    }
++
++    private static RecyclerView list(View view) {
++        if (view instanceof RecyclerView) {
++            final RecyclerView list = (RecyclerView) view;
++            return list.getAdapter() instanceof PreferenceGroupAdapter ? list : null;
++        }
++        if (!(view instanceof ViewGroup) || view.getVisibility() != View.VISIBLE) return null;
++        for (int i = ((ViewGroup) view).getChildCount() - 1; i >= 0; i--) {
++            final RecyclerView found = list(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    // The page
++
++    private void page(Activity activity, View decor, RecyclerView list) {
++        if (mSeen.add(list)) {
++            final int ground = ground(activity);
++            activity.getWindow().setStatusBarColor(Color.TRANSPARENT);
++            activity.getWindow().setNavigationBarColor(Color.TRANSPARENT);
++            activity.getWindow().setNavigationBarContrastEnforced(false);
++            final int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
++            decor.getWindowInsetsController()
++                    .setSystemBarsAppearance(isDark(activity) ? 0 : light, light);
++            decor.setBackgroundColor(ground);
++            for (View up = list; up != decor && up != null; up = (View) up.getParent()) {
++                up.setBackgroundColor(ground);
++                if (up == list) continue;
++                // Each app leaves a different margin at the sides, and the cards bring theirs.
++                up.setPadding(0, up.getPaddingTop(), 0, up.getPaddingBottom());
++                if (up.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
++                    final ViewGroup.MarginLayoutParams lp =
++                            (ViewGroup.MarginLayoutParams) up.getLayoutParams();
++                    if (lp.getMarginStart() != 0 || lp.leftMargin != 0) {
++                        lp.setMarginStart(0);
++                        lp.leftMargin = 0;
++                        up.setLayoutParams(lp);
++                    }
++                }
++            }
++            list.setPadding(0, 0, 0, Math.max(list.getPaddingBottom(), dp(activity, 40)));
++            list.setClipToPadding(false);
++            list.setVerticalScrollBarEnabled(false);
++            while (list.getItemDecorationCount() > 0) list.removeItemDecorationAt(0);
++            list.addItemDecoration(new Cards(activity));
++        }
++        final ViewGroup bar = bar(decor);
++        if (bar != null) bar(activity, decor, bar);
++    }
++
++    private static ViewGroup bar(View view) {
++        if (!(view instanceof ViewGroup) || view instanceof RecyclerView) return null;
++        if (view instanceof android.widget.Toolbar
++                || view instanceof androidx.appcompat.widget.Toolbar) {
++            return view.getVisibility() == View.VISIBLE ? (ViewGroup) view : null;
++        }
++        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++            final ViewGroup found = bar(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    private void bar(Activity activity, View decor, ViewGroup bar) {
++        final int ink = ink(activity);
++        if (mSeen.add(bar)) {
++            for (View up = bar; up != decor && up.getParent() instanceof View;
++                    up = (View) up.getParent()) {
++                up.setBackgroundColor(ground(activity));
++                up.setElevation(0);
++                up.setStateListAnimator(null);
++                if (up instanceof CollapsingToolbarLayout) {
++                    final CollapsingToolbarLayout large = (CollapsingToolbarLayout) up;
++                    large.setTitleEnabled(false);
++                    large.setContentScrim(null);
++                    large.setStatusBarScrim(null);
++                    final ViewGroup.LayoutParams lp = large.getLayoutParams();
++                    lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
++                    if (lp instanceof AppBarLayout.LayoutParams) {
++                        ((AppBarLayout.LayoutParams) lp).setScrollFlags(0);
++                    }
++                    large.setLayoutParams(lp);
++                }
++            }
++        }
++        for (int i = 0; i < bar.getChildCount(); i++) {
++            final View child = bar.getChildAt(i);
++            if (child instanceof ImageButton) {
++                if (!mSeen.add(child)) continue;
++                final GradientDrawable disc = new GradientDrawable();
++                disc.setShape(GradientDrawable.OVAL);
++                disc.setColor(isDark(activity) ? 0xFF1F1F22 : Color.WHITE);
++                disc.setStroke(Math.max(1, dp(activity, 0.7f)),
++                        isDark(activity) ? 0x30FFFFFF : 0x14000000);
++                final int in = dp(activity, 7);
++                child.setBackground(new InsetDrawable(disc, in));
++                child.setPadding(0, 0, 0, 0);
++                child.setTranslationX(dp(activity, 8));
++                ((ImageButton) child).setScaleType(ImageView.ScaleType.CENTER);
++                ((ImageButton) child).setImageDrawable(new Sign(activity, ink, true));
++            } else if (child instanceof TextView) {
++                final TextView title = (TextView) child;
++                if (title.getTypeface() == null || title.getTypeface().getWeight() != 600) {
++                    title.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++                    title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++                    title.setTextColor(ink);
++                }
++                final float to = bar.getWidth() / 2f - title.getLeft() - title.getWidth() / 2f;
++                if (Math.abs(to - title.getTranslationX()) > 1) title.setTranslationX(to);
++            }
++        }
++    }
++
++    // The rows
++
++    private static boolean isRow(PreferenceGroupAdapter adapter, int at) {
++        return at >= 0 && at < adapter.getItemCount()
++                && !(adapter.getItem(at) instanceof PreferenceCategory);
++    }
++
++    private static boolean leads(Preference row) {
++        return row.isSelectable() && (row.getFragment() != null || row.getIntent() != null
++                || row.getOnPreferenceClickListener() != null || row instanceof ListPreference);
++    }
++
++    private void rows(RecyclerView list, PreferenceGroupAdapter adapter) {
++        for (int i = 0; i < list.getChildCount(); i++) {
++            final View row = list.getChildAt(i);
++            final int at = list.getChildAdapterPosition(row);
++            if (at < 0 || at >= adapter.getItemCount()) continue;
++            final Preference what = adapter.getItem(at);
++            final Context context = row.getContext();
++            final TextView title = row.findViewById(android.R.id.title);
++            final TextView words = row.findViewById(android.R.id.summary);
++            if (what instanceof PreferenceCategory) {
++                if (row.getBackground() != null) row.setBackground(null);
++                if (title == null) continue;
++                row.setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 6));
++                row.setMinimumHeight(0);
++                look(title, grey(context), 15, 600);
++                continue;
++            }
++            final boolean top = !isRow(adapter, at - 1);
++            final boolean bottom = !isRow(adapter, at + 1);
++            // The bindings put their own ground back.
++            if (!(row.getBackground() instanceof Plate)
++                    || !((Plate) row.getBackground()).is(top, bottom)) {
++                row.setBackground(new Plate(context, top, bottom));
++            }
++            final CompoundButton turn = turn(row);
++            if (turn != null) dress(turn);
++            final int end = turn == null && leads(what) ? 36 : 14;
++            if (row.getPaddingRight() != dp(context, end)) {
++                row.setPadding(dp(context, 16), 0, dp(context, end), 0);
++            }
++            row.setMinimumHeight(dp(context, 52));
++            if (title != null) look(title, ink(context), 17, 400);
++            if (words == null) continue;
++            final boolean aside = turn == null && title != null
++                    && words.getVisibility() == View.VISIBLE
++                    && words.length() > 0 && words.length() < 18 && title.length() < 24;
++            look(words, grey(context), aside ? 17 : 13, 400);
++            place(title, words, aside);
++        }
++    }
++
++    /** What is chosen goes at the end of the row, if it fits. */
++    private static void place(TextView title, TextView words, boolean aside) {
++        if (!(words.getLayoutParams() instanceof RelativeLayout.LayoutParams)
++                || !(title.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
++            return;
++        }
++        final RelativeLayout.LayoutParams lp =
++                (RelativeLayout.LayoutParams) words.getLayoutParams();
++        final boolean now = lp.getRule(RelativeLayout.ALIGN_PARENT_END) == RelativeLayout.TRUE;
++        if (now == aside) return;
++        final RelativeLayout.LayoutParams own =
++                (RelativeLayout.LayoutParams) title.getLayoutParams();
++        if (aside) {
++            lp.removeRule(RelativeLayout.BELOW);
++            lp.removeRule(RelativeLayout.ALIGN_START);
++            lp.removeRule(RelativeLayout.ALIGN_LEFT);
++            lp.addRule(RelativeLayout.ALIGN_PARENT_END);
++            lp.addRule(RelativeLayout.CENTER_VERTICAL);
++            own.addRule(RelativeLayout.CENTER_VERTICAL);
++        } else {
++            lp.removeRule(RelativeLayout.ALIGN_PARENT_END);
++            lp.removeRule(RelativeLayout.CENTER_VERTICAL);
++            own.removeRule(RelativeLayout.CENTER_VERTICAL);
++            lp.addRule(RelativeLayout.BELOW, title.getId());
++            lp.addRule(RelativeLayout.ALIGN_START, title.getId());
++        }
++        words.setLayoutParams(lp);
++        title.setLayoutParams(own);
++    }
++
++    private static void look(TextView view, int color, int size, int weight) {
++        final float px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size,
++                view.getResources().getDisplayMetrics());
++        if (Math.abs(view.getTextSize() - px) > 0.5f) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
++        final int shown = view.isEnabled() ? color : (color & 0xFFFFFF) | 0x59000000;
++        if (view.getCurrentTextColor() != shown) view.setTextColor(shown);
++        if (view.getTypeface() == null || view.getTypeface().getWeight() != weight) {
++            view.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++        }
++        if (view.isAllCaps()) view.setAllCaps(false);
++    }
++
++    private static CompoundButton turn(View view) {
++        if (view instanceof androidx.appcompat.widget.SwitchCompat
++                || view instanceof android.widget.Switch) {
++            return (CompoundButton) view;
++        }
++        if (!(view instanceof ViewGroup)) return null;
++        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
++            final CompoundButton found = turn(((ViewGroup) view).getChildAt(i));
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    private void dress(CompoundButton turn) {
++        if (!mSeen.add(turn)) return;
++        final Context context = turn.getContext();
++        final boolean dark = isDark(context);
++        final StateListDrawable track = new StateListDrawable();
++        track.addState(new int[] {android.R.attr.state_checked},
++                pill(context, 64, 28, dark ? 0xFF30D158 : 0xFF34C759));
++        track.addState(new int[] {}, pill(context, 64, 28, dark ? 0xFF39393D : 0xFFE4E4E7));
++        track.setExitFadeDuration(220);
++        final int edge = dp(context, 2);
++        final Drawable thumb =
++                new InsetDrawable(pill(context, 28, 24, Color.WHITE), edge, edge, edge, edge);
++        turn.setBackground(null);
++        if (turn instanceof MaterialSwitch) {
++            ((MaterialSwitch) turn).setTrackDecorationDrawable(null);
++            ((MaterialSwitch) turn).setThumbIconDrawable(null);
++        }
++        if (turn instanceof androidx.appcompat.widget.SwitchCompat) {
++            final androidx.appcompat.widget.SwitchCompat view =
++                    (androidx.appcompat.widget.SwitchCompat) turn;
++            view.setTrackTintList(null);
++            view.setThumbTintList(null);
++            view.setTrackDrawable(track);
++            view.setThumbDrawable(thumb);
++            view.setSwitchMinWidth(dp(context, 64));
++        } else {
++            final android.widget.Switch view = (android.widget.Switch) turn;
++            view.setTrackTintList(null);
++            view.setThumbTintList(null);
++            view.setTrackDrawable(track);
++            view.setThumbDrawable(thumb);
++            view.setSwitchMinWidth(dp(context, 64));
++        }
++    }
++
++    private static Drawable pill(Context context, int width, int height, int color) {
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setColor(color);
++        shape.setCornerRadius(dp(context, height / 2f));
++        shape.setSize(dp(context, width), dp(context, height));
++        return shape;
++    }
++
++    /** The ground of a row, round where the card ends. */
++    private static final class Plate extends RippleDrawable {
++        private final boolean mTop;
++        private final boolean mBottom;
++
++        Plate(Context context, boolean top, boolean bottom) {
++            super(ColorStateList.valueOf(isDark(context) ? 0x24FFFFFF : 0x1A000000),
++                    shape(context, top, bottom), null);
++            mTop = top;
++            mBottom = bottom;
++        }
++
++        boolean is(boolean top, boolean bottom) {
++            return mTop == top && mBottom == bottom;
++        }
++
++        private static Drawable shape(Context context, boolean top, boolean bottom) {
++            final GradientDrawable plate = new GradientDrawable();
++            plate.setColor(isDark(context) ? 0xFF1C1C1E : Color.WHITE);
++            final float t = top ? dp(context, 26) : 0;
++            final float b = bottom ? dp(context, 26) : 0;
++            plate.setCornerRadii(new float[] {t, t, t, t, b, b, b, b});
++            return plate;
++        }
++    }
++
++    /** The room around the cards, the lines between their rows and the signs at their end. */
++    private static final class Cards extends RecyclerView.ItemDecoration {
++        private final Paint mLine = new Paint();
++        private final Sign mSign;
++
++        Cards(Context context) {
++            mLine.setColor(isDark(context) ? 0xFF38383A : 0xFFE0E0E4);
++            mSign = new Sign(context, isDark(context) ? 0xFF5E5E63 : 0xFFC2C2C6, false);
++        }
++
++        @Override
++        public void getItemOffsets(Rect out, View view, RecyclerView list,
++                RecyclerView.State state) {
++            final Context context = view.getContext();
++            final int at = list.getChildAdapterPosition(view);
++            out.set(dp(context, 16), at == 0 ? dp(context, 10) : 0, dp(context, 16), 0);
++        }
++
++        @Override
++        public void onDrawOver(Canvas canvas, RecyclerView list, RecyclerView.State state) {
++            if (!(list.getAdapter() instanceof PreferenceGroupAdapter)) return;
++            final PreferenceGroupAdapter adapter = (PreferenceGroupAdapter) list.getAdapter();
++            final Context context = list.getContext();
++            for (int i = 0; i < list.getChildCount(); i++) {
++                final View row = list.getChildAt(i);
++                final int at = list.getChildAdapterPosition(row);
++                if (!isRow(adapter, at)) continue;
++                final float y = row.getY();
++                if (isRow(adapter, at - 1)) {
++                    canvas.drawRect(row.getLeft() + dp(context, 16), y,
++                            row.getRight() - dp(context, 16), y + 1, mLine);
++                }
++                if (leads(adapter.getItem(at)) && turn(row) == null) {
++                    final int side = dp(context, 24);
++                    final int right = row.getRight() - dp(context, 10);
++                    final int top = Math.round(y + (row.getHeight() - side) / 2f);
++                    mSign.setBounds(right - side, top, right, top + side);
++                    mSign.draw(canvas);
++                }
++            }
++        }
++    }
++
++    /** The angle that goes back, for the bars of the app. */
++    public static Drawable back(Context context, int ink) {
++        return new Sign(context, ink, true);
++    }
++
++    /** The angle that goes on, or the one that goes back. */
++    private static final class Sign extends Drawable {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final float mDensity;
++        private final boolean mBack;
++
++        Sign(Context context, int color, boolean back) {
++            mDensity = context.getResources().getDisplayMetrics().density;
++            mBack = back;
++            mPaint.setColor(color);
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++            mPaint.setStrokeWidth((back ? 2.3f : 2f) * mDensity);
++        }
++
++        @Override
++        public int getIntrinsicWidth() {
++            return Math.round(24 * mDensity);
++        }
++
++        @Override
++        public int getIntrinsicHeight() {
++            return Math.round(24 * mDensity);
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            final float x = getBounds().exactCenterX();
++            final float y = getBounds().exactCenterY();
++            final float h = (mBack ? 7.5f : 5) * mDensity;
++            final float to = mBack ? x - h * 0.55f : x + h * 0.5f;
++            final float from = mBack ? x + h * 0.45f : x - h * 0.5f;
++            canvas.drawLine(from, y - h, to, y, mPaint);
++            canvas.drawLine(to, y, from, y + h, mPaint);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(android.graphics.ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return android.graphics.PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    @Override
++    public void onActivityCreated(Activity activity, Bundle state) {}
++
++    @Override
++    public void onActivityStarted(Activity activity) {}
++
++    @Override
++    public void onActivityPaused(Activity activity) {}
++
++    @Override
++    public void onActivityStopped(Activity activity) {}
++
++    @Override
++    public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
++
++    @Override
++    public void onActivityDestroyed(Activity activity) {}
++}
+diff --git a/java/com/android/dialer/binary/common/DialerApplication.java b/java/com/android/dialer/binary/common/DialerApplication.java
+index 69db1f905..55e8444a4 100644
+--- a/java/com/android/dialer/binary/common/DialerApplication.java
++++ b/java/com/android/dialer/binary/common/DialerApplication.java
+@@ -33,6 +33,7 @@ public abstract class DialerApplication extends Application implements HasRootCo
+   public void onCreate() {
+     Trace.beginSection("DialerApplication.onCreate");
+     super.onCreate();
++    AngelSheet.watch(this);
+     NotificationChannelManager.initChannels(this);
+     Trace.endSection();
+   }
+diff --git a/java/com/android/dialer/contactsfragment/AddContactViewHolder.java b/java/com/android/dialer/contactsfragment/AddContactViewHolder.java
+index 5e45bc69e..0d60ad73f 100644
+--- a/java/com/android/dialer/contactsfragment/AddContactViewHolder.java
++++ b/java/com/android/dialer/contactsfragment/AddContactViewHolder.java
+@@ -36,6 +36,7 @@ final class AddContactViewHolder extends RecyclerView.ViewHolder implements OnCl
+     super(view);
+     view.setOnClickListener(this);
+     context = view.getContext();
++    AngelBook.add(view);
+   }
+ 
+   @Override
+diff --git a/java/com/android/dialer/contactsfragment/AngelBook.java b/java/com/android/dialer/contactsfragment/AngelBook.java
+new file mode 100644
+index 000000000..aca6d9450
+--- /dev/null
++++ b/java/com/android/dialer/contactsfragment/AngelBook.java
+@@ -0,0 +1,120 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.contactsfragment;
++
++import android.content.Context;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.ColorFilter;
++import android.graphics.Paint;
++import android.graphics.PixelFormat;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.FrameLayout;
++import android.widget.TextView;
++
++import com.android.dialer.R;
++import com.android.incallui.AngelCall;
++
++/** The list of people as names alone, with the letter over the ones that share it. */
++final class AngelBook {
++  private AngelBook() {}
++
++  static boolean isOn(Context context) {
++    return AngelCall.isOn(context);
++  }
++
++  /** What makes a new one, as a blue line at the start. */
++  static void add(View row) {
++    final Context context = row.getContext();
++    if (!isOn(context)) return;
++    final int side = AngelCall.dp(context, 20);
++    row.findViewById(R.id.photo).setVisibility(View.GONE);
++    final ViewGroup.MarginLayoutParams at = (ViewGroup.MarginLayoutParams) row.getLayoutParams();
++    at.height = AngelCall.dp(context, 44);
++    at.topMargin = 0;
++    at.setMarginStart(0);
++    at.setMarginEnd(0);
++    row.setLayoutParams(at);
++    row.setPaddingRelative(side, 0, side, 0);
++    final TextView name = row.findViewById(R.id.contact_name);
++    name.setPadding(0, 0, 0, 0);
++    name.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
++    name.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
++    name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++    final boolean dark =
++        (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
++            == Configuration.UI_MODE_NIGHT_YES;
++    name.setTextColor(dark ? 0xFF0A84FF : 0xFF007AFF);
++    row.setForeground(new Line(side));
++  }
++
++  static void row(View row, View target, TextView letter, TextView name, View photo, boolean first) {
++    final Context context = row.getContext();
++    if (!isOn(context)) return;
++    final int side = AngelCall.dp(context, 20);
++    final int high = AngelCall.dp(context, 44);
++    final int over = first ? AngelCall.dp(context, 38) : 0;
++    photo.setVisibility(View.GONE);
++    final ViewGroup.LayoutParams all = row.getLayoutParams();
++    all.height = high + over;
++    row.setLayoutParams(all);
++
++    final FrameLayout.LayoutParams at = (FrameLayout.LayoutParams) target.getLayoutParams();
++    at.height = high;
++    at.topMargin = over;
++    at.setMarginStart(0);
++    at.setMarginEnd(0);
++    target.setLayoutParams(at);
++    target.setPaddingRelative(side, 0, side, 0);
++    name.setPadding(0, 0, 0, 0);
++    name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++
++    final FrameLayout.LayoutParams up = (FrameLayout.LayoutParams) letter.getLayoutParams();
++    up.width = ViewGroup.LayoutParams.WRAP_CONTENT;
++    up.height = over;
++    up.setMarginStart(side);
++    letter.setLayoutParams(up);
++    letter.setPadding(0, 0, 0, AngelCall.dp(context, 6));
++    letter.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
++    letter.setGravity(Gravity.START | Gravity.BOTTOM);
++    letter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
++    letter.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++    letter.setTextColor(0xFF8E8E93);
++    letter.setVisibility(first ? View.VISIBLE : View.GONE);
++    if (row.getForeground() == null) row.setForeground(new Line(side));
++  }
++
++  /** The thin line under a name. */
++  private static final class Line extends Drawable {
++    private final Paint paint = new Paint();
++    private final int side;
++
++    Line(int side) {
++      this.side = side;
++      paint.setColor(0x4D8E8E93);
++    }
++
++    @Override
++    public void draw(Canvas canvas) {
++      canvas.drawRect(side, getBounds().bottom - 1, getBounds().right - side, getBounds().bottom, paint);
++    }
++
++    @Override
++    public void setAlpha(int alpha) {}
++
++    @Override
++    public void setColorFilter(ColorFilter filter) {}
++
++    @Override
++    public int getOpacity() {
++      return PixelFormat.TRANSLUCENT;
++    }
++  }
++}
+diff --git a/java/com/android/dialer/contactsfragment/ContactViewHolder.java b/java/com/android/dialer/contactsfragment/ContactViewHolder.java
+index 25eab26f1..eb456991c 100644
+--- a/java/com/android/dialer/contactsfragment/ContactViewHolder.java
++++ b/java/com/android/dialer/contactsfragment/ContactViewHolder.java
+@@ -70,6 +70,8 @@ final class ContactViewHolder extends RecyclerView.ViewHolder implements OnClick
+     name.setText(displayName);
+     header.setText(headerText);
+     header.setVisibility(showHeader ? View.VISIBLE : View.INVISIBLE);
++    AngelBook.row(
++        itemView, itemView.findViewById(R.id.click_target), header, name, photo, showHeader);
+   }
+ 
+   public QuickContactBadge getPhoto() {
+@@ -81,6 +83,8 @@ final class ContactViewHolder extends RecyclerView.ViewHolder implements OnClick
+   }
+ 
+   public TextView getHeaderView() {
++    // The letter goes with its names there, instead of waiting at the edge.
++    if (AngelBook.isOn(itemView.getContext())) return new TextView(itemView.getContext());
+     return header;
+   }
+ 
+diff --git a/java/com/android/dialer/contactsfragment/ContactsFragment.java b/java/com/android/dialer/contactsfragment/ContactsFragment.java
+index 6dbbbad5f..bbc692825 100644
+--- a/java/com/android/dialer/contactsfragment/ContactsFragment.java
++++ b/java/com/android/dialer/contactsfragment/ContactsFragment.java
+@@ -170,6 +170,7 @@ public class ContactsFragment extends Fragment
+     View view = inflater.inflate(R.layout.fragment_contacts, container, false);
+     fastScroller = view.findViewById(R.id.fast_scroller);
+     anchoredHeader = view.findViewById(R.id.header);
++    if (AngelBook.isOn(getContext())) anchoredHeader.setAlpha(0);
+     recyclerView = view.findViewById(R.id.recycler_view);
+     adapter =
+         new ContactsAdapter(
+diff --git a/java/com/android/dialer/dialpadview/AngelKeys.java b/java/com/android/dialer/dialpadview/AngelKeys.java
+new file mode 100644
+index 000000000..037369c27
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/AngelKeys.java
+@@ -0,0 +1,197 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.dialpadview;
++
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.ColorFilter;
++import android.graphics.Paint;
++import android.graphics.PixelFormat;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.ImageButton;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import com.android.dialer.R;
++import com.android.incallui.AngelCall;
++
++import com.google.android.material.floatingactionbutton.FloatingActionButton;
++
++/** The keypad of the phone while the iOS theme is worn: twelve round keys on the bare ground. */
++public final class AngelKeys {
++
++  private static final int[] KEYS = {
++    R.id.one, R.id.two, R.id.three, R.id.four, R.id.five, R.id.six, R.id.seven, R.id.eight,
++    R.id.nine, R.id.star, R.id.zero, R.id.pound
++  };
++
++  private AngelKeys() {}
++
++  private static boolean isWide(Context context) {
++    return context.getResources().getConfiguration().orientation
++        == Configuration.ORIENTATION_LANDSCAPE;
++  }
++
++  /** {@code call}: over a call in progress, where the ground is that of the call. */
++  public static void dress(DialpadView view, boolean call) {
++    Context context = view.getContext();
++    if (!AngelCall.isOn(context) || isWide(context)) return;
++    boolean dark =
++        call
++            || (context.getResources().getConfiguration().uiMode
++                    & Configuration.UI_MODE_NIGHT_MASK)
++                == Configuration.UI_MODE_NIGHT_YES;
++    int ink = dark ? Color.WHITE : Color.BLACK;
++    int key = call ? 0x33FFFFFF : dark ? 0xFF333335 : 0xFFE5E5EA;
++    int pressed = call ? 0x80FFFFFF : dark ? 0xFF737377 : 0xFFC7C7CC;
++    if (call) {
++      view.setBackground(new GradientDrawable(
++          GradientDrawable.Orientation.TOP_BOTTOM, AngelCall.ground(context)));
++      view.setGravity(Gravity.BOTTOM);
++    } else {
++      view.setBackgroundColor(dark ? Color.BLACK : Color.WHITE);
++      view.setGravity(Gravity.BOTTOM);
++    }
++    view.setElevation(0);
++    for (int id : KEYS) {
++      View button = view.findViewById(id);
++      button.setBackground(new Key(AngelCall.dp(context, 78), key, pressed));
++      TextView number = button.findViewById(R.id.dialpad_key_number);
++      number.setTextColor(ink);
++      number.setAlpha(1);
++      number.setTextSize(TypedValue.COMPLEX_UNIT_DIP, id == R.id.star ? 44 : 36);
++      number.setIncludeFontPadding(false);
++      ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) number.getLayoutParams();
++      lp.bottomMargin = 0;
++      lp.topMargin = id == R.id.star ? AngelCall.dp(context, 10) : 0;
++      TextView letters = button.findViewById(R.id.dialpad_key_letters);
++      if (letters != null) {
++        letters.setTextColor(ink);
++        letters.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10);
++        letters.setLetterSpacing(0.18f);
++        letters.setTypeface(letters.getTypeface(), android.graphics.Typeface.BOLD);
++        letters.setIncludeFontPadding(false);
++      }
++      ImageView tape = button.findViewById(R.id.dialpad_key_voicemail);
++      // The key 1 has nothing under the number in iOS; its place stays.
++      if (tape != null) tape.setVisibility(View.INVISIBLE);
++      LinearLayout row = (LinearLayout) button.getParent();
++      LinearLayout.LayoutParams height = (LinearLayout.LayoutParams) row.getLayoutParams();
++      height.weight = 0;
++      height.height = AngelCall.dp(context, 92);
++      for (int i = 0; i < row.getChildCount(); i++) {
++        LinearLayout.LayoutParams width =
++            (LinearLayout.LayoutParams) row.getChildAt(i).getLayoutParams();
++        width.weight = i == 0 || i == row.getChildCount() - 1 ? 7 : 15;
++      }
++    }
++    TextView digits = view.findViewById(R.id.digits);
++    digits.setTextColor(ink);
++    digits.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 36);
++    for (int id : new int[] {R.id.deleteButton, R.id.dialpad_overflow, R.id.dialpad_back}) {
++      ImageButton button = view.findViewById(id);
++      button.setImageTintList(ColorStateList.valueOf(
++          id == R.id.deleteButton ? (dark ? 0xFF8E8E93 : 0xFF8A8A8E) : 0xFF0A84FF));
++    }
++    View end = view.findViewById(R.id.end_call_space);
++    end.getLayoutParams().height = AngelCall.dp(context, call ? 132 : 104);
++  }
++
++  /** The keypad takes the whole page, with the number near the top. */
++  public static void fill(View page) {
++    Context context = page.getContext();
++    if (!AngelCall.isOn(context) || isWide(context)) return;
++    boolean dark =
++        (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
++            == Configuration.UI_MODE_NIGHT_YES;
++    page.setBackgroundColor(dark ? Color.BLACK : Color.WHITE);
++    page.getLayoutParams().height = ViewGroup.LayoutParams.MATCH_PARENT;
++    page.setClickable(true);
++    View column = ((ViewGroup) page).getChildAt(0);
++    column.getLayoutParams().height = ViewGroup.LayoutParams.MATCH_PARENT;
++  }
++
++  /** The green button: a flat circle as big as the keys. */
++  public static void dressCall(FloatingActionButton button) {
++    Context context = button.getContext();
++    if (!AngelCall.isOn(context) || isWide(context)) return;
++    button.setImageResource(R.drawable.angel_call_phone);
++    button.setCustomSize(AngelCall.dp(context, 78));
++    ViewGroup.LayoutParams lp = button.getLayoutParams();
++    lp.width = lp.height = AngelCall.dp(context, 78);
++    button.setCompatElevation(0);
++    button.setBackgroundTintList(ColorStateList.valueOf(AngelCall.GREEN));
++    button.setImageTintList(ColorStateList.valueOf(Color.WHITE));
++    button.setMaxImageSize(AngelCall.dp(context, 38));
++  }
++
++  /** A circle in the middle of the view, that lights up at once and fades slowly. */
++  private static final class Key extends Drawable {
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final int size;
++    private final int usual;
++    private final int lit;
++    private float light;
++    private final android.animation.ValueAnimator fade =
++        android.animation.ValueAnimator.ofFloat(1f, 0f);
++
++    Key(int size, int usual, int lit) {
++      this.size = size;
++      this.usual = usual;
++      this.lit = lit;
++      fade.setDuration(320);
++      fade.addUpdateListener(a -> {
++        light = (float) a.getAnimatedValue();
++        invalidateSelf();
++      });
++    }
++
++    @Override
++    public void draw(Canvas canvas) {
++      paint.setColor((int) new android.animation.ArgbEvaluator().evaluate(light, usual, lit));
++      float radius = Math.min(size, Math.min(getBounds().width(), getBounds().height())) / 2f;
++      canvas.drawCircle(getBounds().exactCenterX(), getBounds().exactCenterY(), radius, paint);
++    }
++
++    @Override
++    public boolean isStateful() {
++      return true;
++    }
++
++    @Override
++    protected boolean onStateChange(int[] state) {
++      boolean pressed = false;
++      for (int s : state) pressed |= s == android.R.attr.state_pressed;
++      if (pressed) {
++        fade.cancel();
++        light = 1;
++        invalidateSelf();
++      } else if (light == 1) {
++        fade.start();
++      }
++      return true;
++    }
++
++    @Override
++    public void setAlpha(int alpha) {}
++
++    @Override
++    public void setColorFilter(ColorFilter filter) {}
++
++    @Override
++    public int getOpacity() {
++      return PixelFormat.TRANSLUCENT;
++    }
++  }
++}
+diff --git a/java/com/android/dialer/dialpadview/DialpadFragment.java b/java/com/android/dialer/dialpadview/DialpadFragment.java
+index e8f45f049..1cb981f49 100644
+--- a/java/com/android/dialer/dialpadview/DialpadFragment.java
++++ b/java/com/android/dialer/dialpadview/DialpadFragment.java
+@@ -451,6 +451,9 @@ public class DialpadFragment extends Fragment
+         new FloatingActionButtonController(getActivity(), floatingActionButton);
+     Trace.endSection();
+     Trace.endSection();
++    AngelKeys.dress(dialpadView, false);
++    AngelKeys.fill(fragmentView);
++    AngelKeys.dressCall(floatingActionButton);
+     return fragmentView;
+   }
+ 
+diff --git a/java/com/android/dialer/lettertile/LetterTileDrawable.java b/java/com/android/dialer/lettertile/LetterTileDrawable.java
+index bfd51b81e..30fcfe038 100644
+--- a/java/com/android/dialer/lettertile/LetterTileDrawable.java
++++ b/java/com/android/dialer/lettertile/LetterTileDrawable.java
+@@ -251,6 +251,7 @@ public class LetterTileDrawable extends Drawable {
+ 
+   /** Returns a deterministic color based on the provided contact identifier string. */
+   private int pickColor(final String identifier) {
++    if (com.android.incallui.AngelCall.isWorn) return 0xFF9A9EA8;
+     if (contactType == TYPE_SPAM) {
+       return spamColor;
+     }
+diff --git a/java/com/android/dialer/main/impl/MainSearchController.java b/java/com/android/dialer/main/impl/MainSearchController.java
+index 085269598..a2496dcbe 100644
+--- a/java/com/android/dialer/main/impl/MainSearchController.java
++++ b/java/com/android/dialer/main/impl/MainSearchController.java
+@@ -116,6 +116,18 @@ public class MainSearchController implements SearchBarListener {
+       View fragmentContainer) {
+     this.activity = activity;
+     this.bottomNav = bottomNav;
++    if (bottomNav.hasKeypad()) {
++      bottomNav.setCloseKeypad(
++          () -> {
++            if (isDialpadVisible()) closeSearch(true);
++          });
++      // The keypad leaves the tabs in sight.
++      View place = activity.findViewById(R.id.dialpad_fragment_container);
++      ((android.widget.RelativeLayout.LayoutParams) place.getLayoutParams())
++          .addRule(android.widget.RelativeLayout.ABOVE, R.id.bottom_nav_bar);
++      // It has its own tab, so there is no button for it.
++      ((View) fab).setTranslationX(activity.getResources().getDisplayMetrics().widthPixels);
++    }
+     this.fab = fab;
+     this.toolbar = toolbar;
+     this.fragmentContainer = fragmentContainer;
+@@ -158,6 +170,8 @@ public class MainSearchController implements SearchBarListener {
+       return;
+     }
+ 
++    bottomNav.onKeypad(true);
++    angelKeypad = true;
+     fab.hide();
+     toolbar.slideUp(animate, fragmentContainer);
+     toolbar.expand(animate, Optional.empty(), /* requestFocus */ false);
+@@ -199,6 +213,13 @@ public class MainSearchController implements SearchBarListener {
+    *
+    * @see {@link #closeSearch(boolean)} to "remove" the dialpad.
+    */
++  private boolean angelKeypad;
++
++  /** The keypad is up, which keeps the tabs in sight. */
++  public boolean isAngelKeypad() {
++    return angelKeypad;
++  }
++
+   private void hideDialpad(boolean animate) {
+     LogUtil.enterBlock("MainSearchController.hideDialpad");
+     if (dialpadFragment == null) {
+@@ -221,6 +242,8 @@ public class MainSearchController implements SearchBarListener {
+       return;
+     }
+ 
++    bottomNav.onKeypad(false);
++    angelKeypad = false;
+     fab.show();
+     toolbar.slideDown(animate, fragmentContainer);
+     toolbar.transferQueryFromDialpad(dialpadFragment.getQuery());
+@@ -235,6 +258,8 @@ public class MainSearchController implements SearchBarListener {
+ 
+           @Override
+           public void onAnimationEnd(Animation animation) {
++            // It has been opened again while it was leaving.
++            if (angelKeypad) return;
+             if (activity.isSafeToCommitTransactions()
+                 && !(activity.isFinishing() || activity.isDestroyed())) {
+               activity.getSupportFragmentManager()
+@@ -250,6 +275,7 @@ public class MainSearchController implements SearchBarListener {
+   }
+ 
+   private void hideBottomNav() {
++    if (bottomNav.hasKeypad() && (angelKeypad || isDialpadVisible())) return;
+     bottomNav.setVisibility(View.GONE);
+   }
+ 
+@@ -297,7 +323,8 @@ public class MainSearchController implements SearchBarListener {
+    * @return true if #onBackPressed() handled to action.
+    */
+   public boolean onBackPressed() {
+-    if (isDialpadVisible() && !TextUtils.isEmpty(dialpadFragment.getQuery())) {
++    if (!bottomNav.hasKeypad()
++        && isDialpadVisible() && !TextUtils.isEmpty(dialpadFragment.getQuery())) {
+       LogUtil.i("MainSearchController.onBackPressed", "Dialpad visible with query");
+       hideDialpad(/* animate=*/ true);
+       return true;
+@@ -545,6 +572,7 @@ public class MainSearchController implements SearchBarListener {
+   }
+ 
+   private void updateStatusBarColor(@AttrRes int colorAttribute) {
++    if (bottomNav.hasKeypad()) return;
+       int color = DialerUtils.resolveColor(activity, colorAttribute);
+       activity.getWindow().setStatusBarColor(color);
+   }
+diff --git a/java/com/android/dialer/main/impl/OldMainActivityPeer.java b/java/com/android/dialer/main/impl/OldMainActivityPeer.java
+index fd7d1c481..6235a4ec9 100644
+--- a/java/com/android/dialer/main/impl/OldMainActivityPeer.java
++++ b/java/com/android/dialer/main/impl/OldMainActivityPeer.java
+@@ -419,7 +419,8 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
+     Database.get(activity).getDatabaseHelper(activity).startSmartDialUpdateThread(forceUpdate);
+     showPostCallPrompt();
+ 
+-    if (searchController.isInSearch()
++    boolean keypad = bottomNav.hasKeypad() && searchController.isAngelKeypad();
++    if (searchController.isInSearch() && !keypad
+         || callLogAdapterOnActionModeStateChangedListener.isActionModeStateEnabled()) {
+       bottomNav.setVisibility(View.GONE);
+     } else {
+diff --git a/java/com/android/dialer/main/impl/bottomnav/AngelTabs.java b/java/com/android/dialer/main/impl/bottomnav/AngelTabs.java
+new file mode 100644
+index 000000000..00669b464
+--- /dev/null
++++ b/java/com/android/dialer/main/impl/bottomnav/AngelTabs.java
+@@ -0,0 +1,159 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.main.impl.bottomnav;
++
++import android.animation.ValueAnimator;
++import android.content.Context;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.ColorFilter;
++import android.graphics.LinearGradient;
++import android.graphics.Paint;
++import android.graphics.PixelFormat;
++import android.graphics.Rect;
++import android.graphics.RectF;
++import android.graphics.Shader;
++import android.graphics.drawable.Drawable;
++import android.provider.Settings;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.animation.PathInterpolator;
++
++/**
++ * The tabs of an app while the iOS theme is worn: a plate that floats over the page, with a drop
++ * that runs to the tab that is chosen.
++ */
++public final class AngelTabs extends Drawable {
++    /** Height of the plate, and what is left free at its sides, in dp. */
++    public static final int HEIGHT = 62;
++    private static final int SIDE = 21;
++    private static final int GAP = 4;
++
++    private final View mBar;
++    private final ViewGroup mItems;
++    private final float mDensity;
++    private final boolean mDark;
++    private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Paint mRim = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final RectF mPlate = new RectF();
++    private final RectF mDrop = new RectF();
++    private final Rect mPlace = new Rect();
++    private final PathInterpolator mAhead = new PathInterpolator(0.2f, 0.9f, 0.25f, 1f);
++    private final PathInterpolator mBehind = new PathInterpolator(0.55f, 0.1f, 0.25f, 1f);
++    private float mFrom = -1;
++    private float mTo = -1;
++    private float mRun = 1;
++    private View mChosen;
++    private ValueAnimator mGo;
++
++    public static boolean isOn(Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
++    }
++
++    public static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    /** Dresses {@code bar}, whose tabs are the children of {@code items}. */
++    public static void dress(View bar, ViewGroup items) {
++        final AngelTabs tabs = new AngelTabs(bar, items);
++        final int side = Math.round((SIDE + GAP) * tabs.mDensity);
++        bar.setPadding(side, 0, side, 0);
++        bar.setElevation(0);
++        bar.setBackground(tabs);
++        bar.getViewTreeObserver().addOnPreDrawListener(() -> {
++            tabs.look();
++            return true;
++        });
++    }
++
++    private AngelTabs(View bar, ViewGroup items) {
++        mBar = bar;
++        mItems = items;
++        mDensity = bar.getResources().getDisplayMetrics().density;
++        mDark = isDark(bar.getContext());
++        mRim.setStyle(Paint.Style.STROKE);
++        mRim.setStrokeWidth(Math.max(1, 0.8f * mDensity));
++    }
++
++    private void look() {
++        View chosen = null;
++        for (int i = 0; i < mItems.getChildCount(); i++) {
++            final View child = mItems.getChildAt(i);
++            if (child.isSelected() && child.getVisibility() == View.VISIBLE) chosen = child;
++        }
++        if (chosen == null || chosen.getWidth() == 0) return;
++        mPlace.set(0, 0, chosen.getWidth(), chosen.getHeight());
++        ((ViewGroup) mBar).offsetDescendantRectToMyCoords(chosen, mPlace);
++        final float to = mPlace.exactCenterX();
++        if (chosen == mChosen && Math.abs(to - mTo) < 1) return;
++        final boolean first = mChosen == null || chosen == mChosen;
++        mFrom = first ? to : middle();
++        mTo = to;
++        mChosen = chosen;
++        if (mGo != null) mGo.cancel();
++        if (first) {
++            mRun = 1;
++            invalidateSelf();
++            return;
++        }
++        mRun = 0;
++        mGo = ValueAnimator.ofFloat(0, 1);
++        mGo.setDuration(460);
++        mGo.setInterpolator(null);
++        mGo.addUpdateListener(a -> {
++            mRun = (float) a.getAnimatedValue();
++            invalidateSelf();
++        });
++        mGo.start();
++    }
++
++    private float middle() {
++        return mFrom + (mTo - mFrom) * (mAhead.getInterpolation(mRun)
++                + mBehind.getInterpolation(mRun)) / 2;
++    }
++
++    @Override
++    protected void onBoundsChange(Rect box) {
++        mPlate.set(box.left + SIDE * mDensity, box.top, box.right - SIDE * mDensity, box.bottom);
++        mRim.setShader(new LinearGradient(mPlate.left, mPlate.top, mPlate.right, mPlate.bottom,
++                mDark ? new int[] {0x59FFFFFF, 0x1AFFFFFF, 0x1AFFFFFF, 0x40FFFFFF}
++                        : new int[] {0x14000000, 0x0F000000, 0x0F000000, 0x1F000000},
++                new float[] {0, 0.3f, 0.7f, 1}, Shader.TileMode.CLAMP));
++    }
++
++    @Override
++    public void draw(Canvas canvas) {
++        final float round = mPlate.height() / 2;
++        mPaint.setColor(mDark ? 0xFF1B1B1E : 0xFFFBFBFD);
++        canvas.drawRoundRect(mPlate, round, round, mPaint);
++        final float half = mRim.getStrokeWidth() / 2;
++        mDrop.set(mPlate);
++        mDrop.inset(half, half);
++        canvas.drawRoundRect(mDrop, round, round, mRim);
++        if (mTo < 0 || mChosen == null) return;
++        // The edge that leads arrives before the one that follows.
++        final float ahead = mFrom + (mTo - mFrom) * mAhead.getInterpolation(mRun);
++        final float behind = mFrom + (mTo - mFrom) * mBehind.getInterpolation(mRun);
++        final float wide = mChosen.getWidth() / 2f;
++        final float gap = GAP * mDensity;
++        mDrop.set(Math.min(ahead, behind) - wide, mPlate.top + gap,
++                Math.max(ahead, behind) + wide, mPlate.bottom - gap);
++        mPaint.setColor(mDark ? 0xFF38383C : 0xFFE6E6EA);
++        canvas.drawRoundRect(mDrop, mDrop.height() / 2, mDrop.height() / 2, mPaint);
++    }
++
++    @Override
++    public void setAlpha(int alpha) {}
++
++    @Override
++    public void setColorFilter(ColorFilter filter) {}
++
++    @Override
++    public int getOpacity() {
++        return PixelFormat.TRANSLUCENT;
++    }
++}
+diff --git a/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java b/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java
+index 776668762..8f423b963 100644
+--- a/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java
++++ b/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java
+@@ -88,6 +88,55 @@ public final class BottomNavBar extends LinearLayout {
+     callLog.setOnClickListener(v -> selectTab(TabIndex.CALL_LOG));
+     contacts.setOnClickListener(v -> selectTab(TabIndex.CONTACTS));
+     voicemail.setOnClickListener(v -> selectTab(TabIndex.VOICEMAIL));
++    if (AngelTabs.isOn(getContext())) dressAngel();
++  }
++
++  private BottomNavItem keypad;
++  private Runnable closeKeypad;
++
++  private void dressAngel() {
++    keypad = findViewById(R.id.angel_keypad_tab);
++    keypad.setup(R.string.angel_tab_keypad, R.drawable.angel_call_keys, R.drawable.angel_call_keys);
++    keypad.setVisibility(View.VISIBLE);
++    keypad.setOnClickListener(v -> getRootView().findViewById(R.id.fab).performClick());
++    AngelTabs.dress(this, this);
++  }
++
++  /** Whether the keypad is one of the tabs. */
++  public boolean hasKeypad() {
++    return keypad != null;
++  }
++
++  /** The name of the page, as its tab says it. */
++  public CharSequence getAngelTitle() {
++    View tab =
++        selectedTab == TabIndex.CALL_LOG
++            ? callLog
++            : selectedTab == TabIndex.CONTACTS
++                ? contacts
++                : selectedTab == TabIndex.VOICEMAIL ? voicemail : speedDial;
++    return ((android.widget.TextView) tab.findViewById(R.id.bottom_nav_item_text)).getText();
++  }
++
++  public void setCloseKeypad(Runnable close) {
++    closeKeypad = close;
++  }
++
++  /** The keypad comes over the page of the tab, that is still there when it leaves. */
++  public void onKeypad(boolean shown) {
++    if (keypad == null) return;
++    if (shown) {
++      setSelected(keypad);
++    } else if (keypad.isSelected()) {
++      setSelected(
++          selectedTab == TabIndex.CALL_LOG
++              ? callLog
++              : selectedTab == TabIndex.CONTACTS
++                  ? contacts
++                  : selectedTab == TabIndex.VOICEMAIL ? voicemail : speedDial);
++    }
++    View found = getRootView().findViewById(R.id.search_fragment_container);
++    if (found != null) found.setVisibility(shown ? View.INVISIBLE : View.VISIBLE);
+   }
+ 
+   private void setSelected(View view) {
+@@ -95,6 +144,7 @@ public final class BottomNavBar extends LinearLayout {
+     callLog.setSelected(view == callLog);
+     contacts.setSelected(view == contacts);
+     voicemail.setSelected(view == voicemail);
++    if (keypad != null) keypad.setSelected(view == keypad);
+   }
+ 
+   /**
+@@ -103,6 +153,7 @@ public final class BottomNavBar extends LinearLayout {
+    * @param tab {@link TabIndex}
+    */
+   public void selectTab(@TabIndex int tab) {
++    if (closeKeypad != null) closeKeypad.run();
+     if (tab == TabIndex.SPEED_DIAL) {
+       selectedTab = TabIndex.SPEED_DIAL;
+       setSelected(speedDial);
+diff --git a/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java b/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java
+index 7cc457a0a..b1e361e01 100644
+--- a/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java
++++ b/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java
+@@ -71,11 +71,48 @@ final class BottomNavItem extends LinearLayout {
+     text = findViewById(R.id.bottom_nav_item_text);
+     notificationBadge = findViewById(R.id.notification_badge);
+     initialized = true;
++    angel = AngelTabs.isOn(getContext());
++    if (angel) dressAngel();
++  }
++
++  private boolean angel;
++
++  /** The drawing over the word, without margins: the drop behind belongs to the bar. */
++  private void dressAngel() {
++    float dp = getResources().getDisplayMetrics().density;
++    activeIndicatorView.setVisibility(GONE);
++    activeIndicatorView = null;
++    setMinimumWidth(0);
++    setMinimumHeight(Math.round(AngelTabs.HEIGHT * dp));
++    MarginLayoutParams lp = (MarginLayoutParams) ((View) image.getParent()).getLayoutParams();
++    lp.topMargin = Math.round(3 * dp);
++    lp.bottomMargin = 0;
++    MarginLayoutParams size = (MarginLayoutParams) image.getLayoutParams();
++    size.width = size.height = Math.round(27 * dp);
++    size.topMargin = size.bottomMargin = 0;
++    ((MarginLayoutParams) text.getLayoutParams()).bottomMargin = 0;
++    text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 10);
++    text.setLetterSpacing(0);
++    text.setAllCaps(false);
++    text.setSingleLine();
++    text.setTypeface(android.graphics.Typeface.create(text.getTypeface(), 600, false));
++    notificationBadge.setBackgroundTintList(ColorStateList.valueOf(0xFFFF3B30));
++    notificationBadge.setTextColor(0xFFFFFFFF);
++    ((MarginLayoutParams) notificationBadge.getLayoutParams()).topMargin = 0;
+   }
+ 
+   @Override
+   public void setSelected(boolean selected) {
+     super.setSelected(selected);
++    if (angel) {
++      boolean dark = AngelTabs.isDark(getContext());
++      int color = selected
++          ? (dark ? 0xFF0A84FF : 0xFF007AFF) : dark ? 0xFFFFFFFF : 0xFF000000;
++      image.setImageResource(drawableResSelected);
++      image.setImageTintList(ColorStateList.valueOf(color));
++      text.setTextColor(color);
++      return;
++    }
+     int colorId = selected
+             ? DialerUtils.resolveColor(getContext(), android.R.attr.textColorPrimary)
+             : DialerUtils.resolveColor(getContext(), android.R.attr.textColorSecondary);
+diff --git a/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_bar_layout.xml b/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_bar_layout.xml
+index 668a6557e..3a4f013fd 100644
+--- a/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_bar_layout.xml
++++ b/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_bar_layout.xml
+@@ -43,6 +43,15 @@
+       android:layout_weight="1"
+       layout="@layout/bottom_nav_item"/>
+ 
++  <!-- Only with the iOS theme: there the keypad is one tab more. -->
++  <include
++      android:id="@+id/angel_keypad_tab"
++      android:layout_width="0dp"
++      android:layout_height="wrap_content"
++      android:layout_weight="1"
++      android:visibility="gone"
++      layout="@layout/bottom_nav_item"/>
++
+   <include
+       android:id="@+id/voicemail_tab"
+       android:layout_width="0dp"
+diff --git a/java/com/android/dialer/main/impl/toolbar/AngelTitle.java b/java/com/android/dialer/main/impl/toolbar/AngelTitle.java
+new file mode 100644
+index 000000000..92c7d64fb
+--- /dev/null
++++ b/java/com/android/dialer/main/impl/toolbar/AngelTitle.java
+@@ -0,0 +1,114 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.main.impl.toolbar;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.ContextWrapper;
++import android.content.res.ColorStateList;
++import android.graphics.Color;
++import android.graphics.Typeface;
++import android.graphics.drawable.GradientDrawable;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.FrameLayout;
++import android.widget.ImageButton;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++import com.android.dialer.R;
++import com.android.dialer.main.impl.bottomnav.AngelTabs;
++import com.android.dialer.main.impl.bottomnav.BottomNavBar;
++
++/** The head of the pages with the iOS theme: a large title and, at the right, round buttons. */
++final class AngelTitle {
++  private AngelTitle() {}
++
++  private static int dp(Context context, float value) {
++    return Math.round(value * context.getResources().getDisplayMetrics().density);
++  }
++
++  /** Covers the search box of {@code bar} while nobody searches. */
++  static void dress(MainToolbar bar, SearchBarView search) {
++    Context context = bar.getContext();
++    if (!AngelTabs.isOn(context)) return;
++    boolean dark = AngelTabs.isDark(context);
++    int ground = dark ? Color.BLACK : Color.WHITE;
++    int ink = dark ? Color.WHITE : Color.BLACK;
++    bar.setBackgroundColor(ground);
++
++    LinearLayout head = new LinearLayout(context);
++    head.setGravity(Gravity.CENTER_VERTICAL);
++    head.setBackgroundColor(ground);
++    head.setClickable(true);
++    head.setPaddingRelative(dp(context, 20), 0, dp(context, 16), 0);
++    TextView title = new TextView(context);
++    title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
++    title.setTypeface(Typeface.create(Typeface.DEFAULT, 700, false));
++    title.setTextColor(ink);
++    title.setIncludeFontPadding(false);
++    title.setSingleLine();
++    title.setAccessibilityHeading(true);
++    head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
++
++    ImageButton find = round(context, R.drawable.quantum_ic_search_vd_theme_24, dark, ink);
++    find.setContentDescription(context.getString(R.string.dialer_hint_find_contact));
++    find.setOnClickListener(v -> search.performClick());
++    ImageButton more = round(context, R.drawable.quantum_ic_more_vert_vd_theme_24, dark, ink);
++    more.setRotation(90);
++    more.setContentDescription(context.getString(R.string.action_menu_overflow_description));
++    more.setOnClickListener(v -> bar.getOverflowMenu().show());
++    int side = dp(context, 44);
++    head.addView(find, new LinearLayout.LayoutParams(side, side));
++    LinearLayout.LayoutParams last = new LinearLayout.LayoutParams(side, side);
++    last.setMarginStart(dp(context, 10));
++    head.addView(more, last);
++
++    // Over the box and under the place where contacts are dropped to remove them.
++    ((ViewGroup) search.getParent()).addView(head, 1, new FrameLayout.LayoutParams(
++        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
++
++    bar.getViewTreeObserver().addOnPreDrawListener(() -> {
++      int seen = search.isExpanded() ? View.INVISIBLE : View.VISIBLE;
++      if (head.getVisibility() != seen) head.setVisibility(seen);
++      BottomNavBar tabs = bar.getRootView().findViewById(R.id.bottom_nav_bar);
++      if (tabs != null) {
++        CharSequence name = tabs.getAngelTitle();
++        if (!name.toString().contentEquals(title.getText())) title.setText(name);
++      }
++      return true;
++    });
++    bar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
++      @Override
++      public void onViewAttachedToWindow(View v) {
++        ((View) bar.getParent()).setBackgroundColor(ground);
++        for (Context c = context; c instanceof ContextWrapper;
++            c = ((ContextWrapper) c).getBaseContext()) {
++          if (!(c instanceof Activity)) continue;
++          ((Activity) c).getWindow().setStatusBarColor(ground);
++          ((Activity) c).getWindow().setNavigationBarColor(ground);
++          ((Activity) c).getWindow().setNavigationBarContrastEnforced(false);
++          break;
++        }
++      }
++
++      @Override
++      public void onViewDetachedFromWindow(View v) {}
++    });
++  }
++
++  private static ImageButton round(Context context, int icon, boolean dark, int ink) {
++    ImageButton button = new ImageButton(context);
++    button.setImageResource(icon);
++    button.setImageTintList(ColorStateList.valueOf(ink));
++    GradientDrawable shape = new GradientDrawable();
++    shape.setShape(GradientDrawable.OVAL);
++    shape.setColor(dark ? 0xFF1F1F22 : 0xFFF7F7F9);
++    shape.setStroke(Math.max(1, dp(context, 0.7f)), dark ? 0x30FFFFFF : 0x14000000);
++    button.setBackground(shape);
++    return button;
++  }
++}
+diff --git a/java/com/android/dialer/main/impl/toolbar/MainToolbar.java b/java/com/android/dialer/main/impl/toolbar/MainToolbar.java
+index 4082d7e80..afc860390 100644
+--- a/java/com/android/dialer/main/impl/toolbar/MainToolbar.java
++++ b/java/com/android/dialer/main/impl/toolbar/MainToolbar.java
+@@ -64,6 +64,7 @@ public final class MainToolbar extends Toolbar implements PopupMenu.OnMenuItemCl
+     optionsMenuButton.setOnTouchListener(overflowMenu.getDragToOpenListener());
+ 
+     searchBar = findViewById(R.id.search_view_container);
++    AngelTitle.dress(this, searchBar);
+   }
+ 
+   @Override
+diff --git a/java/com/android/dialer/widget/EmptyContentView.java b/java/com/android/dialer/widget/EmptyContentView.java
+index 10e3f99f1..664c872a7 100644
+--- a/java/com/android/dialer/widget/EmptyContentView.java
++++ b/java/com/android/dialer/widget/EmptyContentView.java
+@@ -82,6 +82,30 @@ public class EmptyContentView extends LinearLayout implements View.OnClickListen
+       descriptionView.setVisibility(View.GONE);
+     } else {
+       descriptionView.setText(resourceId);
++      if (com.android.incallui.AngelCall.isOn(getContext())) {
++        int brief =
++            resourceId == R.string.call_log_all_empty
++                ? R.string.angel_no_recents
++                : resourceId == R.string.call_log_voicemail_empty
++                    ? R.string.angel_no_voicemail
++                    : resourceId == R.string.all_contacts_empty
++                        ? R.string.angel_no_contacts
++                        : resourceId == R.string.speed_dial_no_contacts_description
++                            ? R.string.angel_no_favorites
++                            : 0;
++        if (brief != 0) {
++          descriptionView.setText(brief);
++          descriptionView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 22);
++          descriptionView.setTypeface(
++              android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 700, false));
++          descriptionView.setTextColor(
++              ThemeComponent.get(getContext()).theme().getTextColorPrimary());
++          actionView.setBackground(null);
++          actionView.setAllCaps(false);
++          actionView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17);
++          actionView.setTextColor(0xFF0A84FF);
++        }
++      }
+       descriptionView.setVisibility(View.VISIBLE);
+     }
+   }
+@@ -93,6 +117,7 @@ public class EmptyContentView extends LinearLayout implements View.OnClickListen
+     } else {
+       imageView.setImageResource(resourceId);
+       imageView.setVisibility(View.VISIBLE);
++      if (com.android.incallui.AngelCall.isOn(getContext())) imageView.setVisibility(View.GONE);
+     }
+   }
+ 
+diff --git a/java/com/android/incallui/AngelCall.java b/java/com/android/incallui/AngelCall.java
+new file mode 100644
+index 000000000..a132e174b
+--- /dev/null
++++ b/java/com/android/incallui/AngelCall.java
+@@ -0,0 +1,290 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.incallui;
++
++import android.app.WallpaperColors;
++import android.app.WallpaperManager;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.graphics.Color;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.StateListDrawable;
++import android.provider.Settings;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.FrameLayout;
++import android.widget.GridLayout;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.RelativeLayout;
++import android.widget.TextView;
++
++import com.android.dialer.R;
++import com.android.incallui.incall.impl.CheckableLabeledButton;
++import com.android.incallui.incall.protocol.InCallButtonIds;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Set;
++
++/** The call screen while the iOS theme is worn. */
++public final class AngelCall {
++
++  public static final int RED = 0xFFFF3B30;
++  public static final int GREEN = 0xFF34C759;
++  private static final int GLASS = 0x33FFFFFF;
++
++  /** Place of the button that ends the call: under the second one of the first row. */
++  public static final int END = 4;
++
++  private AngelCall() {}
++
++  public static boolean isOn(Context context) {
++    isWorn = Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
++    return isWorn;
++  }
++
++  /** What was last read, for who has no context to ask with. */
++  public static volatile boolean isWorn;
++
++  public static int dp(Context context, float value) {
++    return Math.round(
++        TypedValue.applyDimension(
++            TypedValue.COMPLEX_UNIT_DIP, value, context.getResources().getDisplayMetrics()));
++  }
++
++  public static GradientDrawable circle(int color) {
++    GradientDrawable shape = new GradientDrawable();
++    shape.setShape(GradientDrawable.OVAL);
++    shape.setColor(color);
++    return shape;
++  }
++
++  private static GradientDrawable glass(Context context) {
++    GradientDrawable shape = circle(GLASS);
++    shape.setStroke(Math.max(1, dp(context, 0.5f)), 0x2EFFFFFF);
++    return shape;
++  }
++
++  /** A few dark tones of the wallpaper, as if it were blurred behind the call. */
++  public static int[] ground(Context context) {
++    int tone = 0xFF3A3F4B;
++    try {
++      WallpaperColors colors =
++          WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_LOCK);
++      if (colors == null) {
++        colors =
++            WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM);
++      }
++      if (colors != null) tone = colors.getPrimaryColor().toArgb();
++    } catch (RuntimeException e) {
++      LogUtilHolder.warn(e);
++    }
++    float[] hsv = new float[3];
++    Color.colorToHSV(tone, hsv);
++    hsv[1] = Math.min(hsv[1], 0.55f);
++    int[] tones = new int[3];
++    float[] lights = {0.44f, 0.30f, 0.17f};
++    for (int i = 0; i < 3; i++) {
++      hsv[2] = lights[i];
++      tones[i] = Color.HSVToColor(hsv);
++    }
++    return tones;
++  }
++
++  private static final class LogUtilHolder {
++    static void warn(RuntimeException e) {
++      com.android.dialer.common.LogUtil.e("AngelCall.ground", "no wallpaper colors", e);
++    }
++  }
++
++  /** The line with the time goes over a big name. */
++  private static void dressNames(View root) {
++    TextView name = root.findViewById(R.id.contactgrid_contact_name);
++    View bottom = (View) root.findViewById(R.id.contactgrid_bottom_text_switcher).getParent();
++    LinearLayout grid = (LinearLayout) name.getParent();
++    if (bottom.getParent() == grid) {
++      grid.removeView(bottom);
++      grid.addView(bottom, grid.indexOfChild(name));
++    }
++    name.setTextColor(Color.WHITE);
++    name.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 38);
++    int soft = 0xB3FFFFFF;
++    for (int id :
++        new int[] {
++          R.id.contactgrid_status_text, R.id.contactgrid_bottom_text,
++          R.id.contactgrid_bottom_timer, R.id.contactgrid_forwardNumber
++        }) {
++      TextView line = root.findViewById(id);
++      line.setTextColor(soft);
++      line.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
++    }
++    ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) grid.getLayoutParams();
++    lp.topMargin = dp(root.getContext(), 20);
++  }
++
++  /** The screen of a call in progress. */
++  public static void dressCall(View root) {
++    if (!isOn(root.getContext())) return;
++    dressNames(root);
++    ImageView end = root.findViewById(R.id.incall_end_call);
++    end.setVisibility(View.INVISIBLE);
++    end.setBackground(circle(RED));
++    end.setElevation(0);
++    end.getLayoutParams().width = end.getLayoutParams().height = dp(root.getContext(), 76);
++    int padding = dp(root.getContext(), 19);
++    end.setPadding(padding, padding, padding, padding);
++    end.setScaleType(ImageView.ScaleType.FIT_CENTER);
++    View pager = root.findViewById(R.id.incall_pager);
++    RelativeLayout.LayoutParams lp = (RelativeLayout.LayoutParams) pager.getLayoutParams();
++    lp.removeRule(RelativeLayout.ABOVE);
++    lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
++    pager.setLayoutParams(lp);
++  }
++
++  /** With the keypad in front, the button that ends the call is the one under the keys. */
++  public static void onKeypad(View root, boolean showing) {
++    if (root == null || !isOn(root.getContext())) return;
++    root.findViewById(R.id.incall_end_call).setVisibility(showing ? View.VISIBLE : View.INVISIBLE);
++    root.findViewById(R.id.incall_pager).setVisibility(showing ? View.INVISIBLE : View.VISIBLE);
++    View hide = root.findViewWithTag("angel_hide");
++    if (hide == null && showing) {
++      // "Hide" sits beside the red button.
++      View end = root.findViewById(R.id.incall_end_call);
++      TextView text = new TextView(root.getContext());
++      text.setTag("angel_hide");
++      text.setText(R.string.angel_call_hide);
++      text.setTextColor(Color.WHITE);
++      text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
++      text.setGravity(Gravity.CENTER);
++      text.setOnClickListener(
++          v -> ((android.app.Activity) root.getContext()).onBackPressed());
++      RelativeLayout.LayoutParams lp =
++          new RelativeLayout.LayoutParams(dp(root.getContext(), 110), dp(root.getContext(), 76));
++      lp.addRule(RelativeLayout.RIGHT_OF, end.getId());
++      lp.addRule(RelativeLayout.ALIGN_TOP, end.getId());
++      ((ViewGroup) end.getParent()).addView(text, lp);
++      hide = text;
++    }
++    if (hide != null) hide.setVisibility(showing ? View.VISIBLE : View.GONE);
++  }
++
++  /** The six round buttons. */
++  public static void dressGrid(View view, CheckableLabeledButton[] buttons) {
++    Context context = view.getContext();
++    if (!isOn(context)) return;
++    GridLayout grid = (GridLayout) ((ViewGroup) view).getChildAt(0);
++    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) grid.getLayoutParams();
++    lp.gravity = Gravity.BOTTOM;
++    lp.bottomMargin = dp(context, 52);
++    grid.setLayoutParams(lp);
++    // The pager that holds it knows nothing of margins.
++    view.setPaddingRelative(
++        dp(context, 8), view.getPaddingTop(), dp(context, 8), view.getPaddingBottom());
++    for (int i = 0; i < buttons.length; i++) {
++      GridLayout.LayoutParams place = (GridLayout.LayoutParams) buttons[i].getLayoutParams();
++      place.topMargin = i < 3 ? 0 : dp(context, 16);
++      buttons[i].setLayoutParams(place);
++    }
++    CheckableLabeledButton end = buttons[END];
++    end.setEnabled(true);
++    end.setVisibility(View.VISIBLE);
++    end.setIconDrawable(R.drawable.quantum_ic_call_end_vd_theme_24);
++    end.setLabelText(R.string.angel_call_end);
++    end.setContentDescription(context.getText(R.string.incall_content_description_end_call));
++    end.dressAngelEnd();
++    end.setOnClickListener(v -> v.getRootView().findViewById(R.id.incall_end_call).performClick());
++  }
++
++  /** Which buttons are there, in the order of iOS; -1 where there is none. */
++  public static List<Integer> place(Set<Integer> allowed) {
++    List<Integer> result = new ArrayList<>();
++    result.add(first(allowed, InCallButtonIds.BUTTON_AUDIO));
++    result.add(
++        first(
++            allowed,
++            InCallButtonIds.BUTTON_SWITCH_TO_SECONDARY,
++            InCallButtonIds.BUTTON_SWAP,
++            InCallButtonIds.BUTTON_UPGRADE_TO_VIDEO,
++            InCallButtonIds.BUTTON_RECORD_CALL,
++            InCallButtonIds.BUTTON_HOLD));
++    result.add(first(allowed, InCallButtonIds.BUTTON_MUTE));
++    result.add(
++        first(
++            allowed,
++            InCallButtonIds.BUTTON_MERGE,
++            InCallButtonIds.BUTTON_MANAGE_VOICE_CONFERENCE,
++            InCallButtonIds.BUTTON_ADD_CALL));
++    result.add(-1);
++    result.add(first(allowed, InCallButtonIds.BUTTON_DIALPAD));
++    return result;
++  }
++
++  private static int first(Set<Integer> allowed, int... ids) {
++    for (int id : ids) {
++      if (allowed.contains(id)) return id;
++    }
++    return -1;
++  }
++
++  /** The look of one of the round buttons. */
++  public static void dressButton(ImageView icon, TextView label, boolean end) {
++    Context context = icon.getContext();
++    int size = dp(context, 76);
++    int padding = dp(context, 21);
++    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) icon.getLayoutParams();
++    lp.width = size;
++    lp.height = size;
++    icon.setLayoutParams(lp);
++    icon.setPadding(padding, padding, padding, padding);
++    icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
++    icon.setStateListAnimator(null);
++    icon.setElevation(0);
++    if (end) {
++      icon.setBackground(circle(RED));
++      icon.setImageTintList(ColorStateList.valueOf(Color.WHITE));
++    } else {
++      StateListDrawable states = new StateListDrawable();
++      states.addState(new int[] {android.R.attr.state_checked}, circle(Color.WHITE));
++      states.addState(new int[] {android.R.attr.state_pressed}, circle(0x73FFFFFF));
++      states.addState(new int[] {}, glass(context));
++      icon.setBackground(states);
++      icon.setImageTintList(
++          new ColorStateList(
++              new int[][] {new int[] {android.R.attr.state_checked}, new int[] {}},
++              new int[] {Color.BLACK, Color.WHITE}));
++    }
++    label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
++    label.setTextColor(Color.WHITE);
++  }
++
++  /** The drawings of iOS for the buttons that have them. */
++  public static int icon(int usual) {
++    if (usual == R.drawable.quantum_ic_dialpad_vd_theme_24) return R.drawable.angel_call_keys;
++    if (usual == R.drawable.quantum_ic_volume_up_vd_theme_24) return R.drawable.angel_call_speaker;
++    if (usual == R.drawable.quantum_ic_call_end_vd_theme_24) return R.drawable.angel_call_end;
++    return usual;
++  }
++
++  /** The screen of a call that comes in; the message goes with the other buttons. */
++  public static void dressAnswer(View root, ImageView secondary, Runnable message) {
++    if (!isOn(root.getContext())) return;
++    dressNames(root);
++    View button = root.findViewById(R.id.angel_call_message);
++    if (button == null) return;
++    boolean can = secondary.getVisibility() == View.VISIBLE;
++    button.setVisibility(can ? View.VISIBLE : View.INVISIBLE);
++    button.setOnClickListener(v -> message.run());
++    // It is animated and drawn again later: what does not change is that it has no ink.
++    secondary.setImageAlpha(0);
++    // It is moved and shown again by the gestures of the page.
++    secondary.setClipBounds(new android.graphics.Rect());
++    secondary.setBackground(null);
++    secondary.setTranslationY(dp(root.getContext(), 400));
++  }
++}
+diff --git a/java/com/android/incallui/DialpadFragment.java b/java/com/android/incallui/DialpadFragment.java
+index 147f5c0f2..6a76a9c33 100644
+--- a/java/com/android/incallui/DialpadFragment.java
++++ b/java/com/android/incallui/DialpadFragment.java
+@@ -155,6 +155,8 @@ public class DialpadFragment extends BaseFragment<DialpadPresenter, DialpadUi>
+     backButton.setVisibility(View.VISIBLE);
+     backButton.setOnClickListener(this);
+     endCallSpace = dialpadView.findViewById(R.id.end_call_space);
++    com.android.dialer.dialpadview.AngelKeys.dress(dialpadView, true);
++    if (AngelCall.isOn(getActivity())) backButton.setVisibility(View.INVISIBLE);
+ 
+     return parent;
+   }
+diff --git a/java/com/android/incallui/InCallActivity.java b/java/com/android/incallui/InCallActivity.java
+index e95bbaf2e..98f712006 100644
+--- a/java/com/android/incallui/InCallActivity.java
++++ b/java/com/android/incallui/InCallActivity.java
+@@ -150,6 +150,7 @@ public class InCallActivity extends TransactionSafeFragmentActivity
+   private boolean needDismissPendingDialogs;
+   private boolean touchDownWhenPseudoScreenOff;
+   private int[] backgroundDrawableColors;
++  private int[] angelGround;
+   @DialpadRequestType private int showDialpadRequest = DIALPAD_REQUEST_NONE;
+   private DialogFragment rttRequestDialogFragment;
+ 
+@@ -881,6 +882,12 @@ public class InCallActivity extends TransactionSafeFragmentActivity
+       top = themeColorManager.getBackgroundColorTop();
+       middle = themeColorManager.getBackgroundColorMiddle();
+       bottom = themeColorManager.getBackgroundColorBottom();
++      if (AngelCall.isOn(this)) {
++        if (angelGround == null) angelGround = AngelCall.ground(this);
++        top = angelGround[0];
++        middle = angelGround[1];
++        bottom = angelGround[2];
++      }
+     }
+ 
+     if (progress < 0) {
+diff --git a/java/com/android/incallui/answer/impl/AnswerFragment.java b/java/com/android/incallui/answer/impl/AnswerFragment.java
+index d3ce392e4..c72ee66ad 100644
+--- a/java/com/android/incallui/answer/impl/AnswerFragment.java
++++ b/java/com/android/incallui/answer/impl/AnswerFragment.java
+@@ -690,6 +690,8 @@ public class AnswerFragment extends Fragment
+             .newAnswerScreenDelegate(this);
+ 
+     initSecondaryButton();
++    com.android.incallui.AngelCall.dressAnswer(
++        view, secondaryButton, this::performSecondaryButtonAction);
+     initChips();
+ 
+     int flags = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+diff --git a/java/com/android/incallui/answer/impl/answermethod/AngelAnswerMethod.java b/java/com/android/incallui/answer/impl/answermethod/AngelAnswerMethod.java
+new file mode 100644
+index 000000000..7a7226f96
+--- /dev/null
++++ b/java/com/android/incallui/answer/impl/answermethod/AngelAnswerMethod.java
+@@ -0,0 +1,247 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.incallui.answer.impl.answermethod;
++
++import android.animation.ValueAnimator;
++import android.app.KeyguardManager;
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.LinearGradient;
++import android.graphics.Matrix;
++import android.graphics.Shader;
++import android.graphics.drawable.GradientDrawable;
++import android.os.Bundle;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.HapticFeedbackConstants;
++import android.view.LayoutInflater;
++import android.view.MotionEvent;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.animation.PathInterpolator;
++import android.widget.FrameLayout;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
++
++import com.android.dialer.R;
++import com.android.incallui.AngelCall;
++
++/** Answers as iOS does: a bar to slide with the phone locked, two round buttons without. */
++public class AngelAnswerMethod extends AnswerMethod {
++
++  private boolean done;
++
++  @Override
++  public View onCreateView(
++      @NonNull LayoutInflater inflater, @Nullable ViewGroup parent, @Nullable Bundle bundle) {
++    Context context = inflater.getContext();
++    FrameLayout root = new FrameLayout(context);
++    root.setClipChildren(false);
++    boolean locked = context.getSystemService(KeyguardManager.class).isKeyguardLocked();
++    if (locked) {
++      root.addView(
++          button(context, R.drawable.angel_call_bubble, R.string.angel_call_message,
++              0x33FFFFFF, 64, R.id.angel_call_message, null),
++          at(context, Gravity.LEFT, 44, 186));
++      root.addView(
++          button(context, R.drawable.angel_call_end, R.string.angel_call_decline,
++              0x33FFFFFF, 64, View.NO_ID, v -> reject()),
++          at(context, Gravity.RIGHT, 44, 186));
++      FrameLayout.LayoutParams lp =
++          new FrameLayout.LayoutParams(
++              ViewGroup.LayoutParams.MATCH_PARENT, AngelCall.dp(context, 78), Gravity.BOTTOM);
++      lp.leftMargin = lp.rightMargin = AngelCall.dp(context, 44);
++      lp.bottomMargin = AngelCall.dp(context, 78);
++      root.addView(new Slide(context), lp);
++    } else {
++      root.addView(
++          button(context, R.drawable.angel_call_bubble, R.string.angel_call_message,
++              Color.TRANSPARENT, 44, R.id.angel_call_message, null),
++          at(context, Gravity.RIGHT, 44, 208));
++      root.addView(
++          button(context, R.drawable.angel_call_end, R.string.angel_call_decline,
++              AngelCall.RED, 76, View.NO_ID, v -> reject()),
++          at(context, Gravity.LEFT, 44, 64));
++      root.addView(
++          button(context, R.drawable.angel_call_phone, R.string.angel_call_accept,
++              AngelCall.GREEN, 76, View.NO_ID, v -> accept()),
++          at(context, Gravity.RIGHT, 44, 64));
++    }
++    return root;
++  }
++
++  private FrameLayout.LayoutParams at(Context context, int side, float margin, float bottom) {
++    FrameLayout.LayoutParams lp =
++        new FrameLayout.LayoutParams(
++            AngelCall.dp(context, 96), ViewGroup.LayoutParams.WRAP_CONTENT, side | Gravity.BOTTOM);
++    lp.leftMargin = lp.rightMargin = AngelCall.dp(context, margin - 10);
++    lp.bottomMargin = AngelCall.dp(context, bottom);
++    return lp;
++  }
++
++  private View button(Context context, int icon, int label, int color, int size, int id,
++      @Nullable View.OnClickListener action) {
++    LinearLayout column = new LinearLayout(context);
++    column.setOrientation(LinearLayout.VERTICAL);
++    column.setGravity(Gravity.CENTER_HORIZONTAL);
++    column.setId(id);
++    column.setContentDescription(context.getText(label));
++    ImageView image = new ImageView(context);
++    image.setImageResource(icon);
++    image.setImageTintList(ColorStateList.valueOf(Color.WHITE));
++    image.setScaleType(ImageView.ScaleType.FIT_CENTER);
++    int padding = AngelCall.dp(context, size > 70 ? 19 : size > 50 ? 18 : 8);
++    image.setPadding(padding, padding, padding, padding);
++    if (color != Color.TRANSPARENT) image.setBackground(AngelCall.circle(color));
++    column.addView(image, new LinearLayout.LayoutParams(
++        AngelCall.dp(context, size), AngelCall.dp(context, size)));
++    TextView text = new TextView(context);
++    text.setText(label);
++    text.setTextColor(Color.WHITE);
++    text.setSingleLine();
++    text.setGravity(Gravity.CENTER);
++    text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
++    LinearLayout.LayoutParams lp =
++        new LinearLayout.LayoutParams(
++            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++    lp.topMargin = AngelCall.dp(context, size > 50 ? 8 : 0);
++    column.addView(text, lp);
++    if (action != null) column.setOnClickListener(action);
++    return column;
++  }
++
++  private void accept() {
++    if (done) return;
++    done = true;
++    getParent().answerFromMethod();
++  }
++
++  private void reject() {
++    if (done) return;
++    done = true;
++    getParent().rejectFromMethod();
++  }
++
++  @Override
++  public void setHintText(@Nullable CharSequence hintText) {}
++
++  @Override
++  public void setShowIncomingWillDisconnect(boolean incomingWillDisconnect) {}
++
++  /** "slide to answer", with the light that runs along the words. */
++  private final class Slide extends FrameLayout {
++    private final TextView words;
++    private final ImageView knob;
++    private final ValueAnimator light = ValueAnimator.ofFloat(-0.6f, 1.6f);
++    private final Matrix matrix = new Matrix();
++    private Shader shader;
++    private float from;
++
++    Slide(Context context) {
++      super(context);
++      GradientDrawable track = new GradientDrawable();
++      track.setColor(0x40FFFFFF);
++      track.setCornerRadius(AngelCall.dp(context, 39));
++      setBackground(track);
++      words = new TextView(context) {
++        @Override
++        protected void onDraw(Canvas canvas) {
++          if (shader == null && getWidth() > 0) {
++            shader = new LinearGradient(0, 0, getWidth() * 0.6f, 0,
++                new int[] {0x80FFFFFF, 0xFFFFFFFF, 0x80FFFFFF}, null, Shader.TileMode.CLAMP);
++            getPaint().setShader(shader);
++          }
++          if (shader != null) {
++            matrix.setTranslate(getWidth() * (float) light.getAnimatedValue(), 0);
++            shader.setLocalMatrix(matrix);
++          }
++          super.onDraw(canvas);
++        }
++      };
++      words.setText(R.string.angel_call_slide);
++      words.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 21);
++      words.setTextColor(Color.WHITE);
++      words.setGravity(Gravity.CENTER);
++      LayoutParams wide = new LayoutParams(
++          ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
++      wide.leftMargin = AngelCall.dp(context, 76);
++      wide.rightMargin = AngelCall.dp(context, 18);
++      addView(words, wide);
++      knob = new ImageView(context);
++      knob.setBackground(AngelCall.circle(Color.WHITE));
++      knob.setImageResource(R.drawable.angel_call_phone);
++      knob.setImageTintList(ColorStateList.valueOf(AngelCall.GREEN));
++      int padding = AngelCall.dp(context, 17);
++      knob.setPadding(padding, padding, padding, padding);
++      LayoutParams place = new LayoutParams(AngelCall.dp(context, 68), AngelCall.dp(context, 68),
++          Gravity.LEFT | Gravity.CENTER_VERTICAL);
++      place.leftMargin = AngelCall.dp(context, 5);
++      addView(knob, place);
++      setContentDescription(context.getText(R.string.angel_call_slide));
++      light.setDuration(2600);
++      light.setRepeatCount(ValueAnimator.INFINITE);
++      light.setInterpolator(null);
++      light.addUpdateListener(a -> words.invalidate());
++    }
++
++    @Override
++    protected void onAttachedToWindow() {
++      super.onAttachedToWindow();
++      light.start();
++    }
++
++    @Override
++    protected void onDetachedFromWindow() {
++      light.cancel();
++      super.onDetachedFromWindow();
++    }
++
++    /** With a screen reader a double tap is enough. */
++    @Override
++    public boolean performClick() {
++      super.performClick();
++      accept();
++      return true;
++    }
++
++    @Override
++    public boolean onTouchEvent(MotionEvent event) {
++      float room = getWidth() - knob.getWidth() - 2 * knob.getLeft();
++      switch (event.getActionMasked()) {
++        case MotionEvent.ACTION_DOWN:
++          if (event.getX() > knob.getRight() + knob.getLeft() * 2) return false;
++          knob.animate().cancel();
++          from = event.getX() - knob.getTranslationX();
++          return true;
++        case MotionEvent.ACTION_MOVE:
++          float x = Math.max(0, Math.min(room, event.getX() - from));
++          knob.setTranslationX(x);
++          words.setAlpha(Math.max(0, 1 - x / room * 2.2f));
++          return true;
++        case MotionEvent.ACTION_UP:
++          if (knob.getTranslationX() > room * 0.8f) {
++            knob.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
++            knob.animate().translationX(room).setDuration(90).start();
++            accept();
++            return true;
++          }
++          // Not far enough: falls through and goes back.
++        case MotionEvent.ACTION_CANCEL:
++          knob.animate().translationX(0).setDuration(360)
++              .setInterpolator(new PathInterpolator(0.2f, 0.9f, 0.2f, 1f)).start();
++          words.animate().alpha(1).setDuration(300).start();
++          return true;
++        default:
++          return false;
++      }
++    }
++  }
++}
+diff --git a/java/com/android/incallui/answer/impl/answermethod/AnswerMethodFactory.java b/java/com/android/incallui/answer/impl/answermethod/AnswerMethodFactory.java
+index a05ac38b1..b0f2938dd 100644
+--- a/java/com/android/incallui/answer/impl/answermethod/AnswerMethodFactory.java
++++ b/java/com/android/incallui/answer/impl/answermethod/AnswerMethodFactory.java
+@@ -32,6 +32,8 @@ public class AnswerMethodFactory {
+   public static AnswerMethod createAnswerMethod(@NonNull Activity activity) {
+     if (needTwoButton(activity)) {
+       return new TwoButtonMethod();
++    } else if (com.android.incallui.AngelCall.isOn(activity)) {
++      return new AngelAnswerMethod();
+     } else {
+       return new FlingUpDownMethod();
+     }
+diff --git a/java/com/android/incallui/contactgrid/ContactGridManager.java b/java/com/android/incallui/contactgrid/ContactGridManager.java
+index 27142c871..8c99987c0 100644
+--- a/java/com/android/incallui/contactgrid/ContactGridManager.java
++++ b/java/com/android/incallui/contactgrid/ContactGridManager.java
+@@ -221,7 +221,9 @@ public class ContactGridManager {
+     boolean hasPhoto =
+         (primaryInfo.photo() != null || primaryInfo.photoUri() != null)
+             && primaryInfo.photoType() == ContactPhotoType.CONTACT;
+-    if (!hasPhoto && !showAnonymousAvatar) {
++    if (!hasPhoto
++        && (!showAnonymousAvatar
++            || com.android.incallui.AngelCall.isOn(avatarImageView.getContext()))) {
+       avatarImageView.setVisibility(View.GONE);
+       return false;
+     }
+diff --git a/java/com/android/incallui/incall/impl/CheckableLabeledButton.java b/java/com/android/incallui/incall/impl/CheckableLabeledButton.java
+index 4cb81326b..be1539911 100644
+--- a/java/com/android/incallui/incall/impl/CheckableLabeledButton.java
++++ b/java/com/android/incallui/incall/impl/CheckableLabeledButton.java
+@@ -56,6 +56,7 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
+   private TextView labelView;
+   private Drawable background;
+   private Drawable backgroundMore;
++  private boolean angel;
+ 
+   public CheckableLabeledButton(Context context, AttributeSet attrs) {
+     super(context, attrs);
+@@ -126,6 +127,10 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
+     labelView.setGravity(Gravity.CENTER);
+     labelView.setDuplicateParentStateEnabled(true);
+     addView(labelView);
++    angel = com.android.incallui.AngelCall.isOn(context);
++    if (angel) {
++      com.android.incallui.AngelCall.dressButton(iconView, labelView, false);
++    }
+ 
+     setFocusable(true);
+     setClickable(true);
+@@ -141,19 +146,26 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
+   }
+ 
+   public void setCheckedColor(@ColorInt int color) {
++    if (angel) return;
+     iconView.setImageTintList(
+         new ColorStateList(
+             new int[][] {new int[] {android.R.attr.state_checked}, new int[] {}},
+             new int[] {color, Color.WHITE}));
+   }
+ 
++  /** The red button that ends the call. */
++  public void dressAngelEnd() {
++    com.android.incallui.AngelCall.dressButton(iconView, labelView, true);
++  }
++
+   public Drawable getIconDrawable() {
+     return iconView.getDrawable();
+   }
+ 
+   public void setIconDrawable(@DrawableRes int drawableRes) {
+     if (iconResource != drawableRes) {
+-      iconView.setImageResource(drawableRes);
++      iconView.setImageResource(
++          angel ? com.android.incallui.AngelCall.icon(drawableRes) : drawableRes);
+       iconResource = drawableRes;
+     }
+   }
+@@ -168,6 +180,7 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
+ 
+   /** Shows or hides a little down arrow to indicate that the button will pop up a menu. */
+   public void setShouldShowMoreIndicator(boolean shouldShow) {
++    if (angel) return;
+     iconView.setBackground(shouldShow ? backgroundMore : background);
+   }
+ 
+diff --git a/java/com/android/incallui/incall/impl/InCallButtonGridFragment.java b/java/com/android/incallui/incall/impl/InCallButtonGridFragment.java
+index 1d0ebc8e2..fbab2bc01 100644
+--- a/java/com/android/incallui/incall/impl/InCallButtonGridFragment.java
++++ b/java/com/android/incallui/incall/impl/InCallButtonGridFragment.java
+@@ -66,6 +66,7 @@ public class InCallButtonGridFragment extends Fragment {
+     buttons[3] = ((CheckableLabeledButton) view.findViewById(R.id.incall_fourth_button));
+     buttons[4] = ((CheckableLabeledButton) view.findViewById(R.id.incall_fifth_button));
+     buttons[5] = ((CheckableLabeledButton) view.findViewById(R.id.incall_sixth_button));
++    com.android.incallui.AngelCall.dressGrid(view, buttons);
+ 
+     return view;
+   }
+@@ -119,8 +120,18 @@ public class InCallButtonGridFragment extends Fragment {
+     int numVisibleButtons = getResources().getInteger(R.integer.incall_num_rows) * BUTTONS_PER_ROW;
+     List<Integer> buttonsToPlace =
+         buttonChooser.getButtonPlacement(numVisibleButtons, allowedButtons, disabledButtons);
++    boolean angel = com.android.incallui.AngelCall.isOn(getContext());
++    if (angel) {
++      buttonsToPlace = com.android.incallui.AngelCall.place(allowedButtons);
++    }
+ 
+     for (int i = 0; i < BUTTON_COUNT; ++i) {
++      if (angel && buttonsToPlace.get(i) < 0) {
++        if (i != com.android.incallui.AngelCall.END) {
++          buttons[i].setVisibility(View.INVISIBLE);
++        }
++        continue;
++      }
+       if (i >= buttonsToPlace.size()) {
+         buttons[i].setVisibility(View.INVISIBLE);
+         continue;
+diff --git a/java/com/android/incallui/incall/impl/InCallFragment.java b/java/com/android/incallui/incall/impl/InCallFragment.java
+index ed194f4b4..54af18faa 100644
+--- a/java/com/android/incallui/incall/impl/InCallFragment.java
++++ b/java/com/android/incallui/incall/impl/InCallFragment.java
+@@ -198,6 +198,7 @@ public class InCallFragment extends Fragment
+ 
+     endCallButton = view.findViewById(R.id.incall_end_call);
+     endCallButton.setOnClickListener(this);
++    com.android.incallui.AngelCall.dressCall(view);
+ 
+     if (ContextCompat.checkSelfPermission(getContext(), permission.READ_PHONE_STATE)
+         != PackageManager.PERMISSION_GRANTED) {
+@@ -394,6 +395,7 @@ public class InCallFragment extends Fragment
+     LogUtil.i("InCallFragment.onInCallScreenDialpadVisibilityChange", "isShowing: " + isShowing);
+     // Take note that the dialpad button isShowing
+     getButtonController(InCallButtonIds.BUTTON_DIALPAD).setChecked(isShowing);
++    com.android.incallui.AngelCall.onKeypad(getView(), isShowing);
+ 
+     // This check is needed because there is a race condition where we attempt to update
+     // ButtonGridFragment before it is ready, so we check whether it is ready first and once it is
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_bubble.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_bubble.xml
+new file mode 100644
+index 000000000..926cd8c74
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_call_bubble.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M12,3.5C6.5,3.5 2,7.2 2,11.8C2,14.4 3.5,16.7 5.8,18.2C5.6,19.3 5,20.3 4.2,21C6,21 7.9,20.3 9.2,19.7C10.1,19.9 11,20 12,20C17.5,20 22,16.4 22,11.8C22,7.2 17.5,3.5 12,3.5Z" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_end.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_end.xml
+new file mode 100644
+index 000000000..ea91a180a
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_call_end.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <group
++        android:pivotX="12"
++        android:pivotY="12"
++        android:rotation="135"
++        android:translateY="-3">
++        <path
++            android:fillColor="#FFFFFFFF"
++            android:pathData="M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z" />
++    </group>
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_keys.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_keys.xml
+new file mode 100644
+index 000000000..bc352fc23
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_call_keys.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="36dp"
++    android:height="36dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M3.2,5.3a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM3.2,12a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM3.2,18.7a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM9.9,5.3a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM9.9,12a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM9.9,18.7a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM16.6,5.3a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM16.6,12a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM16.6,18.7a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0Z" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_phone.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_phone.xml
+new file mode 100644
+index 000000000..035a275a9
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_call_phone.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_speaker.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_speaker.xml
+new file mode 100644
+index 000000000..b17546e2f
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_call_speaker.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="36dp"
++    android:height="36dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M1.6,9.6C1.6,9 2,8.6 2.6,8.6H5.4L9.6,4.9C10.2,4.4 11,4.8 11,5.6V18.4C11,19.2 10.2,19.6 9.6,19.1L5.4,15.4H2.6C2,15.4 1.6,15 1.6,14.4Z" />
++    <path
++        android:pathData="M13.8,9.3A4.4,4.4 0,0 1,13.8 14.7M16.6,7.1A7.9,7.9 0,0 1,16.6 16.9M19.4,4.9A11.4,11.4 0,0 1,19.4 19.1"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.7"
++        android:strokeLineCap="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/values-es/angel.xml b/java/com/android/incallui/incall/impl/res/values-es/angel.xml
+new file mode 100644
+index 000000000..4c4b27eb7
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/values-es/angel.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++  <string name="angel_call_end">Finalizar</string>
++  <string name="angel_call_message">Mensaje</string>
++  <string name="angel_call_decline">Rechazar</string>
++  <string name="angel_call_accept">Aceptar</string>
++  <string name="angel_call_slide">deslizar para responder</string>
++  <string name="angel_call_hide">Ocultar</string>
++  <string name="angel_tab_keypad">Teclado</string>
++  <string name="angel_no_recents">No hay llamadas recientes</string>
++  <string name="angel_no_voicemail">No hay mensajes de voz</string>
++  <string name="angel_no_contacts">No hay contactos</string>
++  <string name="angel_no_favorites">No hay favoritos</string>
++</resources>
+diff --git a/java/com/android/incallui/incall/impl/res/values/angel.xml b/java/com/android/incallui/incall/impl/res/values/angel.xml
+new file mode 100644
+index 000000000..4d4752771
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/values/angel.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++  <string name="angel_call_end">End</string>
++  <string name="angel_call_message">Message</string>
++  <string name="angel_call_decline">Decline</string>
++  <string name="angel_call_accept">Accept</string>
++  <string name="angel_call_slide">slide to answer</string>
++  <string name="angel_call_hide">Hide</string>
++  <item name="angel_call_message" type="id"/>
++  <string name="angel_tab_keypad">Keypad</string>
++  <string name="angel_no_recents">No Recents</string>
++  <string name="angel_no_voicemail">No Voicemail</string>
++  <string name="angel_no_contacts">No Contacts</string>
++  <string name="angel_no_favorites">No Favorites</string>
++</resources>
