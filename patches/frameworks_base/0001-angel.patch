@@ -2436,7 +2436,7 @@ index cd3198c8edf3..c66fe0b00d88 100644
      <style name="InternetDialog">
          <item name="android:layout_width">wrap_content</item>
 diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardPINView.java b/packages/SystemUI/src/com/android/keyguard/KeyguardPINView.java
-index 4bfb3b30fe76..bee9a8ec38b9 100644
+index 4bfb3b30fe76..9990ebf50e22 100644
 --- a/packages/SystemUI/src/com/android/keyguard/KeyguardPINView.java
 +++ b/packages/SystemUI/src/com/android/keyguard/KeyguardPINView.java
 @@ -30,8 +30,10 @@ import android.animation.ValueAnimator;
@@ -2500,6 +2500,22 @@ index 4bfb3b30fe76..bee9a8ec38b9 100644
  
          mBouncerMessageArea = findViewById(R.id.bouncer_message_area);
          mViews = new View[][]{
+@@ -318,6 +346,7 @@ public class KeyguardPINView extends KeyguardPinBasedInputView {
+ 
+     @Override
+     public void startAppearAnimation() {
++        if (mAngelPasscode.isOn()) mAngelPasscode.appear();
+         setAlpha(1f);
+         setTranslationY(0);
+         if (mAppearAnimator.isRunning()) {
+@@ -334,6 +363,7 @@ public class KeyguardPINView extends KeyguardPinBasedInputView {
+         if (mAppearAnimator.isRunning()) {
+             mAppearAnimator.cancel();
+         }
++        if (mAngelPasscode.isOn()) return mAngelPasscode.leave(finishRunnable);
+ 
+         setTranslationY(0);
+         DisappearAnimationUtils disappearAnimationUtils = needsSlowUnlockTransition
 diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardPasswordView.java b/packages/SystemUI/src/com/android/keyguard/KeyguardPasswordView.java
 index 413e525977f3..0223c4fbbcc0 100644
 --- a/packages/SystemUI/src/com/android/keyguard/KeyguardPasswordView.java
@@ -2714,9 +2730,20 @@ index 3e79acdbda8e..6060689605ec 100644
          }
      }
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt b/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt
-index 2e1ae2ffbe3e..f62918f521a1 100644
+index 2e1ae2ffbe3e..12080515abb0 100644
 --- a/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt
+@@ -106,8 +106,8 @@ const val UNLOCK_ANIMATION_DURATION_MS = 300L
+  * If there are two different wallpapers on home and lock screen, duration and delay of the lock
+  * wallpaper fade out.
+  */
+-const val LOCK_WALLPAPER_FADE_OUT_DURATION_MS = 150L
+-const val LOCK_WALLPAPER_FADE_OUT_START_DELAY_MS = 150L
++const val LOCK_WALLPAPER_FADE_OUT_DURATION_MS = 130L
++const val LOCK_WALLPAPER_FADE_OUT_START_DELAY_MS = 50L
+ 
+ /**
+  * How long the in-window launcher icon animation takes. This is used if the launcher is underneath
 @@ -241,6 +241,22 @@ constructor(
       * doesn't happen, we won't use in-window animations or the smartspace shared element
       * transition, but that's okay!
@@ -3632,8 +3659,29 @@ index f65c4fdebb24..ad844bf8cde2 100644
              mView.setAlpha(newAlpha);
          }
      }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
+index bbe51fca6665..c0640f6ea20b 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
+@@ -53,6 +53,7 @@ import com.android.keyguard.KeyguardUpdateMonitor;
+ import com.android.keyguard.KeyguardUpdateMonitorCallback;
+ import com.android.keyguard.logging.KeyguardLogger;
+ import com.android.systemui.Flags;
++import com.android.systemui.angel.AngelPanel;
+ import com.android.systemui.communal.domain.interactor.CommunalSceneInteractor;
+ import com.android.systemui.dagger.qualifiers.Background;
+ import com.android.systemui.dagger.qualifiers.Main;
+@@ -685,7 +686,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+         }
+ 
+         if (mKeyguardStateController.isPrimaryBouncerShowing() && Flags.bouncerUiRevamp()) {
+-            newAlpha = 0.0f;
++            newAlpha = AngelPanel.isBare() ? 1.0f : 0.0f;
+         }
+ 
+         boolean hideForBypass =
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
-index 433bccf4c010..bcc1134d7e89 100644
+index 433bccf4c010..472d512004bb 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 @@ -57,6 +57,7 @@ import com.android.keyguard.KeyguardUpdateMonitor;
@@ -3644,7 +3692,28 @@ index 433bccf4c010..bcc1134d7e89 100644
  import com.android.systemui.animation.ShadeInterpolation;
  import com.android.systemui.bouncer.shared.constants.KeyguardBouncerConstants;
  import com.android.systemui.bouncer.ui.BouncerColors;
-@@ -1086,6 +1087,20 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -305,8 +306,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+     private final AlternateBouncerToGoneTransitionViewModel
+             mAlternateBouncerToGoneTransitionViewModel;
+     private final LockscreenToDreamingTransitionViewModel mLockscreenToDreamingTransitionViewModel;
++    /** The passcode was straight on the wallpaper, so nothing has to light up when it goes. */
++    private boolean mAngelBare;
+     private final Consumer<ScrimAlpha> mBouncerToGoneScrimAlphaConsumer =
+             (ScrimAlpha alphas) -> {
++                if (mAngelBare) alphas = new ScrimAlpha(0f, 0f, 0f);
+                 mInFrontAlpha = alphas.getFrontAlpha();
+                 mScrimInFront.setViewAlpha(mInFrontAlpha);
+ 
+@@ -661,6 +665,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+         }
+         mCallback = callback;
+ 
++        if (state == ScrimState.BOUNCER) mAngelBare = AngelPanel.isBare();
++        if (state == ScrimState.BOUNCER_SCRIMMED) mAngelBare = false;
+         state.prepare(oldState);
+         mScreenBlankingCallbackCalled = false;
+         mAnimationDelay = 0;
+@@ -1086,6 +1092,20 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                                          mPanelExpansionFraction);
                      }
                  }
@@ -3665,7 +3734,7 @@ index 433bccf4c010..bcc1134d7e89 100644
                  mBehindTint = mState.getBehindTint();
                  mInFrontAlpha = 0;
              }
-@@ -1342,8 +1357,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -1342,8 +1362,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
          }
  
          setScrimAlpha(mScrimInFront, mInFrontAlpha);
@@ -3676,13 +3745,17 @@ index 433bccf4c010..bcc1134d7e89 100644
  
          // The animation could have all already finished, let's call onFinished just in case
          onFinished(mState);
-@@ -1480,6 +1495,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -1480,6 +1500,15 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
      }
  
      private float getCurrentScrimAlpha(View scrim) {
 +        // The cover brings its own light, and its glass has to match what is behind.
 +        if (scrim != mScrimInFront && AngelPanel.isCovering()
 +                && (mState == ScrimState.KEYGUARD || mState == ScrimState.UNLOCKED)) {
++            return 0f;
++        }
++        if ((mState == ScrimState.BOUNCER || mState == ScrimState.KEYGUARD)
++                && AngelPanel.isBare()) {
 +            return 0f;
 +        }
          if (scrim == mScrimInFront) {
@@ -3906,6 +3979,31 @@ index 3b5a8e93db81..ebb3880a20af 100644
              PlatformTheme {
                  VolumeDialogSlider(
                      viewModel = viewModel,
+diff --git a/packages/SystemUI/src/com/android/systemui/window/ui/viewmodel/WindowRootViewModel.kt b/packages/SystemUI/src/com/android/systemui/window/ui/viewmodel/WindowRootViewModel.kt
+index 79c43ad4094d..1407c77129c8 100644
+--- a/packages/SystemUI/src/com/android/systemui/window/ui/viewmodel/WindowRootViewModel.kt
++++ b/packages/SystemUI/src/com/android/systemui/window/ui/viewmodel/WindowRootViewModel.kt
+@@ -19,6 +19,7 @@ package com.android.systemui.window.ui.viewmodel
+ import android.os.Build
+ import android.util.Log
+ import com.android.systemui.Flags
++import com.android.systemui.angel.AngelPanel
+ import com.android.systemui.communal.domain.interactor.CommunalSceneInteractor
+ import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
+ import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
+@@ -60,7 +61,11 @@ constructor(
+ 
+     private val bouncerBlurRadiusFlows =
+         if (Flags.bouncerUiRevamp())
+-            primaryBouncerTransitions.map { it.windowBlurRadius.logIfPossible(it.javaClass.name) }
++            primaryBouncerTransitions.map { bouncer ->
++                bouncer.windowBlurRadius
++                    .map { if (AngelPanel.isBare()) 0f else it }
++                    .logIfPossible(bouncer.javaClass.name)
++            }
+         else emptyList()
+ 
+     private val glanceableHubBlurRadiusFlows =
 diff --git a/services/core/java/com/android/server/graphics/fonts/AngelSystemFont.java b/services/core/java/com/android/server/graphics/fonts/AngelSystemFont.java
 new file mode 100644
 index 000000000000..fb4dbef47f4b

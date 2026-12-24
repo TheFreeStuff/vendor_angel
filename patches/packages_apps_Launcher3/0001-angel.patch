@@ -11,7 +11,7 @@ index 384a217..84c433f 100644
      <uses-permission android:name="android.permission.BIND_APPWIDGET" />
      <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
 diff --git a/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java b/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
-index 4fe7c2c..f158d19 100644
+index 4fe7c2c..3f5e4ea 100644
 --- a/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
 +++ b/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
 @@ -126,6 +126,7 @@ import com.android.internal.jank.Cuj;
@@ -46,7 +46,26 @@ index 4fe7c2c..f158d19 100644
                      resetScrim(surfaceApplier, scrimLayer);
                  }
                  openingSurfaces.release();
-@@ -1140,7 +1141,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -957,7 +958,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+         });
+ 
+         final float initialWindowRadius = supportsRoundedCornersOnWindows(mLauncher.getResources())
+-                ? Math.max(crop.width(), crop.height()) / 2f
++                // An icon of iOS is rounded, not a circle.
++                ? Math.max(crop.width(), crop.height()) / (AngelIos.isOn(mLauncher) ? 4f : 2f)
+                 : 0f;
+         final float finalShadowRadius = appTargetsAreTranslucent ? 0 : mMaxShadowRadius;
+ 
+@@ -972,7 +974,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+                             APP_LAUNCH_DURATION));
+ 
+             FloatProp mWindowRadius =
+-                    new FloatProp(initialWindowRadius, getWindowCornerRadius(mLauncher));
++                    new FloatProp(initialWindowRadius, getOpeningRadius());
+             FloatProp mShadowRadius = new FloatProp(0, finalShadowRadius);
+ 
+             FloatProp mCropRectCenterX = new FloatProp(prop.cropCenterXStart, prop.cropCenterXEnd);
+@@ -1140,7 +1142,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                      }
                  }
  
@@ -55,7 +74,16 @@ index 4fe7c2c..f158d19 100644
                      SurfaceProperties builder = transaction.forSurface(scrimLayer);
                      builder.setAlpha(mBlurScrimAlpha.value);
                      builder.setBackgroundBlurRadius((int) mBlurRadius.value);
-@@ -1215,7 +1216,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -1192,7 +1194,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+                     FloatingWidgetView.getDefaultBackgroundColor(mLauncher, openingSurface);
+         }
+ 
+-        final float finalWindowRadius = getWindowCornerRadius(mLauncher);
++        final float finalWindowRadius = getOpeningRadius();
+         final FloatingWidgetView floatingView = FloatingWidgetView.getFloatingWidgetView(mLauncher,
+                 v, widgetBackgroundBounds,
+                 new Size(windowTargetBounds.width(), windowTargetBounds.height()),
+@@ -1215,7 +1217,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
          appAnimator.addListener(new AnimatorListenerAdapter() {
              @Override
              public void onAnimationEnd(Animator animation) {
@@ -64,7 +92,7 @@ index 4fe7c2c..f158d19 100644
                      resetScrim(surfaceApplier, scrimLayer);
                  }
                  openingSurfaces.release();
-@@ -1297,7 +1298,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -1297,7 +1299,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                      }
                  }
  
@@ -73,10 +101,18 @@ index 4fe7c2c..f158d19 100644
                      SurfaceProperties builder = transaction.forSurface(scrimLayer);
                      builder.setAlpha(percent * scrimAlpha);
                      builder.setBackgroundBlurRadius((int) (percent * mMaxBlurRadius));
-@@ -1317,9 +1318,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -1317,9 +1319,22 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
          return animatorSet;
      }
  
++    /** The one of the screen, or at least as round as an iPhone in the iOS UltraTheme. */
++    private float getOpeningRadius() {
++        float screen = getWindowCornerRadius(mLauncher);
++        return AngelIos.isOn(mLauncher)
++                ? Math.max(screen, 44 * mLauncher.getResources().getDisplayMetrics().density)
++                : screen;
++    }
++
 +    /** The home screen goes out of focus behind the app in the iOS UltraTheme. */
 +    private boolean isAppLaunchBlurEnabled() {
 +        return mIsAppLaunchBlurEnabled || AngelIos.isOn(mLauncher);
@@ -89,6 +125,47 @@ index 4fe7c2c..f158d19 100644
              return null;
          }
  
+diff --git a/quickstep/src/com/android/launcher3/remoteanimations/AnimOpenProperties.kt b/quickstep/src/com/android/launcher3/remoteanimations/AnimOpenProperties.kt
+index 4a9749f..930446b 100644
+--- a/quickstep/src/com/android/launcher3/remoteanimations/AnimOpenProperties.kt
++++ b/quickstep/src/com/android/launcher3/remoteanimations/AnimOpenProperties.kt
+@@ -20,6 +20,7 @@ import android.graphics.Rect
+ import android.graphics.RectF
+ import android.view.View
+ import com.android.launcher3.BubbleTextView
++import com.android.launcher3.angel.AngelIos
+ import com.android.launcher3.shortcuts.DeepShortcutView
+ import com.android.launcher3.testing.shared.ResourceUtils
+ import kotlin.math.max
+@@ -36,12 +37,19 @@ class AnimOpenProperties(
+     hasSplashScreen: Boolean,
+     hasDifferentAppIcon: Boolean,
+ ) {
++    /** In iOS the whole width of the app is seen from the first moment, from its top edge. */
++    private val ios = AngelIos.isOn(view.context)
++
+     @JvmField val cropCenterXStart: Int = windowTargetBounds.centerX()
+ 
+-    @JvmField val cropCenterYStart: Int = windowTargetBounds.centerY()
++    @JvmField val cropCenterYStart: Int =
++        if (ios) windowTargetBounds.top + windowTargetBounds.width() / 2
++        else windowTargetBounds.centerY()
+ 
+     @JvmField
+-    val cropWidthStart: Int = ResourceUtils.getDimenByName("starting_surface_icon_size", r, 108)
++    val cropWidthStart: Int =
++        if (ios) windowTargetBounds.width()
++        else ResourceUtils.getDimenByName("starting_surface_icon_size", r, 108)
+ 
+     @JvmField val cropHeightStart: Int = cropWidthStart
+ 
+@@ -76,5 +84,5 @@ class AnimOpenProperties(
+             max(maxScaleX, maxScaleY)
+         }
+ 
+-    @JvmField val iconAlphaStart: Float = if (hasSplashScreen && !hasDifferentAppIcon) 0f else 1f
++    @JvmField val iconAlphaStart: Float = if (hasSplashScreen && !hasDifferentAppIcon && !ios) 0f else 1f
+ }
 diff --git a/quickstep/src/com/android/launcher3/statehandlers/DepthController.java b/quickstep/src/com/android/launcher3/statehandlers/DepthController.java
 index bc61716..34c4ee6 100644
 --- a/quickstep/src/com/android/launcher3/statehandlers/DepthController.java
@@ -168,10 +245,10 @@ index 2bb3ae3..537e357 100644
                  mPrefs.get(STASHED_HANDLE_REGION_IS_DARK), false /* animate */);
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt b/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt
 new file mode 100644
-index 0000000..8c8b02f
+index 0000000..fa047a3
 --- /dev/null
 +++ b/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,259 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -181,25 +258,31 @@ index 0000000..8c8b02f
 +
 +import android.animation.Animator
 +import android.animation.AnimatorListenerAdapter
-+import android.animation.ValueAnimator
++import android.animation.TimeAnimator
 +import android.graphics.Rect
 +import android.os.Handler
 +import android.os.Looper
 +import android.view.View
++import com.android.launcher3.CellLayout
 +import com.android.launcher3.Launcher
++import com.android.launcher3.Utilities
 +import com.android.launcher3.angel.AngelIos
++import com.android.launcher3.model.data.ItemInfo
 +import com.android.launcher3.taskbar.StashedHandleViewController
 +import com.android.quickstep.SystemUiProxy
 +import com.android.systemui.shared.system.smartspace.ILauncherUnlockAnimationController
++import kotlin.math.abs
++import kotlin.math.hypot
 +
 +/**
 + * The icons arrive from the front when the phone is unlocked, each one along the line that joins it
-+ * with the middle of the screen, as the lock screen goes up.
++ * with the middle of the screen and in its own time, as the lock screen goes up.
 + */
 +class AngelUnlock(private val launcher: Launcher) {
 +    private val main = Handler(Looper.getMainLooper())
-+    private var animator: ValueAnimator? = null
-+    private var moved = emptyList<View>()
++    private var animator: Animator? = null
++    private var moved = emptyList<Piece>()
++    private var below = emptyList<Piece>()
 +    private var registered = false
 +
 +    /** For when System UI prepares an unlock and then changes its mind. */
@@ -226,66 +309,148 @@ index 0000000..8c8b02f
 +            )
 +    }
 +
++    /** One of the things on the screen, and how it was before this touched it. */
++    private class Piece(val view: View, val pace: Float, root: View, middle: FloatArray) {
++        private val scale = floatArrayOf(view.scaleX, view.scaleY)
++        private val shift = floatArrayOf(view.translationX, view.translationY)
++        private val alpha = view.alpha
++        private val far = FloatArray(2)
++
++        init {
++            val at = floatArrayOf(view.width / 2f, view.height / 2f)
++            Utilities.getDescendantCoordRelativeToAncestor(view, root, at, false)
++            for (i in 0..1) far[i] = at[i] - middle[i]
++        }
++
++        /** This many times farther from the middle, and bigger, than where it lives. */
++        fun place(times: Float, seen: Float) {
++            val more = times - 1
++            view.scaleX = scale[0] * times
++            view.scaleY = scale[1] * times
++            // It grows around its pivot, which is not always its own middle.
++            view.translationX =
++                shift[0] + (far[0] - (view.width / 2f - view.pivotX) * scale[0]) * more
++            view.translationY =
++                shift[1] + (far[1] - (view.height / 2f - view.pivotY) * scale[1]) * more
++            view.alpha = alpha * seen
++        }
++
++        /** This far under its place, with its own size. */
++        fun lower(by: Float, seen: Float) {
++            view.translationY = shift[1] + by
++            view.alpha = alpha * seen
++        }
++
++        fun settle() {
++            view.scaleX = scale[0]
++            view.scaleY = scale[1]
++            view.translationX = shift[0]
++            view.translationY = shift[1]
++            view.alpha = alpha
++        }
++    }
++
 +    private fun prepare() {
 +        animator?.cancel()
 +        settle()
++        val root = launcher.dragLayer
++        val middle = floatArrayOf(root.width / 2f, root.height / 2f)
++        val across = root.width.toFloat().coerceAtLeast(1f)
 +        val workspace = launcher.workspace
-+        moved =
-+            listOfNotNull(
-+                workspace.getChildAt(workspace.currentPage),
-+                launcher.hotseat,
-+                workspace.pageIndicator as? View,
-+            )
++        val found = mutableListOf<Piece>()
++        fun take(cells: CellLayout?) {
++            val all = cells?.shortcutsAndWidgets ?: return
++            cells.clipChildren = false
++            all.clipChildren = false
++            for (i in 0 until all.childCount) {
++                val view = all.getChildAt(i)
++                val at = floatArrayOf(view.width / 2f, view.height / 2f)
++                Utilities.getDescendantCoordRelativeToAncestor(view, root, at, false)
++                val x = abs(at[0] - middle[0]) / across
++                val y = (at[1] - middle[1]) / across
++                val info = view.tag as? ItemInfo
++                val big = info != null && (info.spanX > 1 || info.spanY > 1)
++                // All leave at once. The middle is the first to arrive, then what is around it,
++                // the lower corners, and the widgets.
++                val pace =
++                    if (big) SLOWEST
++                    else 1f + 0.6f * (hypot(x, y) - 0.2f).coerceAtLeast(0f) + 3f * x * y.coerceAtLeast(0f)
++                found += Piece(view, pace, root, middle)
++            }
++        }
++        take(workspace.getChildAt(workspace.currentPage) as? CellLayout)
++        moved = found
++        // The dock and the search button come from below, in one piece.
++        below = listOfNotNull(launcher.hotseat, workspace.pageIndicator as? View)
++            .map { Piece(it, 1f, root, middle) }
 +        place(0f)
 +        main.removeCallbacks(giveUp)
 +        main.postDelayed(giveUp, PATIENCE)
 +    }
 +
++    /** For when it is the finger who says how far it is. */
 +    private fun place(amount: Float) {
-+        val root = launcher.dragLayer
-+        val far = 1f + (1f - amount) * DISTANCE
-+        for (view in moved) {
-+            val place = Rect()
-+            // Where it is without what this very animation does to it.
-+            view.scaleX = 1f
-+            view.scaleY = 1f
-+            root.getDescendantRectRelativeToSelf(view, place)
-+            view.pivotX = root.width / 2f - place.left
-+            view.pivotY = root.height / 2f - place.top
-+            view.scaleX = far
-+            view.scaleY = far
-+            view.alpha = (amount * 2.2f).coerceIn(0f, 1f)
++        for (piece in moved) {
++            piece.place(1f + (1f - amount) * DISTANCE, (amount * 2.2f).coerceIn(0f, 1f))
++        }
++        for (piece in below) {
++            piece.lower((1f - amount) * DOCK[0] * launcher.dragLayer.width, (amount * 2.2f).coerceIn(0f, 1f))
 +        }
 +    }
 +
-+    private fun play(delay: Long) {
++    private fun placeAt(time: Float) {
++        val seen = (time / FADE).coerceIn(0f, 1f)
++        for (piece in moved) {
++            var far = along(SPREAD, time / piece.pace)
++            // What takes longer goes less past its place, and the widgets hardly do.
++            if (far < 0f) far *= if (piece.pace == SLOWEST) 0.3f else if (piece.pace > 1.15f) 0.6f else 1f
++            piece.place(1f + far, seen)
++        }
++        val under = along(DOCK, time) * launcher.dragLayer.width
++        for (piece in below) piece.lower(under, seen)
++    }
++
++    /** The value of [curve], with 30 of them per second, at [time], going smoothly through all. */
++    private fun along(curve: FloatArray, time: Float): Float {
++        val at = time.coerceAtLeast(0f) * 30f
++        val i = at.toInt()
++        if (i >= curve.size - 1) return curve.last()
++        val t = at - i
++        val b = curve[i]
++        val c = curve[i + 1]
++        val a = if (i > 0) curve[i - 1] else 2 * b - c
++        val d = if (i + 2 < curve.size) curve[i + 2] else c
++        return b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
++    }
++
++    private fun play() {
 +        if (moved.isEmpty()) return
 +        main.removeCallbacks(giveUp)
 +        animator?.cancel()
++        var time = 0f
 +        animator =
-+            ValueAnimator.ofFloat(0f, 1f).apply {
-+                duration = (SECONDS * 1000).toLong()
-+                startDelay = delay
-+                interpolator = AngelIos.Spring(SECONDS, 10f)
-+                addUpdateListener { place(it.animatedValue as Float) }
++            TimeAnimator().apply {
++                setTimeListener { it, _, passed ->
++                    // The start is busy. A frame that comes late does not eat a piece of the way.
++                    time += minOf(passed / 1000f, LONGEST_FRAME)
++                    if (time < SECONDS) placeAt(time) else it.end()
++                }
 +                addListener(
 +                    object : AnimatorListenerAdapter() {
 +                        override fun onAnimationEnd(animation: Animator) = settle()
 +                    }
 +                )
++                placeAt(0f)
 +                start()
 +            }
 +    }
 +
 +    private fun settle() {
 +        main.removeCallbacks(giveUp)
-+        for (view in moved) {
-+            view.scaleX = 1f
-+            view.scaleY = 1f
-+            view.alpha = 1f
-+            view.resetPivot()
-+        }
++        moved.forEach { it.settle() }
 +        moved = emptyList()
++        below.forEach { it.settle() }
++        below = emptyList()
 +    }
 +
 +    private val controller =
@@ -303,7 +468,7 @@ index 0000000..8c8b02f
 +            }
 +
 +            override fun playUnlockAnimation(unlocked: Boolean, duration: Long, startDelay: Long) {
-+                main.post { if (unlocked) play(startDelay) else settle() }
++                main.post { if (unlocked) play() else settle() }
 +            }
 +
 +            /** Pages start at 0. Below that it is about the home bar, which the cover may carry. */
@@ -318,8 +483,28 @@ index 0000000..8c8b02f
 +
 +    private companion object {
 +        const val BAR_AWAY = -2
-+        const val SECONDS = 0.8f
-+        const val DISTANCE = 2f
++        const val SECONDS = 1.3f
++        const val LONGEST_FRAME = 0.036f
++        const val FADE = 0.07f
++        /** How far they start when it is the finger who brings them. */
++        const val DISTANCE = 1.8f
++        /** How many times longer the widgets take. */
++        const val SLOWEST = 2.2f
++        /**
++         * How much farther than its place an icon is, 30 times per second, measured in a real one:
++         * it comes very fast, goes 2% past its place and returns slowly.
++         */
++        val SPREAD =
++            floatArrayOf(
++                4f, 2.6f, 1.3f, 0.57f, 0.25f, 0.107f, 0.041f, 0.002f, -0.018f, -0.022f, -0.0205f,
++                -0.0165f, -0.012f, -0.008f, -0.005f, -0.0025f, -0.001f, 0f,
++            )
++        /** How far under its place the dock is, in widths of the screen. */
++        val DOCK =
++            floatArrayOf(
++                0.9f, 0.7f, 0.42f, 0.24f, 0.13f, 0.06f, 0.028f, -0.002f, -0.019f, -0.029f, -0.03f,
++                -0.028f, -0.022f, -0.016f, -0.011f, -0.007f, -0.003f, 0f,
++            )
 +        const val PATIENCE = 2500L
 +    }
 +}
@@ -376,6 +561,29 @@ index ea1949b..5b2fc3b 100644
          list.add(new TaskViewLaunchTouchController<>(this,
                  animController -> getStateManager().setCurrentUserControlledAnimation(
                          animController)));
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/states/OverviewState.java b/quickstep/src/com/android/launcher3/uioverrides/states/OverviewState.java
+index e890b5e..d1071af 100644
+--- a/quickstep/src/com/android/launcher3/uioverrides/states/OverviewState.java
++++ b/quickstep/src/com/android/launcher3/uioverrides/states/OverviewState.java
+@@ -30,6 +30,7 @@ import com.android.launcher3.Launcher;
+ import com.android.launcher3.LauncherState;
+ import com.android.launcher3.LauncherUiState;
+ import com.android.launcher3.R;
++import com.android.launcher3.angel.AngelIos;
+ import com.android.launcher3.display.DisplayController;
+ import com.android.launcher3.statehandlers.DepthController;
+ import com.android.launcher3.uioverrides.QuickstepLauncher;
+@@ -167,6 +168,10 @@ public class OverviewState extends LauncherState {
+ 
+     @Override
+     public ScrimColors getWorkspaceScrimColor(Launcher launcher) {
++        if (AngelIos.isOn(launcher)) {
++            // Out of focus, but as bright as it was.
++            return new ScrimColors(Color.TRANSPARENT, Color.TRANSPARENT);
++        }
+         return new ScrimColors(
+                 /* backgroundColor= */ Themes.getAttrColor(launcher, R.attr.overviewScrimColor),
+                 /* foregroundColor= */ Color.TRANSPARENT);
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
 index e927d90..9acc26f 100644
 --- a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
@@ -412,8 +620,62 @@ index e927d90..9acc26f 100644
          } else if (fromState == NORMAL && shouldOpenAllApps(isDragTowardPositive)) {
              return ALL_APPS;
          }
+diff --git a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
+index afa87a5..2744c3a 100644
+--- a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
++++ b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
+@@ -111,6 +111,7 @@ import androidx.annotation.UiThread;
+ import androidx.annotation.VisibleForTesting;
+ 
+ import com.android.internal.jank.Cuj;
++import com.android.launcher3.angel.AngelIos;
+ import com.android.launcher3.AbstractFloatingView;
+ import com.android.launcher3.DeviceProfile;
+ import com.android.launcher3.Flags;
+@@ -1673,6 +1674,13 @@ public abstract class AbsSwipeUpHandler<
+                             new IllegalStateException());
+                 }
+ 
++                if (nearestPage != INVALID_PAGE && AngelIos.isOn(mContext)
++                        && nearestPage == mRecentsView.getRunningTaskIndex()
++                        && mRecentsView.getPageAt(nearestPage + 1) instanceof TaskView) {
++                    // As in iOS: whoever leaves an app is looking for the one before.
++                    nearestPage++;
++                }
++
+                 boolean isScrolling = false;
+                 if (mRecentsView.getNextPage() != nearestPage) {
+                     // We shouldn't really scroll to the next page when swiping up to recents.
+diff --git a/quickstep/src/com/android/quickstep/BaseContainerInterface.java b/quickstep/src/com/android/quickstep/BaseContainerInterface.java
+index 37eac47..3d96ea8 100644
+--- a/quickstep/src/com/android/quickstep/BaseContainerInterface.java
++++ b/quickstep/src/com/android/quickstep/BaseContainerInterface.java
+@@ -49,6 +49,7 @@ import androidx.annotation.NonNull;
+ import androidx.annotation.Nullable;
+ import androidx.annotation.UiThread;
+ 
++import com.android.launcher3.angel.AngelIos;
+ import com.android.launcher3.DeviceProfile;
+ import com.android.launcher3.R;
+ import com.android.launcher3.display.DisplayController;
+@@ -387,6 +388,15 @@ public abstract class BaseContainerInterface<STATE_TYPE extends BaseState<STATE_
+             RecentsPagedOrientationHandler orientationHandler) {
+         if (dp.getDeviceProperties().isLargeScreen()) {
+             calculateLargeTileSize(context, dp, outRect);
++        } else if (AngelIos.isOn(context) && orientationHandler.isLayoutNaturalToLauncher()
++                && !dp.getDeviceProperties().isLandscape()) {
++            // Measured in a real one.
++            int width = dp.getDeviceProperties().getWidthPx();
++            int height = dp.getDeviceProperties().getHeightPx();
++            int cardWidth = Math.round(width * 0.693f);
++            int left = (width - cardWidth) / 2;
++            int top = Math.round(height * 0.137f);
++            outRect.set(left, top, left + cardWidth, top + Math.round(height * 0.693f));
+         } else {
+             Resources res = context.getResources();
+             float maxScale = res.getFloat(R.dimen.overview_max_scale);
 diff --git a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt b/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
-index b138570..12cd881 100644
+index b138570..90d6526 100644
 --- a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
 +++ b/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
 @@ -40,6 +40,7 @@ import com.android.launcher3.LauncherAnimUtils.VIEW_ALPHA
@@ -456,8 +718,8 @@ index b138570..12cd881 100644
 +            AngelIos.returning = true
 +            AngelIos.blurHome(launcher, 1f)
 +            val focus = ValueAnimator.ofFloat(1f, 0f)
-+            // Sharp again 0.4 s after the finger leaves the screen.
-+            focus.interpolator = Interpolators.clampToProgress(LINEAR, 0f, 0.4f)
++            // Sharp again 0.32 s after the finger leaves the screen.
++            focus.interpolator = Interpolators.clampToProgress(LINEAR, 0f, 0.32f)
 +            focus.addUpdateListener {
 +                AngelIos.blurHome(launcher, focus.animatedValue as Float)
 +            }
@@ -466,7 +728,22 @@ index b138570..12cd881 100644
              // Fade in quickly at the beginning of the animation, so the content doesn't look like
              // it's popping into existence out of nowhere.
              val fadeClamp = FADE_DURATION_MS.toFloat() / SCALE_DURATION_MS
-@@ -266,6 +284,10 @@ class ScalingWorkspaceRevealAnim(
+@@ -174,8 +192,12 @@ class ScalingWorkspaceRevealAnim(
+         if (playBlur) {
+             // Match the Wallpaper depth to the rest of the content.
+             depthController = (launcher as? QuickstepLauncher)?.depthController
+-            transitionConfig.setInterpolator(StateAnimationConfig.ANIM_DEPTH, SCALE_INTERPOLATOR)
+-            depthController?.pauseBlursOnWindows(true) // Blurring is handled by the scrim layer.
++            // With the theme of iOS the wallpaper gets sharp along with the icons.
++            transitionConfig.setInterpolator(
++                StateAnimationConfig.ANIM_DEPTH,
++                if (ios) Interpolators.clampToProgress(LINEAR, 0f, 0.32f) else SCALE_INTERPOLATOR,
++            )
++            depthController?.pauseBlursOnWindows(!ios) // Blurring is handled by the scrim layer.
+             depthController?.stateDepth?.value = LauncherState.BACKGROUND_APP.getDepth(launcher)
+             depthController?.setStateWithAnimation(
+                 LauncherState.NORMAL,
+@@ -266,6 +288,10 @@ class ScalingWorkspaceRevealAnim(
                      // itself.
                      workspace.alpha = MAX_ALPHA
                      hotseat.alpha = MAX_ALPHA
@@ -477,7 +754,7 @@ index b138570..12cd881 100644
                      if (!hotseat.isVisible || !workspace.isVisible) {
                          Log.e(
                              TAG,
-@@ -313,7 +335,7 @@ class ScalingWorkspaceRevealAnim(
+@@ -313,7 +339,7 @@ class ScalingWorkspaceRevealAnim(
      }
  
      private fun addBlurLayer() {
@@ -487,7 +764,7 @@ index b138570..12cd881 100644
          }
          val parent = launcher.dragLayer.viewRootImpl?.surfaceControl ?: return
 diff --git a/quickstep/src/com/android/quickstep/views/IconAppChipView.kt b/quickstep/src/com/android/quickstep/views/IconAppChipView.kt
-index af7efb4..1a67e0c 100644
+index af7efb4..9d4dd33 100644
 --- a/quickstep/src/com/android/quickstep/views/IconAppChipView.kt
 +++ b/quickstep/src/com/android/quickstep/views/IconAppChipView.kt
 @@ -21,6 +21,7 @@ import android.animation.RectEvaluator
@@ -506,15 +783,20 @@ index af7efb4..1a67e0c 100644
  import com.android.launcher3.util.MSDLPlayerWrapper
  import com.android.launcher3.util.MultiPropertyDelegate
  import com.android.launcher3.util.MultiPropertyFactory
-@@ -129,6 +131,7 @@ constructor(
+@@ -129,6 +131,12 @@ constructor(
      var colorTintAlpha by MultiPropertyDelegate(multiValueAlpha, Alpha.ColorTint)
      var modalAlpha by MultiPropertyDelegate(multiValueAlpha, Alpha.Modal)
      var flexSplitAlpha by MultiPropertyDelegate(multiValueAlpha, Alpha.FlexSplit)
 +    var angelAlpha by MultiPropertyDelegate(multiValueAlpha, Alpha.Angel)
++
++    /** Only the card in front has its name, in the iOS UltraTheme. The rest have their icon. */
++    fun setAngelName(seen: Float) {
++        appTitle?.alpha = seen
++    }
      var settledProgressAlpha by MultiPropertyDelegate(multiValueAlpha, Alpha.SettledProgress)
  
      private val viewTranslationX: MultiPropertyFactory<View> =
-@@ -288,6 +291,16 @@ constructor(
+@@ -288,6 +296,16 @@ constructor(
              iconMenuMarginTopStart,
              iconMenuMarginTopStart,
          )
@@ -522,7 +804,7 @@ index af7efb4..1a67e0c 100644
 +        if (ios) {
 +            // Only the icon and the name, over the card.
 +            iconMenuParams.topMargin = -(expandedMenuDefaultHeight + collapsedMenuDefaultHeight) / 2
-+            iconMenuParams.marginStart = 0
++            iconMenuParams.marginStart = (10 * resources.displayMetrics.density).toInt()
 +            background = null
 +            elevation = 0f
 +            iconArrowView?.alpha = 0f
@@ -531,11 +813,11 @@ index af7efb4..1a67e0c 100644
          layoutParams = iconMenuParams
  
          // Layout params for the background
-@@ -667,6 +680,8 @@ constructor(
+@@ -667,6 +685,8 @@ constructor(
              /** Used to hide the app chip for 90:10 flex split. */
              FlexSplit,
              SettledProgress,
-+            /** Only the card in front has its name, in the iOS UltraTheme. */
++            /** The cards at the bottom of the pile hide their icon, in the iOS UltraTheme. */
 +            Angel,
          }
  
@@ -564,7 +846,7 @@ index 2b06829..3410c9c 100644
      @IntDef(flag = true, value = {
              DISABLED_SCROLLING,
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
-index 4ca0a11..53539ee 100644
+index 4ca0a11..195cf2d 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsView.java
 +++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
 @@ -144,6 +144,7 @@ import com.android.launcher3.MotionEventsUtils;
@@ -600,7 +882,7 @@ index 4ca0a11..53539ee 100644
  
          // Propagate DeviceProfile change event.
          runActionOnRemoteHandles(
-@@ -3882,6 +3887,49 @@ public abstract class RecentsView<
+@@ -3882,6 +3887,51 @@ public abstract class RecentsView<
          updatePageOffsets();
      }
  
@@ -619,14 +901,16 @@ index 4ca0a11..53539ee 100644
 +        float middle = getScrollX() + getWidth() / 2f;
 +        // In cards, growing towards the older ones.
 +        float place = side * (child.getLeft() + child.getWidth() / 2f - middle) / pitch;
-+        float wanted = place > 0
-+                ? child.getWidth() * 0.17f * (float) (1 - Math.exp(-place * 1.1f)) * 1.5f
-+                : place * pitch * 1.25f;
-+        // The one in front is not quite in the middle.
-+        wanted -= child.getWidth() * 0.05f;
++        // Measured in a real one. The one in front is a bit to the right of the middle, and the one
++        // used after it shows only a quarter.
++        float wanted = child.getWidth() * (-0.106f + (place > 0
++                ? 0.342f * (float) (1 - Math.exp(-place * 1.37f))
++                : place * (0.468f - 0.31f * place)));
 +        float name = Utilities.boundToRange(1 - Math.abs(place) * 1.3f, 0, 1);
++        float icon = Utilities.boundToRange(3.5f - place, 0, 1);
 +        for (TaskContainer container : ((TaskView) child).getTaskContainers()) {
-+            container.getIconView().setAngelAlpha(name);
++            container.getIconView().setAngelAlpha(icon);
++            container.getIconView().setAngelName(name);
 +        }
 +        float share = (1 - mFullscreenProgress) * (1 - mTaskModalness);
 +        return side * (wanted - place * pitch) * share;
@@ -650,7 +934,7 @@ index 4ca0a11..53539ee 100644
      private void updatePageOffsets() {
          float offset = mAdjacentPageHorizontalOffset;
          float modalOffset = ACCELERATE_0_75.getInterpolation(mTaskModalness);
-@@ -3973,7 +4021,7 @@ public abstract class RecentsView<
+@@ -3973,7 +4023,7 @@ public abstract class RecentsView<
              boolean skipTranslationOffset =
                      i == getRunningTaskIndex() && child instanceof DesktopTaskView;
              float totalTranslationX = (skipTranslationOffset ? 0f : translation) + modalTranslation
@@ -659,7 +943,7 @@ index 4ca0a11..53539ee 100644
              if (child instanceof TaskView taskView) {
                  taskView.getPrimaryTaskOffsetTranslationProperty().set(taskView, totalTranslationX);
              } else if (child instanceof ClearAllButton) {
-@@ -5737,6 +5785,9 @@ public abstract class RecentsView<
+@@ -5737,6 +5787,9 @@ public abstract class RecentsView<
      @Override
      protected void onScrollChanged(int l, int t, int oldl, int oldt) {
          super.onScrollChanged(l, t, oldl, oldt);
@@ -5570,10 +5854,10 @@ index 0000000..4b585fa
 +}
 diff --git a/src/com/android/launcher3/angel/AngelIos.kt b/src/com/android/launcher3/angel/AngelIos.kt
 new file mode 100644
-index 0000000..6401bc3
+index 0000000..684a119
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelIos.kt
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,139 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -5591,6 +5875,9 @@ index 0000000..6401bc3
 +import android.view.animation.Interpolator
 +import com.android.launcher3.InvariantDeviceProfile
 +import com.android.launcher3.Launcher
++import com.android.launcher3.LauncherAnimUtils.HOTSEAT_SCALE_PROPERTY_FACTORY
++import com.android.launcher3.LauncherAnimUtils.SCALE_INDEX_WIDGET_TRANSITION
++import com.android.launcher3.LauncherAnimUtils.WORKSPACE_SCALE_PROPERTY_FACTORY
 +import com.android.launcher3.folder.ClippedFolderIconLayoutRule
 +import com.android.launcher3.model.data.ItemInfo
 +import kotlin.math.exp
@@ -5676,13 +5963,20 @@ index 0000000..6401bc3
 +        if (isOn(launcher)) blurHome(launcher, depth) else if (lastRadius != 0) blurHome(launcher, 0f)
 +    }
 +
-+    /** Takes everything on the home screen out of focus, from 0 to 1. The wallpaper stays. */
++    /** What the home screen shrinks when it is out of focus. */
++    private const val FAR = 0.04f
++
++    /** Takes everything on the home screen out of focus and a little away, from 0 to 1. The wallpaper stays. */
 +    @JvmStatic
 +    fun blurHome(launcher: Launcher, amount: Float) {
 +        val radius =
 +            (amount.coerceIn(0f, 1f) * 22 * launcher.resources.displayMetrics.density).roundToInt()
 +        if (radius == lastRadius) return
 +        lastRadius = radius
++        val scale = 1f - FAR * amount.coerceIn(0f, 1f)
++        launcher.workspace.setPivotToScaleWithSelf(launcher.hotseat)
++        WORKSPACE_SCALE_PROPERTY_FACTORY[SCALE_INDEX_WIDGET_TRANSITION].set(launcher.workspace, scale)
++        HOTSEAT_SCALE_PROPERTY_FACTORY[SCALE_INDEX_WIDGET_TRANSITION].set(launcher.hotseat, scale)
 +        val effect =
 +            if (radius < 1) null
 +            else RenderEffect.createBlurEffect(radius.toFloat(), radius.toFloat(), Shader.TileMode.DECAL)
