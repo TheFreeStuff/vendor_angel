@@ -1,9 +1,9 @@
 diff --git a/iconloaderlib/src/com/android/launcher3/icons/AngelIconDresser.kt b/iconloaderlib/src/com/android/launcher3/icons/AngelIconDresser.kt
 new file mode 100644
-index 0000000..d5a576d
+index 0000000..96ef3c9
 --- /dev/null
 +++ b/iconloaderlib/src/com/android/launcher3/icons/AngelIconDresser.kt
-@@ -0,0 +1,481 @@
+@@ -0,0 +1,571 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -56,6 +56,7 @@ index 0000000..d5a576d
 +    /** Changes with the filter, so that the drawables know that theirs is old. */
 +    @JvmField @Volatile var version = 0
 +    @Volatile private var filter: ColorFilter? = null
++    @Volatile private var matrix: FloatArray? = null
 +    @Volatile private var pressedFilter: ColorFilter? = null
 +
 +    private fun read(context: Context, key: String, default: Int) =
@@ -132,6 +133,7 @@ index 0000000..d5a576d
 +                    0.7f, 0f, 0.45f, 0.27f, 0f,
 +                )
 +            }
++        matrix = light
 +        filter = ColorMatrixColorFilter(light)
 +        pressedFilter =
 +            ColorMatrixColorFilter(FloatArray(20) { if (it < 15) light[it] * 0.55f else light[it] })
@@ -222,6 +224,94 @@ index 0000000..d5a576d
 +            )
 +        canvas.drawPath(icon.iconMask, paint)
 +        return result
++    }
++
++    /**
++     * The same icon in two layers, for when it flies or stretches into a window: the ones of the
++     * app are not dressed. [stored] is what is on the screen, with the air it has around.
++     */
++    @JvmStatic
++    fun layers(context: Context, icon: AdaptiveIconDrawable, stored: Bitmap?): AdaptiveIconDrawable? {
++        val mode = mode(context)
++        if (mode != DARK && mode != MONO) return null
++        val size = 176
++        val whole =
++            // The hands of a clock are not in what is stored.
++            if (stored == null || icon is BitmapInfo.Extender) {
++                icon.setBounds(0, 0, size, size)
++                compose(context, icon, size) ?: return null
++            } else {
++                val soft =
++                    if (stored.config == Bitmap.Config.HARDWARE) {
++                        stored.copy(Bitmap.Config.ARGB_8888, false) ?: return null
++                    } else {
++                        stored
++                    }
++                val air = soft.width * (1 - IconNormalizer.ICON_VISIBLE_AREA_FACTOR) / 2
++                val from =
++                    android.graphics.Rect(
++                        air.toInt(), air.toInt(),
++                        (soft.width - air).toInt(), (soft.height - air).toInt(),
++                    )
++                layer(size) {
++                    it.drawBitmap(
++                        soft,
++                        from,
++                        android.graphics.Rect(0, 0, size, size),
++                        Paint(Paint.FILTER_BITMAP_FLAG),
++                    )
++                }
++            }
++        val pixels = IntArray(size * size)
++        whole.getPixels(pixels, 0, size, 0, 0, size, size)
++        val back: android.graphics.drawable.Drawable
++        if (mode == MONO) {
++            if (matrix == null) mix(context)
++            val m = matrix ?: return null
++            fun part(row: Int, bright: Float, there: Float) =
++                (m[row * 5] * bright + m[row * 5 + 1] * there + m[row * 5 + 3]).coerceIn(0f, 1f)
++            val low = part(3, 0f, 0f)
++            val plate = FloatArray(3) { part(it, 0f, 0f) }
++            back =
++                android.graphics.drawable.ColorDrawable(
++                    Color.argb(low, plate[0], plate[1], plate[2])
++                )
++            // What has to go over the plate so that both together look as the icon.
++            for (i in pixels.indices) {
++                val p = pixels[i]
++                val solid = (p ushr 24) / 255f
++                val bright = (p shr 16 and 0xFF) / 255f * solid
++                val there = (p shr 8 and 0xFF) / 255f * solid
++                val all = part(3, bright, there)
++                val over = if (low >= 0.999f) there else ((all - low) / (1 - low)).coerceIn(0f, 1f)
++                if (over < 0.004f) {
++                    pixels[i] = 0
++                    continue
++                }
++                val c =
++                    FloatArray(3) {
++                        ((all * part(it, bright, there) - (1 - over) * low * plate[it]) / over)
++                            .coerceIn(0f, 1f)
++                    }
++                pixels[i] = Color.argb(over, c[0], c[1], c[2])
++            }
++        } else {
++            back =
++                android.graphics.drawable.GradientDrawable(
++                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
++                    intArrayOf(
++                        pixels[size / 14 * size + size / 2] or (0xFF shl 24),
++                        pixels[(size - size / 14) * size + size / 2] or (0xFF shl 24),
++                    ),
++                )
++        }
++        // The layers of an icon are half as big again as what is seen of them.
++        val front = Bitmap.createBitmap(size * 3 / 2, size * 3 / 2, Bitmap.Config.ARGB_8888)
++        front.setPixels(pixels, 0, size, size / 4, size / 4, size, size)
++        return AdaptiveIconDrawable(
++            back,
++            android.graphics.drawable.BitmapDrawable(context.resources, front),
++        )
 +    }
 +
 +    private inline fun layer(size: Int, draw: (Canvas) -> Unit): Bitmap =

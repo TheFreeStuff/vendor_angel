@@ -1853,7 +1853,7 @@ index 44c6367..7c24e0e 100644
      }
  
 diff --git a/src/com/android/launcher3/Workspace.java b/src/com/android/launcher3/Workspace.java
-index 6e41705..85f3566 100644
+index 6e41705..9bde891 100644
 --- a/src/com/android/launcher3/Workspace.java
 +++ b/src/com/android/launcher3/Workspace.java
 @@ -322,6 +322,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
@@ -1978,22 +1978,75 @@ index 6e41705..85f3566 100644
              return () -> {
                  if (!isPageInTransition()) {
                      AppWidgetResizeFrame.showForWidget(hostView, cellLayout);
-@@ -2927,6 +2969,14 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
+@@ -2595,6 +2637,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
+ 
+     @Override
+     public void onDragEnter(DragObject d) {
++        mAngelStep = 0;
+         if (ENFORCE_DRAG_EVENT_ORDER) {
+             enforceDragParity("onDragEnter", 1, 1);
+         }
+@@ -2775,7 +2818,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
+         mDragViewVisualCenter = d.getVisualCenter(mDragViewVisualCenter);
+ 
+         final View child = (mDragInfo == null) ? null : mDragInfo.cell;
+-        if (setDropLayoutForDragObject(d, mDragViewVisualCenter[0], mDragViewVisualCenter[1])) {
++        boolean isAngel = mLauncher.getAngelEdit() != null;
++        if (isAngel) followAngelEdge(d);
++        if (setDropLayoutForDragObject(d, mDragViewVisualCenter[0], mDragViewVisualCenter[1])
++                && !isAngel) {
+             if (mDragTargetLayout == null || mLauncher.isHotseatLayout(mDragTargetLayout)) {
+                 mSpringLoadedDragController.cancel();
+             } else {
+@@ -2922,7 +2968,47 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
+         return mTempRect.contains(dragObject.x, dragObject.y);
+     }
+ 
++    /** Towards which side the drag is asking for another page. */
++    private int mAngelStep = 0;
++
++    /** The page that the drag is asking for, if it does and there is one. */
++    @Nullable
++    public CellLayout getAngelNeighbour() {
++        if (mAngelStep == 0 || !mDragController.isDragging()) return null;
++        return getChildAt(getNextPage() + (mIsRtl ? -mAngelStep : mAngelStep))
++                instanceof CellLayout page ? page : null;
++    }
++
++    /**
++     * Asks for another page while the finger is at an edge, or what it carries starts to leave the
++     * screen. Until the page comes, letting go still drops it in this one.
++     */
++    private void followAngelEdge(DragObject d) {
++        float density = getResources().getDisplayMetrics().density;
++        // What comes is counted from the first page.
++        float finger = d.x - getScrollX();
++        float middle = d.getVisualCenter(null)[0] - getScrollX();
++        boolean isSmall = d.dragInfo.spanX == 1;
++        int step = 0;
++        if (finger < 24 * density || isSmall && middle < 40 * density) {
++            step = -1;
++        } else if (finger > getWidth() - 24 * density
++                || isSmall && middle > getWidth() - 40 * density) {
++            step = 1;
++        }
++        if (step == mAngelStep) return;
++        mAngelStep = step;
++        if (step == 0) {
++            mSpringLoadedDragController.cancel();
++        } else {
++            mSpringLoadedDragController.setAlarm(null);
++        }
++    }
++
+     private CellLayout checkDragObjectIsOverNeighbourPages(DragObject d, float centerX) {
++        // The pages take the whole width there, and it is an edge that moves them: followAngelEdge.
++        if (mLauncher.getAngelEdit() != null) return null;
++
+         if (isPageInTransition()) {
              return null;
          }
- 
-+        if (mLauncher.getAngelEdit() != null) {
-+            // The pages take the whole width, so it is the finger at an edge that moves them.
-+            int edge = mLauncher.getDeviceProfile().getWorkspaceProfile().getEdgeMarginPx() * 2;
-+            int step = d.x < edge ? -1 : d.x > getWidth() - edge ? 1 : 0;
-+            View page = step == 0 ? null : getChildAt(getNextPage() + (mIsRtl ? -step : step));
-+            return page instanceof CellLayout ? (CellLayout) page : null;
-+        }
-+
-         // Check the workspace pages whether the object is over any of them
- 
-         // Note, centerX represents the center of the object that is being dragged, visually.
-@@ -3532,6 +3582,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
+@@ -3532,6 +3618,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
          if (d.cancelled && cell != null) {
              cell.setVisibility(VISIBLE);
          }
@@ -3853,10 +3906,10 @@ index 0000000..c4e06c6
 +}
 diff --git a/src/com/android/launcher3/angel/AngelGallery.kt b/src/com/android/launcher3/angel/AngelGallery.kt
 new file mode 100644
-index 0000000..4da0a60
+index 0000000..857399c
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelGallery.kt
-@@ -0,0 +1,794 @@
+@@ -0,0 +1,797 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -3951,15 +4004,18 @@ index 0000000..4da0a60
 +                .associateBy { it.targetPackage!! }
 +        return AngelWidgets.providers(launcher)
 +            .filter { it.user == Process.myUserHandle() }
-+            // Each of those of the Studio belongs to an app of its own.
-+            .groupBy { it.provider.packageName to (if (isOurs(it)) it.provider.className else "") }
-+            .map { (key, widgets) ->
-+                val name = key.first
-+                if (isOurs(widgets.first())) {
-+                    val app = ownerOf(widgets.first())
-+                    return@map Source(name, app?.title ?: widgets.first().label ?: name, app, widgets)
++            // Those of the Studio go with the app that each one opens, and before those of the app.
++            .groupBy {
++                val owner = if (isOurs(it)) ownerOf(it) else null
++                when {
++                    owner == null -> it.provider.packageName
++                    owner.targetPackage == it.provider.packageName -> owner.componentName!!.className
++                    else -> owner.targetPackage!!
 +                }
-+                val app = apps[name]
++            }
++            .mapValues { (_, widgets) -> widgets.sortedBy { !isOurs(it) } }
++            .map { (name, widgets) ->
++                val app = apps[name] ?: widgets.firstOrNull(::isOurs)?.let(::ownerOf)
 +                val title =
 +                    app?.title
 +                        ?: runCatching {
@@ -9246,6 +9302,44 @@ index 35845b8..94840d1 100644
              }
          }
  
+diff --git a/src/com/android/launcher3/dragndrop/SpringLoadedDragController.kt b/src/com/android/launcher3/dragndrop/SpringLoadedDragController.kt
+index 4cbe7bb..7e83a2a 100644
+--- a/src/com/android/launcher3/dragndrop/SpringLoadedDragController.kt
++++ b/src/com/android/launcher3/dragndrop/SpringLoadedDragController.kt
+@@ -34,6 +34,7 @@ class SpringLoadedDragController(private val launcher: Launcher) : OnAlarmListen
+         cancel()
+         alarm.setAlarm(
+             when {
++                launcher.angelEdit != null -> ANGEL_EDGE_TIME
+                 cl == null -> ENTER_SPRING_LOAD_CANCEL_HOVER_TIME
+                 // Some TAPL tests are flaky on Cuttlefish with a low waiting time
+                 Utilities.isRunningInTestHarness() -> ENTER_SPRING_LOAD_HOVER_TIME_IN_TEST
+@@ -45,6 +46,14 @@ class SpringLoadedDragController(private val launcher: Launcher) : OnAlarmListen
+ 
+     // this is called when our timer runs out
+     override fun onAlarm(alarm: Alarm) {
++        if (launcher.angelEdit != null) {
++            // Pages keep on passing while the finger waits at the edge, moving or not. Being
++            // nowhere for a moment does not take the icon away from it.
++            val next = launcher.workspace.angelNeighbour ?: return
++            launcher.workspace.snapToPage(launcher.workspace.indexOfChild(next))
++            alarm.setAlarm(ANGEL_NEXT_TIME)
++            return
++        }
+         if (screen != null) {
+             // Snap to the screen that we are hovering over now
+             with(launcher.workspace) {
+@@ -58,6 +67,10 @@ class SpringLoadedDragController(private val launcher: Launcher) : OnAlarmListen
+     }
+ 
+     companion object {
++        /** What the edge waits before it moves the pages. */
++        private const val ANGEL_EDGE_TIME: Long = 450
++        /** From one page to the next, counting what the first one takes to arrive. */
++        private const val ANGEL_NEXT_TIME: Long = 1000
+         // how long the user must hover over a mini-screen before it unshrinks
+         private const val ENTER_SPRING_LOAD_HOVER_TIME: Long = 500
+         private const val ENTER_SPRING_LOAD_HOVER_TIME_IN_TEST: Long = 3000
 diff --git a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java b/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
 index 7e0a0de..d5d4c22 100644
 --- a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
@@ -9547,6 +9641,45 @@ index 1493b0a..e38b782 100644
              return;
          }
          mPaint.setColor(setColorAlphaBound(mStrokeColor, mStrokeAlpha));
+diff --git a/src/com/android/launcher3/graphics/IconLoader.kt b/src/com/android/launcher3/graphics/IconLoader.kt
+index b6e42d3..ddd06be 100644
+--- a/src/com/android/launcher3/graphics/IconLoader.kt
++++ b/src/com/android/launcher3/graphics/IconLoader.kt
+@@ -30,6 +30,7 @@ import com.android.launcher3.InvariantDeviceProfile
+ import com.android.launcher3.LauncherSettings.Favorites
+ import com.android.launcher3.Utilities
+ import com.android.launcher3.dragndrop.FolderAdaptiveIcon
++import com.android.launcher3.icons.AngelIconDresser
+ import com.android.launcher3.icons.BitmapInfo
+ import com.android.launcher3.icons.CacheableShortcutInfo.Companion.getIcon
+ import com.android.launcher3.icons.IconCache
+@@ -132,8 +133,25 @@ constructor(
+                 LauncherIcons.obtain(context).use { li -> li.wrapToAdaptiveIcon(mainIcon) }
+             }
+ 
++        // What moves has to look like what was still.
++        val dressed =
++            if (info is ItemInfoWithIcon && result !is FolderAdaptiveIcon) {
++                AngelIconDresser.layers(
++                    context,
++                    result,
++                    info.bitmap.icon.takeIf {
++                        !info.matchingLookupFlag.useLowRes() &&
++                            (info.bitmap.color == AngelIconDresser.COLORLESS) ==
++                                AngelIconDresser.isColorless(context, result)
++                    },
++                )
++            } else {
++                null
++            }
++        if (dressed != null) result = dressed
++
+         // Inject theme icon drawable
+-        if (Utilities.ATLEAST_T && useTheme) {
++        if (Utilities.ATLEAST_T && useTheme && dressed == null) {
+             val themeController = themeManager.themeController
+             if (themeController != null) {
+                 result =
 diff --git a/src/com/android/launcher3/graphics/ThemeManager.kt b/src/com/android/launcher3/graphics/ThemeManager.kt
 index 5ed1a63..82eb58b 100644
 --- a/src/com/android/launcher3/graphics/ThemeManager.kt
@@ -9797,6 +9930,21 @@ index b2a5e3d..a330a8c 100644
      @Override
      public boolean onDoubleTap(MotionEvent event) {
          if (LauncherPrefs.SLEEP_GESTURE.get(mWorkspace.getContext())) {
+diff --git a/src/com/android/launcher3/views/FloatingIconView.java b/src/com/android/launcher3/views/FloatingIconView.java
+index ecf4363..b9b484a 100644
+--- a/src/com/android/launcher3/views/FloatingIconView.java
++++ b/src/com/android/launcher3/views/FloatingIconView.java
+@@ -395,7 +395,9 @@ public class FloatingIconView extends FrameLayout implements
+             mClipIconView.setLayoutParams(clipViewLp);
+         }
+ 
+-        setOriginalDrawableBackground(btvIcon);
++        // Glass does not hide what is under it, and that would be the same icon once more.
++        setOriginalDrawableBackground(drawable instanceof AdaptiveIconDrawable
++                && com.android.launcher3.angel.AngelIos.isOn(mLauncher) ? null : btvIcon);
+         invalidate();
+     }
+ 
 diff --git a/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java b/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
 index ed7362d..8b45c12 100644
 --- a/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java

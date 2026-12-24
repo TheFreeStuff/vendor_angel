@@ -2958,10 +2958,10 @@ index 8a083c19ad3a..9a0a6499c6d9 100644
          // Reduce the default touch slop to ensure that we can intercept the gesture
          // before the app starts to react to it.
 diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/NavigationHandle.java b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/NavigationHandle.java
-index 1b985d20cf78..235262b920df 100644
+index 1b985d20cf78..c4ca51a8a982 100644
 --- a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/NavigationHandle.java
 +++ b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/NavigationHandle.java
-@@ -99,9 +99,28 @@ public class NavigationHandle extends View implements ButtonInterface {
+@@ -99,9 +99,51 @@ public class NavigationHandle extends View implements ButtonInterface {
          }
      }
  
@@ -2969,12 +2969,35 @@ index 1b985d20cf78..235262b920df 100644
 +    private float mShown = 1f;
 +    private android.animation.ValueAnimator mShowing;
 +
++    private boolean mCovered;
++    private final java.util.function.Consumer<Boolean> mCover = covered -> {
++        mCovered = covered;
++        show();
++    };
++
++    @Override
++    protected void onAttachedToWindow() {
++        super.onAttachedToWindow();
++        com.android.systemui.angel.AngelPanel.addBar(mCover);
++    }
++
++    @Override
++    protected void onDetachedFromWindow() {
++        com.android.systemui.angel.AngelPanel.removeBar(mCover);
++        super.onDetachedFromWindow();
++    }
++
 +    /** It fades away there, where there is nothing to leave. */
 +    public void setAtHome(boolean atHome) {
 +        if (mAtHome == atHome) return;
 +        mAtHome = atHome;
++        show();
++    }
++
++    private void show() {
 +        if (mShowing != null) mShowing.cancel();
-+        mShowing = android.animation.ValueAnimator.ofFloat(mShown, atHome ? 0f : 1f);
++        mShowing = android.animation.ValueAnimator.ofFloat(mShown,
++                mAtHome || mCovered ? 0f : 1f);
 +        mShowing.setDuration(220);
 +        mShowing.addUpdateListener(a -> {
 +            mShown = (float) a.getAnimatedValue();
@@ -2990,7 +3013,7 @@ index 1b985d20cf78..235262b920df 100644
  
          // Draw that bar
          int navHeight = getHeight();
-@@ -120,7 +139,10 @@ public class NavigationHandle extends View implements ButtonInterface {
+@@ -120,7 +162,10 @@ public class NavigationHandle extends View implements ButtonInterface {
          float x = -additionalWidth;
          float y = navHeight - mBottom - height + (additionalHeight / 2);
          float adjustedRadius = height / 2;
@@ -3019,7 +3042,7 @@ index 75a441c0de2d..fed134282f9c 100644
          if (mAppearance != appearance) {
              mAppearance = appearance;
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
-index 7e5adc5b30bf..5de1b721d25f 100644
+index 7e5adc5b30bf..0cb0faac4f55 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 +++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 @@ -112,6 +112,12 @@ import com.android.compose.modifiers.height
@@ -3043,7 +3066,17 @@ index 7e5adc5b30bf..5de1b721d25f 100644
                          isCustomizing
                  }
  
-@@ -778,12 +785,17 @@ constructor(
+@@ -567,7 +574,8 @@ constructor(
+         fullWidth: Boolean,
+     ) {
+         containerView?.clipData =
+-            visible to
++            // The grid has no notifications over it, and leaves whole.
++            (visible && !AngelPanel.hidesNotices) to
+                 NotificationScrimClipParams(
+                     top,
+                     bottom,
+@@ -778,12 +786,17 @@ constructor(
                                  )
                                  .padding(horizontal = qsHorizontalMargin())
                      ) {
@@ -3067,7 +3100,7 @@ index 7e5adc5b30bf..5de1b721d25f 100644
                      }
                  }
              }
-@@ -841,8 +853,14 @@ constructor(
+@@ -841,8 +854,14 @@ constructor(
                                  .sysuiResTag(ResIdTags.qsScroll)
                      ) {
                          val containerViewModel = viewModel.containerViewModel
@@ -3083,7 +3116,7 @@ index 7e5adc5b30bf..5de1b721d25f 100644
                          )
                          val BrightnessSlider: @Composable () -> Unit = {
                              Element(Elements.BrightnessSlider, modifier = modifier) {
-@@ -901,17 +919,22 @@ constructor(
+@@ -901,17 +920,22 @@ constructor(
                                          end = qsHorizontalMargin(),
                                      )
                          ) {
@@ -3117,7 +3150,7 @@ index 7e5adc5b30bf..5de1b721d25f 100644
                          }
                      }
                  }
-@@ -920,7 +943,11 @@ constructor(
+@@ -920,7 +944,11 @@ constructor(
                          Elements.FooterActions,
                          Modifier.sysuiResTag(ResIdTags.qsFooterActions),
                      ) {
@@ -3130,7 +3163,7 @@ index 7e5adc5b30bf..5de1b721d25f 100644
                      }
                  }
              }
-@@ -1519,7 +1546,9 @@ private object ResIdTags {
+@@ -1519,7 +1547,9 @@ private object ResIdTags {
      const val qsFooterActions = "qs_footer_actions"
  }
  
@@ -3218,7 +3251,7 @@ index 8499653bf93e..8cc473a1ee58 100644
          val visibleActions =
              actions.filter {
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
-index 90f9eeb1868e..f01335fdf23e 100644
+index 90f9eeb1868e..36ededc182a9 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 +++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 @@ -99,6 +99,7 @@ import com.android.keyguard.KeyguardUnfoldTransition;
@@ -3229,16 +3262,27 @@ index 90f9eeb1868e..f01335fdf23e 100644
  import com.android.systemui.Dumpable;
  import com.android.systemui.Flags;
  import com.android.systemui.Gefingerpoken;
-@@ -1594,6 +1595,8 @@ public final class NotificationPanelViewController implements
+@@ -1480,6 +1481,8 @@ public final class NotificationPanelViewController implements
+             }
+             if (mFixedDuration != NO_FIXED_DURATION) {
+                 animator.setDuration(mFixedDuration);
++            } else if (AngelPanel.hidesNotices) {
++                animator.setDuration(230);
+             }
+ 
+             // Reset Predictive Back animation's transform after Shade is completely hidden.
+@@ -1594,6 +1597,10 @@ public final class NotificationPanelViewController implements
      }
  
      private boolean shouldExpandWhenNotFlinging() {
-+        // The grid is whole at half the way, so it stays from half of that.
-+        if (AngelPanel.hidesNotices) return getExpandedFraction() > 0.25f;
++        // The grid is whole almost from the start, so it stays from there.
++        if (AngelPanel.hidesNotices) {
++            return getExpandedFraction() > (AngelPanel.isLeaving() ? 0.8f : 0.07f);
++        }
          if (getExpandedFraction() > 0.5f) {
              return true;
          }
-@@ -1832,6 +1835,9 @@ public final class NotificationPanelViewController implements
+@@ -1832,6 +1839,9 @@ public final class NotificationPanelViewController implements
  
      @VisibleForTesting
      boolean canCollapsePanelOnTouch() {
@@ -3248,7 +3292,7 @@ index 90f9eeb1868e..f01335fdf23e 100644
          if (!mQsController.getExpanded() && mBarState == KEYGUARD) {
              return true;
          }
-@@ -1844,6 +1850,11 @@ public final class NotificationPanelViewController implements
+@@ -1844,6 +1854,11 @@ public final class NotificationPanelViewController implements
      }
  
      int getMaxPanelHeight() {
@@ -3260,16 +3304,25 @@ index 90f9eeb1868e..f01335fdf23e 100644
          int min = mStatusBarMinHeight;
          if (!(mBarState == KEYGUARD)
                  && mNotificationStackScrollLayoutController.getNotGoneChildCount() == 0) {
-@@ -1913,6 +1924,9 @@ public final class NotificationPanelViewController implements
+@@ -1913,6 +1928,10 @@ public final class NotificationPanelViewController implements
              } else if (isKeyguardShowing()) {
                  // On Keyguard, interpolate the QS expansion linearly to the panel expansion
                  qsExpansionFraction = expandedHeight / (getMaxPanelHeight());
 +            } else if (AngelPanel.hidesNotices) {
-+                // There are no notifications to pass by, so it follows the finger from the edge.
-+                qsExpansionFraction = Math.min(1, expandedHeight / (getMaxPanelHeight() * 0.5f));
++                // There are no notifications to pass by, so it comes as soon as it is called.
++                qsExpansionFraction = AngelPanel.follow(
++                        expandedHeight / getMaxPanelHeight(), isTracking(), isClosing());
              } else {
                  // In Shade, interpolate linearly such that QS is closed whenever panel height is
                  // minimum QS expansion + minStackHeight
+@@ -2137,6 +2156,7 @@ public final class NotificationPanelViewController implements
+ 
+     private void onTrackingStopped(boolean expand) {
+         mShadeRepository.setLegacyShadeTracking(false);
++        AngelPanel.letGo();
+ 
+         updateExpansionAndVisibility();
+         if (expand) {
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowViewController.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowViewController.java
 index 0bdb74495ac6..0a85e0a9e4f9 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowViewController.java
@@ -3455,7 +3508,7 @@ index 3f71cf2607ed..383eb69e97f8 100644
              return true
          }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt b/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt
-index 65c933463bfc..eb62744dbe9a 100644
+index 65c933463bfc..ac1e89b2aaeb 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt
 @@ -39,6 +39,7 @@ import com.android.systemui.Dumpable
@@ -3466,7 +3519,30 @@ index 65c933463bfc..eb62744dbe9a 100644
  import com.android.systemui.dagger.SysUISingleton
  import com.android.systemui.dagger.qualifiers.Application
  import com.android.systemui.desktop.DesktopModeRepository
-@@ -715,6 +716,8 @@ constructor(
+@@ -274,6 +275,10 @@ constructor(
+         val qsExpandedRatio =
+             ShadeInterpolation.getNotificationScrimAlpha(qsPanelExpansion) * shadeExpansion
+         combinedBlur = max(combinedBlur, blurUtils.blurRadiusOfRatio(qsExpandedRatio))
++        // The grid gets dark and blurs what is behind at the same time.
++        if (AngelPanel.hidesNotices && shouldApplyShadeBlur()) {
++            combinedBlur = blurUtils.blurRadiusOfRatio(AngelPanel.reach * if (shadeExpansion > 0f) 1f else 0f)
++        }
+         combinedBlur = max(combinedBlur, blurUtils.blurRadiusOfRatio(transitionToFullShadeProgress))
+         var shadeRadius = max(combinedBlur, wakeAndUnlockBlurRadius)
+ 
+@@ -671,6 +676,11 @@ constructor(
+                 0f
+             }
+ 
++        // Its blur follows the finger and leaves nothing behind.
++        if (AngelPanel.hidesNotices) {
++            shadeAnimation.skipTo(0)
++            return
++        }
+         shadeAnimation.setStartVelocity(velocity)
+         shadeAnimation.animateTo(blurUtils.blurRadiusOfRatio(targetBlurNormalized).toInt())
+     }
+@@ -715,6 +725,8 @@ constructor(
       */
      private fun shouldApplyShadeBlur(): Boolean {
          val state = statusBarStateController.state
@@ -3557,7 +3633,7 @@ index f65c4fdebb24..ad844bf8cde2 100644
          }
      }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
-index 433bccf4c010..4fdc3acdbb25 100644
+index 433bccf4c010..bcc1134d7e89 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 @@ -57,6 +57,7 @@ import com.android.keyguard.KeyguardUpdateMonitor;
@@ -3568,13 +3644,19 @@ index 433bccf4c010..4fdc3acdbb25 100644
  import com.android.systemui.animation.ShadeInterpolation;
  import com.android.systemui.bouncer.shared.constants.KeyguardBouncerConstants;
  import com.android.systemui.bouncer.ui.BouncerColors;
-@@ -1086,6 +1087,14 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -1086,6 +1087,20 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                                          mPanelExpansionFraction);
                      }
                  }
 +                if (AngelPanel.hidesNotices) {
 +                    mNotificationsAlpha = 0;
-+                    mBehindAlpha = Math.min(1, mBehindAlpha * AngelPanel.getVeil());
++                    // It gets dark with the grid and not with the finger.
++                    float reach = AngelPanel.getReach();
++                    mBehindAlpha = Math.min(1, AngelPanel.getVeil()
++                            * (Flags.notificationShadeBlur() && isBlurCurrentlySupported()
++                                    ? mState.getBehindAlpha() * reach
++                                    : mLargeScreenShadeInterpolator.getBehindScrimAlpha(
++                                            reach * getDefaultScrimAlpha())));
 +                }
 +                if (AngelPanel.coversShade()) {
 +                    mBehindAlpha = 0;
@@ -3583,7 +3665,7 @@ index 433bccf4c010..4fdc3acdbb25 100644
                  mBehindTint = mState.getBehindTint();
                  mInFrontAlpha = 0;
              }
-@@ -1342,8 +1351,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -1342,8 +1357,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
          }
  
          setScrimAlpha(mScrimInFront, mInFrontAlpha);
@@ -3594,7 +3676,7 @@ index 433bccf4c010..4fdc3acdbb25 100644
  
          // The animation could have all already finished, let's call onFinished just in case
          onFinished(mState);
-@@ -1480,6 +1489,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -1480,6 +1495,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
      }
  
      private float getCurrentScrimAlpha(View scrim) {
