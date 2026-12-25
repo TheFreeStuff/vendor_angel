@@ -3516,7 +3516,7 @@ index 3e79acdbda8e..6060689605ec 100644
          }
      }
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt b/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt
-index 2e1ae2ffbe3e..12080515abb0 100644
+index 2e1ae2ffbe3e..dd529fd4e926 100644
 --- a/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/KeyguardUnlockAnimationController.kt
 @@ -106,8 +106,8 @@ const val UNLOCK_ANIMATION_DURATION_MS = 300L
@@ -3530,7 +3530,7 @@ index 2e1ae2ffbe3e..12080515abb0 100644
  
  /**
   * How long the in-window launcher icon animation takes. This is used if the launcher is underneath
-@@ -241,6 +241,22 @@ constructor(
+@@ -241,6 +241,29 @@ constructor(
       * doesn't happen, we won't use in-window animations or the smartspace shared element
       * transition, but that's okay!
       */
@@ -3538,6 +3538,13 @@ index 2e1ae2ffbe3e..12080515abb0 100644
 +    fun angelPrepareHome() = angelTell { it.prepareForUnlock(false, Rect(), 0) }
 +
 +    fun angelPlayHome() = angelTell { it.playUnlockAnimation(true, LAUNCHER_ICONS_ANIMATION_DURATION_MS, 0) }
++
++    /** They fly to the front and are lost, until they are called or told to be in their place. */
++    fun angelSendHome() = angelTell { it.setSmartspaceSelectedPage(-3) }
++
++    fun angelLandHome() = angelTell { it.setSmartspaceSelectedPage(-4) }
++
++    fun angelIsHomeUnder() = isSupportedLauncherUnderneath()
 +
 +    /** Whether the launcher draws the home bar or it travels with the cover. */
 +    fun angelShowHomeBar(shown: Boolean) = angelTell { it.setSmartspaceSelectedPage(if (shown) -1 else -2) }
@@ -4201,7 +4208,7 @@ index 8499653bf93e..8cc473a1ee58 100644
          val visibleActions =
              actions.filter {
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
-index 90f9eeb1868e..a0f853c97ad6 100644
+index 90f9eeb1868e..58defeb17b81 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 +++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 @@ -99,6 +99,7 @@ import com.android.keyguard.KeyguardUnfoldTransition;
@@ -4224,7 +4231,19 @@ index 90f9eeb1868e..a0f853c97ad6 100644
              }
  
              // Reset Predictive Back animation's transform after Shade is completely hidden.
-@@ -1594,6 +1600,10 @@ public final class NotificationPanelViewController implements
+@@ -1516,6 +1522,11 @@ public final class NotificationPanelViewController implements
+                 }
+             }
+         });
++        if (AngelPanel.isCovering() && !AngelPanel.hidesNotices && !isKeyguardShowing()
++                && !mQsController.getExpanded() && mFixedDuration == NO_FIXED_DURATION
++                && (expand || vel != 0)) {
++            AngelPanel.fall(animator, target - mExpandedHeight, vel);
++        }
+         if (!mScrimController.isScreenOn()) {
+             animator.setDuration(1);
+         }
+@@ -1594,6 +1605,10 @@ public final class NotificationPanelViewController implements
      }
  
      private boolean shouldExpandWhenNotFlinging() {
@@ -4235,7 +4254,7 @@ index 90f9eeb1868e..a0f853c97ad6 100644
          if (getExpandedFraction() > 0.5f) {
              return true;
          }
-@@ -1832,6 +1842,9 @@ public final class NotificationPanelViewController implements
+@@ -1832,6 +1847,9 @@ public final class NotificationPanelViewController implements
  
      @VisibleForTesting
      boolean canCollapsePanelOnTouch() {
@@ -4245,7 +4264,7 @@ index 90f9eeb1868e..a0f853c97ad6 100644
          if (!mQsController.getExpanded() && mBarState == KEYGUARD) {
              return true;
          }
-@@ -1844,6 +1857,11 @@ public final class NotificationPanelViewController implements
+@@ -1844,6 +1862,11 @@ public final class NotificationPanelViewController implements
      }
  
      int getMaxPanelHeight() {
@@ -4257,7 +4276,7 @@ index 90f9eeb1868e..a0f853c97ad6 100644
          int min = mStatusBarMinHeight;
          if (!(mBarState == KEYGUARD)
                  && mNotificationStackScrollLayoutController.getNotGoneChildCount() == 0) {
-@@ -1913,6 +1931,10 @@ public final class NotificationPanelViewController implements
+@@ -1913,6 +1936,10 @@ public final class NotificationPanelViewController implements
              } else if (isKeyguardShowing()) {
                  // On Keyguard, interpolate the QS expansion linearly to the panel expansion
                  qsExpansionFraction = expandedHeight / (getMaxPanelHeight());
@@ -4268,7 +4287,7 @@ index 90f9eeb1868e..a0f853c97ad6 100644
              } else {
                  // In Shade, interpolate linearly such that QS is closed whenever panel height is
                  // minimum QS expansion + minStackHeight
-@@ -2137,6 +2159,7 @@ public final class NotificationPanelViewController implements
+@@ -2137,6 +2164,7 @@ public final class NotificationPanelViewController implements
  
      private void onTrackingStopped(boolean expand) {
          mShadeRepository.setLegacyShadeTracking(false);

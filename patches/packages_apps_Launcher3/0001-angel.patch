@@ -1039,10 +1039,10 @@ index 0000000..2d18a09
 +}
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt b/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt
 new file mode 100644
-index 0000000..c7ea717
+index 0000000..baf1e27
 --- /dev/null
 +++ b/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt
-@@ -0,0 +1,363 @@
+@@ -0,0 +1,402 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1140,6 +1140,8 @@ index 0000000..c7ea717
 +            }
 +
 +            override fun onActivityStopped(activity: Activity) {
++                // Nobody would call them if the screen goes off under the notifications.
++                if (animator?.isRunning != true) settle()
 +                main.removeCallbacks(showBar)
 +                showBar.run()
 +            }
@@ -1235,6 +1237,33 @@ index 0000000..c7ea717
 +    }
 +
 +    private fun prepare() {
++        gather()
++        place(0f)
++        main.removeCallbacks(giveUp)
++        main.postDelayed(giveUp, PATIENCE)
++    }
++
++    /** They go to the front and are lost, as the notifications come down over them. */
++    private fun send() {
++        if (!launcher.isInState(LauncherState.NORMAL)) return
++        gather()
++        main.removeCallbacks(giveUp)
++        animator =
++            TimeAnimator().apply {
++                var time = 0f
++                setTimeListener { it, _, passed ->
++                    time += minOf(passed / 1000f, LONGEST_FRAME)
++                    val gone = 1f - AngelIos.rest(LEAVES, time)
++                    val seen = (1f - (time / LOST) * (time / LOST)).coerceIn(0f, 1f)
++                    for (piece in moved) piece.place(1f + 4f * gone, seen)
++                    for (piece in below) piece.lower(0.35f * gone * launcher.dragLayer.width, seen)
++                    if (time >= LOST) it.cancel()
++                }
++                start()
++            }
++    }
++
++    private fun gather() {
 +        animator?.cancel()
 +        settle()
 +        val root = launcher.dragLayer
@@ -1269,9 +1298,6 @@ index 0000000..c7ea717
 +        // The dock and the search button come from below, in one piece.
 +        below = listOfNotNull(launcher.hotseat, workspace.pageIndicator as? View)
 +            .map { Piece(it, 1f, root, middle) }
-+        place(0f)
-+        main.removeCallbacks(giveUp)
-+        main.postDelayed(giveUp, PATIENCE)
 +    }
 +
 +    /** For when it is the finger who says how far it is. */
@@ -1361,7 +1387,15 @@ index 0000000..c7ea717
 +
 +            /** Pages start at 0. Below that it is about the home bar, which the cover may carry. */
 +            override fun setSmartspaceSelectedPage(page: Int) {
-+                if (page < 0) StashedHandleViewController.angelShow(page != BAR_AWAY)
++                when {
++                    page == ICONS_AWAY -> main.post(::send)
++                    page == ICONS_LAND ->
++                        main.post {
++                            animator?.cancel()
++                            settle()
++                        }
++                    page < 0 -> StashedHandleViewController.angelShow(page != BAR_AWAY)
++                }
 +            }
 +
 +            override fun setSmartspaceVisibility(visibility: Int) {}
@@ -1371,6 +1405,11 @@ index 0000000..c7ea717
 +
 +    private companion object {
 +        const val BAR_AWAY = -2
++        const val ICONS_AWAY = -3
++        const val ICONS_LAND = -4
++        /** Measured in a real one: the pace with which they go, and when they are no longer seen. */
++        const val LEAVES = 10f
++        const val LOST = 0.09f
 +        /** From touching an icon until its app is big enough to have a bar, in milliseconds. */
 +        const val BAR_COMES = 320L
 +        /** By then whatever closed has landed, and the home is still. */
@@ -6418,10 +6457,10 @@ index 0000000..af81e9f
 +}
 diff --git a/src/com/android/launcher3/angel/AngelFolder.kt b/src/com/android/launcher3/angel/AngelFolder.kt
 new file mode 100644
-index 0000000..e34eb2b
+index 0000000..c10e560
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelFolder.kt
-@@ -0,0 +1,260 @@
+@@ -0,0 +1,267 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -6448,7 +6487,9 @@ index 0000000..e34eb2b
 +import com.android.launcher3.deviceprofile.WorkspaceProfile
 +import com.android.launcher3.BubbleTextView
 +import com.android.launcher3.Launcher
++import com.android.launcher3.Utilities
 +import com.android.launcher3.celllayout.CellLayoutLayoutParams
++import com.android.launcher3.folder.ClippedFolderIconLayoutRule
 +import com.android.launcher3.folder.Folder
 +import com.android.launcher3.folder.FolderIcon
 +import com.android.launcher3.views.BaseDragLayer
@@ -6540,7 +6581,10 @@ index 0000000..e34eb2b
 +        Point((parent.width - width) / 2, ((parent.height - (height - head)) / 2 - head).coerceAtLeast(0))
 +
 +    fun draw(canvas: Canvas) {
-+        plate.set(0f, head.toFloat(), folder.width.toFloat(), folder.height.toFloat())
++        // The icon is square and the plate is not, so it becomes one on its way.
++        val wide = folder.width.toFloat()
++        val tall = wide + (folder.height - head - wide) * open.coerceIn(0f, 1f)
++        plate.set(0f, head.toFloat(), wide, head + tall)
 +        // The corners of the icon are rounder for its size, and become the ones of the plate.
 +        val round = ICON_ROUND * plate.width()
 +        val corner = round + (RADIUS * density - round) * open
@@ -6576,6 +6620,8 @@ index 0000000..e34eb2b
 +        val scale = (folder.parent as BaseDragLayer<*>).getDescendantRectRelativeToSelf(icon, from)
 +        val bounds = Rect()
 +        icon.getPreviewBounds(bounds)
++        // Those have room for what sticks out in other folders, and the plate has to end as the icon.
++        Utilities.scaleRectAboutCenter(bounds, 1f / ClippedFolderIconLayoutRule.ICON_OVERLAP_FACTOR)
 +        val left = from.left + bounds.left * scale
 +        val top = from.top + bounds.top * scale
 +        val small = bounds.width() * scale / params.width

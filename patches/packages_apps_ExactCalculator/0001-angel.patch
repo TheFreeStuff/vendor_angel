@@ -196,10 +196,10 @@ index 0000000..c417484
 +}
 diff --git a/src/com/android/calculator2/AngelSums.java b/src/com/android/calculator2/AngelSums.java
 new file mode 100644
-index 0000000..40fb56f
+index 0000000..0e76132
 --- /dev/null
 +++ b/src/com/android/calculator2/AngelSums.java
-@@ -0,0 +1,224 @@
+@@ -0,0 +1,242 @@
 +/*
 + * SPDX-FileCopyrightText: 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -306,9 +306,27 @@ index 0000000..40fb56f
 +                    new android.transition.ChangeBounds().setDuration(260));
 +            arrange(main, whole[0]);
 +        });
++        final boolean[] placed = {false};
 +        main.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-+            if (b - t != ob - ot) main.post(() -> arrange(main, whole[0]));
++            if (b - t != ob - ot) {
++                main.post(() -> {
++                    arrange(main, whole[0]);
++                    placed[0] = true;
++                });
++            }
 +        });
++        // Nothing is seen until the keys are in their place, or the first frame has them all.
++        main.getViewTreeObserver().addOnPreDrawListener(
++                new android.view.ViewTreeObserver.OnPreDrawListener() {
++                    private int mWaits;
++
++                    @Override
++                    public boolean onPreDraw() {
++                        if (!placed[0] && mWaits++ < 10) return false;
++                        main.getViewTreeObserver().removeOnPreDrawListener(this);
++                        return true;
++                    }
++                });
 +        final TextView words = activity.findViewById(R.id.formula);
 +        words.setTextColor(Color.WHITE);
 +        for (int id : new int[] {R.id.drag_handle_view}) {
