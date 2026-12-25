@@ -1999,6 +1999,34 @@ index 097c61f..170e58b 100644
      fun startScreenPinning(taskId: Int) =
          executeWithErrorLog({ "Failed call startScreenPinning" }) {
              systemUiProxy?.startScreenPinning(taskId)
+diff --git a/quickstep/src/com/android/quickstep/task/thumbnail/TaskThumbnailView.kt b/quickstep/src/com/android/quickstep/task/thumbnail/TaskThumbnailView.kt
+index c6efe09..5898c0d 100644
+--- a/quickstep/src/com/android/quickstep/task/thumbnail/TaskThumbnailView.kt
++++ b/quickstep/src/com/android/quickstep/task/thumbnail/TaskThumbnailView.kt
+@@ -139,7 +139,7 @@ class TaskThumbnailView : FrameLayout, ViewPool.Reusable {
+             is Uninitialized -> {}
+             is LiveTile -> drawLiveWindow()
+             is SnapshotSplash -> drawSnapshotSplash(state)
+-            is BackgroundOnly -> drawBackground(state.backgroundColor)
++            is BackgroundOnly -> drawBackground(plain(state.backgroundColor))
+             is AppLocked -> drawAppLocked(state.backgroundColor)
+         }
+     }
+@@ -184,6 +184,14 @@ class TaskThumbnailView : FrameLayout, ViewPool.Reusable {
+         setBackgroundColor(Color.TRANSPARENT)
+     }
+ 
++    /** Without a picture it is of the color of the mode, as many apps say one they do not use. */
++    private fun plain(own: Int): Int =
++        when {
++            !com.android.launcher3.angel.AngelIos.isOn(context) -> own
++            resources.configuration.isNightModeActive -> android.graphics.Color.BLACK
++            else -> android.graphics.Color.WHITE
++        }
++
+     private fun drawBackground(@ColorInt background: Int) {
+         setBackgroundColor(background)
+     }
 diff --git a/quickstep/src/com/android/quickstep/util/RecentsAtomicAnimationFactory.kt b/quickstep/src/com/android/quickstep/util/RecentsAtomicAnimationFactory.kt
 index c7cff3a..e2da43a 100644
 --- a/quickstep/src/com/android/quickstep/util/RecentsAtomicAnimationFactory.kt
@@ -11533,10 +11561,10 @@ index 0000000..396a471
 +}
 diff --git a/src/com/android/launcher3/angel/AngelSearch.kt b/src/com/android/launcher3/angel/AngelSearch.kt
 new file mode 100644
-index 0000000..9b91568
+index 0000000..6cd1873
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelSearch.kt
-@@ -0,0 +1,875 @@
+@@ -0,0 +1,885 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -11762,13 +11790,20 @@ index 0000000..9b91568
 +        val amount = grown.coerceIn(0f, 1f)
 +        val blur = amount * 24 * density
 +        if (blur < 1f || !canvas.isHardwareAccelerated) return
-+        fog.setPosition(0, 0, width, height)
++        // Out of focus nobody sees fewer dots, and there are many less to draw.
++        val less = if (blur >= 16f) 4 else if (blur >= 7f) 2 else 1
++        val across = (width + less - 1) / less
++        val down = (height + less - 1) / less
++        fog.setPosition(0, 0, across, down)
 +        if (blur != fogged) {
 +            fogged = blur
-+            fog.setRenderEffect(RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP))
++            // The system adds half a dot of its own to what is asked.
++            val far = ((blur * 0.57735f + 0.5f) / less - 0.5f) / 0.57735f
++            fog.setRenderEffect(RenderEffect.createBlurEffect(far, far, Shader.TileMode.CLAMP))
 +        }
-+        val behind = fog.beginRecording(width, height)
++        val behind = fog.beginRecording(across, down)
 +        try {
++            behind.scale(1f / less, 1f / less)
 +            val paper = AngelWallpaper.shader
 +            if (paper == null) behind.drawColor(0xFF6E7A8A.toInt())
 +            else {
@@ -11787,7 +11822,10 @@ index 0000000..9b91568
 +        } finally {
 +            fog.endRecording()
 +        }
++        canvas.save()
++        canvas.scale(less.toFloat(), less.toFloat())
 +        canvas.drawRenderNode(fog)
++        canvas.restore()
 +    }
 +
 +    private inline fun home(block: (View) -> Unit) {
