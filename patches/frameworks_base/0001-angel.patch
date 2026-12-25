@@ -732,10 +732,10 @@ index 9e54deeb0a45..54850bca38d5 100644
      override fun preparePreCommitClosingRectMovement(swipeEdge: Int) {
          startClosingRect.set(backAnimRect)
 diff --git a/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashScreenExitAnimation.java b/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashScreenExitAnimation.java
-index 42b8b73cfb80..2a6fe17a80f6 100644
+index 42b8b73cfb80..4b03bd409040 100644
 --- a/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashScreenExitAnimation.java
 +++ b/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashScreenExitAnimation.java
-@@ -92,10 +92,13 @@ public class SplashScreenExitAnimation implements Animator.AnimatorListener {
+@@ -92,17 +92,51 @@ public class SplashScreenExitAnimation implements Animator.AnimatorListener {
                      R.integer.starting_window_app_reveal_anim_delay);
              mIconStartAlpha = iconView.getAlpha();
          }
@@ -752,6 +752,44 @@ index 42b8b73cfb80..2a6fe17a80f6 100644
          mAnimationDuration = Math.max(mIconFadeOutDuration, mAppRevealDelay + mAppRevealDuration);
          mMainWindowShiftLength = mainWindowShiftLength;
          mFinishCallback = handleFinish;
+         mTransactionPool = pool;
+     }
+ 
++    /**
++     * The first frame of the app may still be on its way when the splash screen fades, and the home
++     * screen would be seen through. The same ground stays behind the app until then.
++     */
++    private void angelGround() {
++        if (mAnimationType != SplashScreenExitAnimationUtils.TYPE_FADE_OUT
++                || mFirstWindowSurface == null || !mFirstWindowSurface.isValid()
++                || mFirstWindowFrame.isEmpty()) {
++            return;
++        }
++        final int color = mSplashScreenView.getInitBackgroundColor();
++        final SurfaceControl ground = new SurfaceControl.Builder().setName("AngelGround")
++                .setParent(mFirstWindowSurface).setColorLayer()
++                .setCallsite("SplashScreenExitAnimation").build();
++        final SurfaceControl.Transaction t = mTransactionPool.acquire();
++        t.setColor(ground, new float[] {android.graphics.Color.red(color) / 255f,
++                        android.graphics.Color.green(color) / 255f,
++                        android.graphics.Color.blue(color) / 255f})
++                .setWindowCrop(ground, mFirstWindowFrame.width(), mFirstWindowFrame.height())
++                .setLayer(ground, -1)
++                .show(ground)
++                .apply();
++        mTransactionPool.release(t);
++        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
++            final SurfaceControl.Transaction end = mTransactionPool.acquire();
++            end.remove(ground).apply();
++            mTransactionPool.release(end);
++        }, 1500);
++    }
++
+     void startAnimations() {
++        angelGround();
+         SplashScreenExitAnimationUtils.startAnimations(mAnimationType, mSplashScreenView,
+                 mFirstWindowSurface, mMainWindowShiftLength, mTransactionPool, mFirstWindowFrame,
+                 mAnimationDuration, mIconFadeOutDuration, mIconStartAlpha, mBrandingStartAlpha,
 diff --git a/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashscreenContentDrawer.java b/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashscreenContentDrawer.java
 index e6ac5ca64c8f..6961a77aa76e 100644
 --- a/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashscreenContentDrawer.java
@@ -3125,6 +3163,21 @@ index cd3198c8edf3..c66fe0b00d88 100644
      <!-- Internet Dialog -->
      <style name="InternetDialog">
          <item name="android:layout_width">wrap_content</item>
+diff --git a/packages/SystemUI/shared/src/com/android/systemui/shared/recents/ISystemUiProxy.aidl b/packages/SystemUI/shared/src/com/android/systemui/shared/recents/ISystemUiProxy.aidl
+index 0f370f71f394..72bebf56041c 100644
+--- a/packages/SystemUI/shared/src/com/android/systemui/shared/recents/ISystemUiProxy.aidl
++++ b/packages/SystemUI/shared/src/com/android/systemui/shared/recents/ISystemUiProxy.aidl
+@@ -212,5 +212,10 @@ interface ISystemUiProxy {
+      */
+     oneway void onSleepEvent(in MotionEvent event) = 63;
+ 
++    /**
++     * The status bar as it is if [what] is 0, or whether a window covers it, 1, or not, 2.
++     */
++    Bitmap angelBar(int what) = 9009;
++
+     // Next id = 64
+ }
 diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardPINView.java b/packages/SystemUI/src/com/android/keyguard/KeyguardPINView.java
 index 4bfb3b30fe76..9990ebf50e22 100644
 --- a/packages/SystemUI/src/com/android/keyguard/KeyguardPINView.java
@@ -3282,21 +3335,44 @@ index 22d119a2cb28..81029a14e678 100644
  
      /**
 diff --git a/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java b/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java
-index 3ea5bb0ee46d..f6e423d0bea1 100644
+index 3ea5bb0ee46d..14d52ab393bd 100644
 --- a/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java
 +++ b/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java
-@@ -429,6 +429,7 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
+@@ -427,8 +427,22 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
+             });
+         }
  
++        @Override
++        public android.graphics.Bitmap angelBar(int what) {
++            return com.android.systemui.angel.AngelPanel.bar(what);
++        }
++
          @Override
          public void onOverviewShown(int displayId) {
++            if (displayId == Integer.MIN_VALUE) {
++                com.android.systemui.angel.AngelPanel.smear(true);
++                return;
++            }
++            if (displayId < 0) {
++                com.android.systemui.angel.AngelPanel.carry(-1 - displayId);
++                return;
++            }
 +            com.android.systemui.angel.AngelPanel.recents(true);
              if (!betterDeskDeactivationInRecentsTransition()) return;
              verifyCallerAndClearCallingIdentityPostMain("onOverviewShown", () -> {
                  for (int i = mConnectionCallbacks.size() - 1; i >= 0; --i) {
-@@ -440,6 +441,7 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
+@@ -440,6 +454,15 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
  
          @Override
          public void onOverviewHidden(int displayId) {
++            if (displayId == Integer.MIN_VALUE) {
++                com.android.systemui.angel.AngelPanel.smear(false);
++                return;
++            }
++            if (displayId < 0) {
++                com.android.systemui.angel.AngelPanel.carry(-1);
++                return;
++            }
 +            com.android.systemui.angel.AngelPanel.recents(false);
              if (!betterDeskDeactivationInRecentsTransition()) return;
              verifyCallerAndClearCallingIdentityPostMain("onOverviewHidden", () -> {
@@ -4125,7 +4201,7 @@ index 8499653bf93e..8cc473a1ee58 100644
          val visibleActions =
              actions.filter {
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
-index 90f9eeb1868e..7064224b7ed2 100644
+index 90f9eeb1868e..a0f853c97ad6 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 +++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 @@ -99,6 +99,7 @@ import com.android.keyguard.KeyguardUnfoldTransition;
@@ -4196,7 +4272,7 @@ index 90f9eeb1868e..7064224b7ed2 100644
  
      private void onTrackingStopped(boolean expand) {
          mShadeRepository.setLegacyShadeTracking(false);
-+        AngelPanel.letGo();
++        AngelPanel.letGo(expand);
  
          updateExpansionAndVisibility();
          if (expand) {
@@ -4401,7 +4477,7 @@ index 3f71cf2607ed..383eb69e97f8 100644
              return true
          }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt b/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt
-index 65c933463bfc..ac1e89b2aaeb 100644
+index 65c933463bfc..1b9bc342a875 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt
 @@ -39,6 +39,7 @@ import com.android.systemui.Dumpable
@@ -4423,7 +4499,18 @@ index 65c933463bfc..ac1e89b2aaeb 100644
          combinedBlur = max(combinedBlur, blurUtils.blurRadiusOfRatio(transitionToFullShadeProgress))
          var shadeRadius = max(combinedBlur, wakeAndUnlockBlurRadius)
  
-@@ -671,6 +676,11 @@ constructor(
+@@ -345,7 +350,9 @@ constructor(
+         1.0f - zoomOutProgress * getPushbackScale(isHomeFocused)
+ 
+     private fun getPushbackScale(isHomeFocused: Boolean): Float =
+-        if (isHomeFocused) PUSHBACK_SCALE_FOR_LAUNCHER else PUSHBACK_SCALE_FOR_APP
++        // What is behind the panels of iOS goes out of focus without moving.
++        if (com.android.systemui.angel.AngelPanel.isWorn()) 0f
++        else if (isHomeFocused) PUSHBACK_SCALE_FOR_LAUNCHER else PUSHBACK_SCALE_FOR_APP
+ 
+     /** Callback that updates the window blur value and is called only once per frame. */
+     @VisibleForTesting
+@@ -671,6 +678,11 @@ constructor(
                  0f
              }
  
@@ -4435,7 +4522,7 @@ index 65c933463bfc..ac1e89b2aaeb 100644
          shadeAnimation.setStartVelocity(velocity)
          shadeAnimation.animateTo(blurUtils.blurRadiusOfRatio(targetBlurNormalized).toInt())
      }
-@@ -715,6 +725,8 @@ constructor(
+@@ -715,6 +727,8 @@ constructor(
       */
      private fun shouldApplyShadeBlur(): Boolean {
          val state = statusBarStateController.state
@@ -4740,7 +4827,7 @@ index 396476ca5459..8e6edcc739b2 100644
              .logDiffsForTable(
                  tableLogBuffer = tableLogger,
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/binder/HomeStatusBarViewBinder.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/binder/HomeStatusBarViewBinder.kt
-index dc70408bf5b6..28e690bee63c 100644
+index dc70408bf5b6..b1f710471211 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/binder/HomeStatusBarViewBinder.kt
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/binder/HomeStatusBarViewBinder.kt
 @@ -31,6 +31,7 @@ import androidx.core.view.isVisible
@@ -4767,15 +4854,36 @@ index dc70408bf5b6..28e690bee63c 100644
                      }
                  }
  
-@@ -515,9 +523,9 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
+@@ -479,6 +487,7 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
+ 
+     // See CollapsedStatusBarFragment#hide.
+     private fun View.hide(state: Int = View.INVISIBLE, shouldAnimateChange: Boolean) {
++        AngelPanel.forget(this)
+         animate().cancel()
+ 
+         if (
+@@ -509,15 +518,22 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
+             return
+         }
+         visibility = View.VISIBLE
++        val ios = AngelPanel.hidesPlayer(context)
++        if (ios && AngelPanel.isGoing) {
++            // The battery of the grid comes up to its place, and the icons take over next to it.
++            AngelPanel.bring(this, id == R.id.status_bar_end_side_content)
++            return
++        }
++        AngelPanel.forget(this)
+         if (!shouldAnimateChange) {
+             alpha = 1f
+             return
          }
          animate()
              .alpha(1f)
 -            .setDuration(FADE_IN_DURATION.toLong())
-+            .setDuration(if (AngelPanel.hidesPlayer(context)) 110L else FADE_IN_DURATION.toLong())
++            .setDuration(if (ios) 110L else FADE_IN_DURATION.toLong())
              .setInterpolator(Interpolators.ALPHA_IN)
 -            .setStartDelay(FADE_IN_DELAY.toLong())
-+            .setStartDelay(if (AngelPanel.hidesPlayer(context)) 0L else FADE_IN_DELAY.toLong())
++            .setStartDelay(if (ios) 0L else FADE_IN_DELAY.toLong())
              // We need to clean up any pending end action from animateHide if we call both hide and
              // show in the same frame before the animation actually gets started.
              // cancel() doesn't really remove the end action.

@@ -11,7 +11,7 @@ index 384a217..84c433f 100644
      <uses-permission android:name="android.permission.BIND_APPWIDGET" />
      <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
 diff --git a/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java b/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
-index 4fe7c2c..33997af 100644
+index 4fe7c2c..281ad6b 100644
 --- a/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
 +++ b/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
 @@ -61,6 +61,7 @@ import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
@@ -73,7 +73,7 @@ index 4fe7c2c..33997af 100644
  
          AnimatorSet animatorSet = new AnimatorSet();
          ValueAnimator appAnimator = ValueAnimator.ofFloat(0, 1);
-@@ -945,9 +958,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -945,9 +958,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                  if (taskbarInteractor != null) {
                      taskbarInteractor.showEduOnAppLaunch();
                  }
@@ -82,10 +82,11 @@ index 4fe7c2c..33997af 100644
                      resetScrim(surfaceApplier, scrimLayer);
                  }
 +                if (ios) setBehind(0f);
++                if (picture != null) picture.done();
                  openingSurfaces.release();
              }
  
-@@ -957,7 +971,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -957,7 +972,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
          });
  
          final float initialWindowRadius = supportsRoundedCornersOnWindows(mLauncher.getResources())
@@ -95,7 +96,7 @@ index 4fe7c2c..33997af 100644
                  : 0f;
          final float finalShadowRadius = appTargetsAreTranslucent ? 0 : mMaxShadowRadius;
  
-@@ -972,7 +987,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -972,7 +988,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                              APP_LAUNCH_DURATION));
  
              FloatProp mWindowRadius =
@@ -104,7 +105,7 @@ index 4fe7c2c..33997af 100644
              FloatProp mShadowRadius = new FloatProp(0, finalShadowRadius);
  
              FloatProp mCropRectCenterX = new FloatProp(prop.cropCenterXStart, prop.cropCenterXEnd);
-@@ -987,8 +1002,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -987,8 +1003,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                      NAV_FADE_IN_INTERPOLATOR, ANIMATION_DELAY_NAV_FADE_IN,
                      ANIMATION_NAV_FADE_IN_DURATION, APP_LAUNCH_DURATION));
  
@@ -118,7 +119,7 @@ index 4fe7c2c..33997af 100644
  
              @Override
              public void onUpdate(float percent, boolean initOnly) {
-@@ -1096,11 +1114,24 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -1096,11 +1115,24 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                              matrix.postTranslate(windowTransX0, windowTransY0);
                          }
  
@@ -145,7 +146,7 @@ index 4fe7c2c..33997af 100644
                                  .setCornerRadius(mWindowRadius.value)
                                  .setShadowRadius(mShadowRadius.value);
                      } else if (AnimatedSurfaceUtils.isClosing(surface)) {
-@@ -1140,7 +1171,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -1140,7 +1172,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                      }
                  }
  
@@ -155,7 +156,7 @@ index 4fe7c2c..33997af 100644
                      SurfaceProperties builder = transaction.forSurface(scrimLayer);
                      builder.setAlpha(mBlurScrimAlpha.value);
                      builder.setBackgroundBlurRadius((int) mBlurRadius.value);
-@@ -1192,7 +1224,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -1192,7 +1225,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                      FloatingWidgetView.getDefaultBackgroundColor(mLauncher, openingSurface);
          }
  
@@ -164,7 +165,7 @@ index 4fe7c2c..33997af 100644
          final FloatingWidgetView floatingView = FloatingWidgetView.getFloatingWidgetView(mLauncher,
                  v, widgetBackgroundBounds,
                  new Size(windowTargetBounds.width(), windowTargetBounds.height()),
-@@ -1215,7 +1247,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -1215,7 +1248,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
          appAnimator.addListener(new AnimatorListenerAdapter() {
              @Override
              public void onAnimationEnd(Animator animation) {
@@ -173,7 +174,7 @@ index 4fe7c2c..33997af 100644
                      resetScrim(surfaceApplier, scrimLayer);
                  }
                  openingSurfaces.release();
-@@ -1297,7 +1329,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -1297,7 +1330,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                      }
                  }
  
@@ -182,7 +183,7 @@ index 4fe7c2c..33997af 100644
                      SurfaceProperties builder = transaction.forSurface(scrimLayer);
                      builder.setAlpha(percent * scrimAlpha);
                      builder.setBackgroundBlurRadius((int) (percent * mMaxBlurRadius));
-@@ -1317,9 +1349,28 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -1317,9 +1350,28 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
          return animatorSet;
      }
  
@@ -212,7 +213,7 @@ index 4fe7c2c..33997af 100644
              return null;
          }
  
-@@ -1362,6 +1413,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -1362,6 +1414,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      }
  
      private float getScrimAlpha() {
@@ -220,7 +221,7 @@ index 4fe7c2c..33997af 100644
          return Utilities.isDarkTheme(mLauncher) ? MAX_SCRIM_ALPHA_DARK : MAX_SCRIM_ALPHA_LIGHT;
      }
  
-@@ -1756,17 +1808,31 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+@@ -1756,17 +1809,31 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
              // FloatingIconView can be seen morphing into the icon shape.
              final float windowAlphaThreshold = 1f - SHAPE_PROGRESS_DURATION;
  
@@ -379,11 +380,25 @@ index 4c543a4..f888aee 100644
          val stateManager = launcher.stateManager
          val targetState = stateManager.targetState ?: stateManager.state
          // Only blur workspace if the current state wants to blur based on the target state.
+diff --git a/quickstep/src/com/android/launcher3/taskbar/StashedHandleView.java b/quickstep/src/com/android/launcher3/taskbar/StashedHandleView.java
+index caf3320..efe0614 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/StashedHandleView.java
++++ b/quickstep/src/com/android/launcher3/taskbar/StashedHandleView.java
+@@ -100,6 +100,9 @@ public class StashedHandleView extends View {
+             return;
+         }
+         int newColor = isRegionDark ? mStashedHandleLightColor : mStashedHandleDarkColor;
++        if (com.android.launcher3.angel.AngelIos.isOn(getContext())) {
++            newColor = isRegionDark ? android.graphics.Color.WHITE : android.graphics.Color.BLACK;
++        }
+         mIsRegionDark = isRegionDark;
+         if (mColorChangeAnim != null) {
+             mColorChangeAnim.cancel();
 diff --git a/quickstep/src/com/android/launcher3/taskbar/StashedHandleViewController.java b/quickstep/src/com/android/launcher3/taskbar/StashedHandleViewController.java
-index 2bb3ae3..65a5efe 100644
+index 2bb3ae3..6795046 100644
 --- a/quickstep/src/com/android/launcher3/taskbar/StashedHandleViewController.java
 +++ b/quickstep/src/com/android/launcher3/taskbar/StashedHandleViewController.java
-@@ -73,7 +73,32 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
+@@ -73,7 +73,51 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
      public static final int ALPHA_INDEX_NUDGED = 4;
      public static final int ALPHA_INDEX_ALL_SET_TRANSITION = 5;
      public static final int ALPHA_INDEX_CUEBAR_HIDDEN = 6;
@@ -404,10 +419,29 @@ index 2bb3ae3..65a5efe 100644
 +    }
 +
 +    private static boolean sAngelHome;
++    private static boolean sAngelFlies;
++
++    /** The app goes home, or to be one of the open ones, with the bar on it. */
++    public static void angelFly() {
++        sAngelFlies = true;
++    }
++
++    /** The app is already its icon, and the bar goes back to its window without being seen. */
++    public static void angelLand() {
++        if (!sAngelFlies) return;
++        sAngelFlies = false;
++        sAngelHome = true;
++        StashedHandleViewController current = sAngelCurrent.get();
++        if (current == null) return;
++        current.mTaskbarStashedHandleAlpha.get(ALPHA_INDEX_ANGEL_HOME).setValue(0);
++    }
 +
 +    /** With the theme of iOS there is no bar at the home screen, as there is nowhere to go from it. */
 +    public static void angelHome(boolean home) {
 +        sAngelHome = home;
++        // It goes to its icon with the app, and there it is told.
++        if (home && sAngelFlies) return;
++        if (!home) sAngelFlies = false;
 +        StashedHandleViewController current = sAngelCurrent.get();
 +        if (current == null) return;
 +        current.mStashedHandleView.post(() -> current.mTaskbarStashedHandleAlpha
@@ -417,7 +451,16 @@ index 2bb3ae3..65a5efe 100644
  
      // Values for long press animations, picked to most closely match navbar spec.
      private static final float SCALE_TOUCH_ANIMATION_SHRINK = 0.85f;
-@@ -128,6 +153,8 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
+@@ -92,7 +136,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
+     private final LauncherPrefs mPrefs;
+     private final StashedHandleView mStashedHandleView;
+     private int mStashedHandleWidth;
+-    private final int mStashedHandleHeight;
++    private int mStashedHandleHeight;
+     @Nullable
+     private RegionSamplingHelper mRegionSamplingHelper;
+     private final MultiValueAlpha mTaskbarStashedHandleAlpha;
+@@ -128,6 +172,8 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
          mPrefs = LauncherPrefs.get(activity);
          mStashedHandleView = stashedHandleView;
          mTaskbarStashedHandleAlpha = new MultiValueAlpha(mStashedHandleView, NUM_ALPHA_CHANNELS);
@@ -426,12 +469,30 @@ index 2bb3ae3..65a5efe 100644
          mTaskbarStashedHandleAlpha.setUpdateVisibility(true);
          mStashedHandleView.updateHandleColor(
                  mPrefs.get(STASHED_HANDLE_REGION_IS_DARK), false /* animate */);
+@@ -160,7 +206,16 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
+                 activity.isPhoneGestureNavMode() ? 1 : 0);
+         mTaskbarStashedHandleHintScale.updateValue(1f);
+ 
+-        final int stashedTaskbarHeight = mControllers.taskbarStashController.getStashedHeight();
++        // The one of an iPhone is longer, and its middle is 10.5 dp from the bottom.
++        final boolean ios = com.android.launcher3.angel.AngelIos.isOn(activity)
++                && activity.isPhoneGestureNavMode();
++        final float dp = resources.getDisplayMetrics().density;
++        if (ios) {
++            mStashedHandleWidth = Math.round(139 * dp);
++            mStashedHandleHeight = Math.round(5 * dp);
++        }
++        final int stashedTaskbarHeight = ios ? Math.round(21 * dp)
++                : mControllers.taskbarStashController.getStashedHeight();
+         mStashedHandleView.setOutlineProvider(new ViewOutlineProvider() {
+             @Override
+             public void getOutline(View view, Outline outline) {
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/AngelCard.kt b/quickstep/src/com/android/launcher3/uioverrides/AngelCard.kt
 new file mode 100644
-index 0000000..a30f37f
+index 0000000..f664d30
 --- /dev/null
 +++ b/quickstep/src/com/android/launcher3/uioverrides/AngelCard.kt
-@@ -0,0 +1,192 @@
+@@ -0,0 +1,196 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -469,6 +530,9 @@ index 0000000..a30f37f
 +    private val recents: RecentsView<*, *> = launcher.getOverviewPanel()
 +    private val card = middle()
 +    private var room = 0f
++
++    /** Taken while the finger is still on it, as letting go is no time to stop. */
++    private var ready: Bitmap? = null
 +
 +    /** The one that is in front, which is the nearest one to the middle of the screen. */
 +    private fun middle(): TaskView? {
@@ -511,6 +575,7 @@ index 0000000..a30f37f
 +            card?.animateToIconScale = 1f - 0.05f * eased
 +        }
 +        builder.add(pull)
++        ready = card?.let { photograph(it) }
 +    }
 +
 +    /** Whether it can fly. Then it is already doing so. */
@@ -525,7 +590,7 @@ index 0000000..a30f37f
 +            return false
 +        }
 +        val from = Rect().also { card.getThumbnailBounds(it, true) }
-+        val picture = photograph(card) ?: return false
++        val picture = ready ?: photograph(card) ?: return false
 +        if (from.isEmpty) return false
 +
 +        val target = RectF()
@@ -626,10 +691,10 @@ index 0000000..a30f37f
 +}
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/AngelPicture.kt b/quickstep/src/com/android/launcher3/uioverrides/AngelPicture.kt
 new file mode 100644
-index 0000000..cb5980e
+index 0000000..bc31348
 --- /dev/null
 +++ b/quickstep/src/com/android/launcher3/uioverrides/AngelPicture.kt
-@@ -0,0 +1,139 @@
+@@ -0,0 +1,249 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -639,7 +704,9 @@ index 0000000..cb5980e
 +
 +import android.graphics.Bitmap
 +import android.graphics.Canvas
++import android.graphics.Color
 +import android.graphics.Paint
++import android.graphics.Picture
 +import android.graphics.Rect
 +import android.graphics.RectF
 +import android.os.SystemClock
@@ -647,6 +714,7 @@ index 0000000..cb5980e
 +import android.view.SurfaceControl
 +import android.window.ScreenCaptureInternal
 +import com.android.launcher3.util.Executors.MAIN_EXECUTOR
++import com.android.launcher3.util.Executors.THREAD_POOL_EXECUTOR
 +import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
 +import com.android.launcher3.views.ClipIconView
 +import com.android.launcher3.views.FloatingIconView
@@ -671,6 +739,50 @@ index 0000000..cb5980e
 +    private var high = 0f
 +    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 +
++    private val density = floating.resources.displayMetrics.density
++    private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0 }
++    private val status = Paint(Paint.FILTER_BITMAP_FLAG).apply { color = 0 }
++    private val seen = if (opens) 1f else AngelStatus.kept
++    private var covers = false
++
++    /** The home bar is a part of the app that opens: white, or black where the app is light. */
++    private fun homeBar(): Rect {
++        val middle = area.height() - (BAR_PLACE * density).toInt()
++        val half = (BAR_WIDE * density / 2).toInt()
++        val thick = (BAR_THICK * density).toInt()
++        return Rect(area.centerX() - half, middle - thick, area.centerX() + half, middle + thick)
++    }
++
++    /** Where the hour is, which is enough to know what is under the whole status bar. */
++    private fun clock() =
++        Rect(area.width() / 20, (8 * density).toInt(), area.width() / 4, (28 * density).toInt())
++
++    /** The colours of both bars, from the light that is under them. */
++    private fun inks(window: SurfaceControl): IntArray? =
++        try {
++            ScreenCaptureInternal.captureLayers(
++                    ScreenCaptureInternal.LayerCaptureArgs.Builder(window)
++                        .setSourceCrop(area)
++                        .setFrameScale(SMALL)
++                        .build()
++                )
++                ?.asBitmap()
++                ?.copy(Bitmap.Config.ARGB_8888, false)
++                ?.let { intArrayOf(inkOver(it, homeBar()), inkOver(it, clock())) }
++        } catch (e: RuntimeException) {
++            Log.w("AngelPicture", "What is under a bar is not known", e)
++            null
++        }
++
++    private fun inkOver(small: Bitmap, place: Rect): Int {
++        val y = (place.exactCenterY() * SMALL).toInt().coerceIn(0, small.height - 1)
++        val from = (place.left * SMALL).toInt().coerceIn(0, small.width - 1)
++        val to = (place.right * SMALL).toInt().coerceIn(from + 1, small.width)
++        var light = 0f
++        for (x in from until to) light += Color.luminance(small.getPixel(x, y))
++        return if (light / (to - from) > 0.4f) Color.BLACK else Color.WHITE
++    }
++
 +    /** How much of the picture is seen over the icon, from 0 to 255. */
 +    @JvmField var drawn = 0
 +
@@ -685,14 +797,45 @@ index 0000000..cb5980e
 +    init {
 +        // Whoever gave it may let it go before.
 +        val own = SurfaceControl(window, "AngelPicture")
++        val other = SurfaceControl(window, "AngelPicture")
 +        UI_HELPER_EXECUTOR.execute {
-+            val picture = take(own)
++            var picture = take(own)
++            var tries = 0
++            // An app that was not there may have nothing to show yet, not even its ground.
++            while (picture != null && isEmpty(picture) && tries++ < TRIES) {
++                SystemClock.sleep(FRAME)
++                picture = take(own)
++            }
++            if (picture != null && isEmpty(picture)) picture = null
 +            own.release()
 +            MAIN_EXECUTOR.execute {
 +                bitmap = picture
 +                if (picture == null) failed = true
 +            }
 +        }
++        // At the same time, as the bars are there from the first frame.
++        THREAD_POOL_EXECUTOR.execute {
++            val found = inks(other)
++            other.release()
++            if (found != null) {
++                MAIN_EXECUTOR.execute {
++                    // The one that closes already has its home bar in the picture.
++                    if (opens) bar.color = found[0]
++                    status.color = found[1]
++                }
++            }
++        }
++    }
++
++    /** Only its middle is brought from the graphics memory. */
++    private fun isEmpty(shot: Bitmap): Boolean {
++        val dot = Picture()
++        val x = shot.width / 2
++        val y = shot.height / 2
++        dot.beginRecording(1, 1).drawBitmap(shot, Rect(x, y, x + 1, y + 1), Rect(0, 0, 1, 1), null)
++        dot.endRecording()
++        val seen = Bitmap.createBitmap(dot, 1, 1, Bitmap.Config.HARDWARE)
++        return Color.alpha(seen.copy(Bitmap.Config.ARGB_8888, false).getPixel(0, 0)) < 255
 +    }
 +
 +    private fun take(window: SurfaceControl): Bitmap? =
@@ -740,7 +883,17 @@ index 0000000..cb5980e
 +        val born = if (opens && !late) ((now - came) / BIRTH).coerceIn(0f, 1f) else 1f
 +        drawn = (255 * alpha * born).toInt()
 +        left = back
++        if (opens) cover(back <= 0f && rect.top < STATUS * density)
 +    }
++
++    private fun cover(now: Boolean) {
++        if (covers == now) return
++        covers = now
++        AngelStatus.cover(floating.context, now)
++    }
++
++    /** It is over, however it has ended. */
++    fun done() = cover(false)
 +
 +    private fun draw(canvas: Canvas) {
 +        val picture = bitmap ?: return
@@ -748,13 +901,35 @@ index 0000000..cb5980e
 +        val count = canvas.save()
 +        canvas.clipRect(0f, 0f, area.width().toFloat(), high)
 +        canvas.drawBitmap(picture, 0f, 0f, paint)
++        val shape = AngelStatus.shape
++        if (status.color != 0 && seen > 0f && shape != null) {
++            status.alpha = (255 * seen).toInt()
++            canvas.drawBitmap(shape, 0f, 0f, status)
++        }
++        if (bar.color != 0) {
++            val middle = area.height() - BAR_PLACE * density
++            val wide = BAR_WIDE * density / 2
++            val tall = BAR_THICK * density / 2
++            val x = area.width() / 2f
++            canvas.drawRoundRect(x - wide, middle - tall, x + wide, middle + tall, tall, tall, bar)
++        }
 +        canvas.restoreToCount(count)
 +    }
 +
 +    companion object {
++        /** The size of the picture that only tells the light. */
++        private const val SMALL = 0.1f
 +        private const val PATIENCE = 90L
++        private const val TRIES = 12
++        private const val FRAME = 16L
 +        private const val ALONE = 2.2f
 +        private const val BIRTH = 40f
++        /** The status bar of the home is under what comes higher than this. */
++        private const val STATUS = 30f
++        private const val BAR_WIDE = 139f
++        private const val BAR_THICK = 5f
++        /** Its middle from the bottom of the window. */
++        private const val BAR_PLACE = 10.5f
 +
 +        @JvmStatic
 +        fun of(
@@ -769,12 +944,105 @@ index 0000000..cb5980e
 +        }
 +    }
 +}
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/AngelStatus.kt b/quickstep/src/com/android/launcher3/uioverrides/AngelStatus.kt
+new file mode 100644
+index 0000000..2d18a09
+--- /dev/null
++++ b/quickstep/src/com/android/launcher3/uioverrides/AngelStatus.kt
+@@ -0,0 +1,87 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.launcher3.uioverrides
++
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.Color
++import com.android.launcher3.util.Executors.MAIN_EXECUTOR
++import com.android.launcher3.util.Executors.THREAD_POOL_EXECUTOR
++import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
++import com.android.quickstep.SystemUiProxy
++
++/** The shape of the status bar, for the windows that fly with one of their own. */
++object AngelStatus {
++    /** Only how much there is of it, as each app decides if it is light or dark. */
++    @Volatile private var taken: Bitmap? = null
++    @Volatile private var minute = 0L
++
++    /** None if it would tell another time. */
++    @JvmStatic
++    val shape: Bitmap?
++        get() = taken.takeIf { minute == now() }
++
++    /** What a lifted app still had of it when it was let go, from 0 to 1. */
++    @JvmField var kept = 1f
++
++    private fun now() = System.currentTimeMillis() / 60_000
++
++    /**
++     * While the home is still, as it takes a while and nothing that opens can wait for it. [again] is
++     * told how long to wait until the next one: until it is another minute, or a bit if the status
++     * bar was on its way to somewhere.
++     */
++    fun ask(context: Context, again: (Long) -> Unit) {
++        val proxy = SystemUiProxy.INSTANCE.get(context)
++        THREAD_POOL_EXECUTOR.execute {
++            val at = now()
++            val bar = proxy.angelBar(PICTURE)
++            val got = bar?.let(::shapeOf)
++            val good = got != null && at == now()
++            if (good) {
++                taken = got
++                minute = at
++            }
++            val wait = if (good) 60_300 - System.currentTimeMillis() % 60_000 else RETRY
++            MAIN_EXECUTOR.execute { again(wait) }
++        }
++    }
++
++    /** The one of the home is under the window that opens, and it would be seen over it. */
++    @JvmStatic
++    fun cover(context: Context, covered: Boolean) {
++        val proxy = SystemUiProxy.INSTANCE.get(context)
++        UI_HELPER_EXECUTOR.execute { proxy.angelBar(if (covered) COVER else UNCOVER) }
++    }
++
++    /** What is written on the battery is a hole in it, whatever the colour of the rest. */
++    private fun shapeOf(bar: Bitmap): Bitmap? {
++        val wide = bar.width
++        val tall = bar.height
++        val dots = IntArray(wide * tall)
++        bar.getPixels(dots, 0, wide, 0, 0, wide, tall)
++        var light = 0L
++        var seen = 0L
++        for (dot in dots) {
++            val alpha = Color.alpha(dot)
++            light += Color.green(dot).toLong() * alpha
++            seen += alpha
++        }
++        if (seen == 0L) return null
++        val white = light / seen > 127
++        for (i in dots.indices) {
++            val alpha = Color.alpha(dots[i])
++            val much = if (white) Color.green(dots[i]) else 255 - Color.green(dots[i])
++            dots[i] = (alpha * much / 255) shl 24
++        }
++        return Bitmap.createBitmap(dots, wide, tall, Bitmap.Config.ARGB_8888).extractAlpha()
++    }
++
++    private const val RETRY = 700L
++    private const val PICTURE = 0
++    private const val COVER = 1
++    private const val UNCOVER = 2
++}
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt b/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt
 new file mode 100644
-index 0000000..b879dfc
+index 0000000..c7ea717
 --- /dev/null
 +++ b/quickstep/src/com/android/launcher3/uioverrides/AngelUnlock.kt
-@@ -0,0 +1,328 @@
+@@ -0,0 +1,363 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -825,7 +1093,24 @@ index 0000000..b879dfc
 +        register(true)
 +        main.post { launcher.stateManager.addStateListener(states) }
 +        launcher.registerActivityLifecycleCallbacks(life)
++        AngelIos.onSmear =
++            java.util.function.Consumer { on ->
++                val proxy = SystemUiProxy.INSTANCE.get(launcher)
++                if (on) proxy.onOverviewShown(Int.MIN_VALUE) else proxy.onOverviewHidden(Int.MIN_VALUE)
++            }
 +    }
++
++    /** What opens carries a picture of the status bar, and it has to be of this minute. */
++    private val askBar: Runnable =
++        object : Runnable {
++            override fun run() {
++                AngelStatus.ask(launcher) { wait ->
++                    main.removeCallbacks(this)
++                    if (atHome) main.postDelayed(this, wait)
++                }
++            }
++        }
++    private var atHome = false
 +
 +    private val showBar = Runnable { StashedHandleViewController.angelHome(false) }
 +
@@ -839,9 +1124,18 @@ index 0000000..b879dfc
 +
 +            override fun onActivityStarted(activity: Activity) = hide()
 +
-+            override fun onActivityResumed(activity: Activity) = hide()
++            override fun onActivityResumed(activity: Activity) {
++                hide()
++                atHome = true
++                main.removeCallbacks(askBar)
++                main.postDelayed(askBar, SETTLED)
++            }
 +
 +            override fun onActivityPaused(activity: Activity) {
++                // Whatever opens has its own status bar, and it is sharp.
++                AngelIos.smearBar(false)
++                atHome = false
++                main.removeCallbacks(askBar)
 +                main.postDelayed(showBar, BAR_COMES)
 +            }
 +
@@ -880,6 +1174,10 @@ index 0000000..b879dfc
 +            states.onStateTransitionStart(LauncherState.NORMAL)
 +            launcher.stateManager.removeStateListener(states)
 +            launcher.unregisterActivityLifecycleCallbacks(life)
++            AngelIos.smearBar(false)
++            AngelIos.onSmear = null
++            atHome = false
++            main.removeCallbacks(askBar)
 +            main.removeCallbacks(showBar)
 +            showBar.run()
 +        }
@@ -964,6 +1262,8 @@ index 0000000..b879dfc
 +                found += Piece(view, pace, root, middle)
 +            }
 +        }
++        // They pass under the status bar, where the page does not reach.
++        workspace.clipChildren = false
 +        take(workspace.getChildAt(workspace.currentPage) as? CellLayout)
 +        moved = found
 +        // The dock and the search button come from below, in one piece.
@@ -1038,6 +1338,7 @@ index 0000000..b879dfc
 +        moved = emptyList()
 +        below.forEach { it.settle() }
 +        below = emptyList()
++        launcher.workspace?.clipChildren = true
 +    }
 +
 +    private val controller =
@@ -1071,7 +1372,9 @@ index 0000000..b879dfc
 +    private companion object {
 +        const val BAR_AWAY = -2
 +        /** From touching an icon until its app is big enough to have a bar, in milliseconds. */
-+        const val BAR_COMES = 250L
++        const val BAR_COMES = 320L
++        /** By then whatever closed has landed, and the home is still. */
++        private const val SETTLED = 900L
 +        const val SECONDS = 1.3f
 +        const val LONGEST_FRAME = 0.036f
 +        const val FADE = 0.07f
@@ -1180,18 +1483,28 @@ index e890b5e..d1071af 100644
                  /* backgroundColor= */ Themes.getAttrColor(launcher, R.attr.overviewScrimColor),
                  /* foregroundColor= */ Color.TRANSPARENT);
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/NavBarToHomeTouchController.java b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/NavBarToHomeTouchController.java
-index b2ec427..2926698 100644
+index b2ec427..1e2f8d9 100644
 --- a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/NavBarToHomeTouchController.java
 +++ b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/NavBarToHomeTouchController.java
-@@ -79,6 +79,7 @@ public class NavBarToHomeTouchController implements TouchController,
+@@ -79,6 +79,8 @@ public class NavBarToHomeTouchController implements TouchController,
      private LauncherState mStartState;
      private LauncherState mEndState = NORMAL;
      private AnimatorPlaybackController mCurrentAnimation;
 +    private com.android.launcher3.uioverrides.AngelCard mAngelCard;
++    private com.android.launcher3.angel.AngelHomeBar mAngelBar;
  
      /**
       * @param cancelSplitRunnable Called when split placeholder view needs to be cancelled.
-@@ -153,10 +154,16 @@ public class NavBarToHomeTouchController implements TouchController,
+@@ -148,15 +150,25 @@ public class NavBarToHomeTouchController implements TouchController,
+     @Override
+     public void onDragStart(boolean start, float startDisplacement) {
+         initCurrentAnimation();
++        if (mAngelBar != null) mAngelBar.sink();
++        mAngelBar = !mStartState.isRecentsViewVisible
++                && com.android.launcher3.angel.AngelIos.isOn(mLauncher)
++                ? new com.android.launcher3.angel.AngelHomeBar(mLauncher.getDragLayer()) : null;
+     }
+ 
      private void initCurrentAnimation() {
          long accuracy = (long) (getShiftRange() * 2);
          final PendingAnimation builder = new PendingAnimation(accuracy);
@@ -1210,7 +1523,22 @@ index b2ec427..2926698 100644
  
              builder.addOnFrameCallback(recentsView::redrawLiveTile);
  
-@@ -199,10 +206,17 @@ public class NavBarToHomeTouchController implements TouchController,
+@@ -187,11 +199,14 @@ public class NavBarToHomeTouchController implements TouchController,
+         displacement = Math.min(0, displacement);
+         float progress = Utilities.getProgress(displacement, 0, getShiftRange());
+         mCurrentAnimation.setPlayFraction(progress);
++        if (mAngelBar != null) mAngelBar.follow(-displacement);
+         return true;
+     }
+ 
+     @Override
+     public void onDragEnd(float velocity) {
++        if (mAngelBar != null) mAngelBar.sink();
++        mAngelBar = null;
+         boolean fling = mSwipeDetector.isFling(velocity);
+         float progress = mCurrentAnimation.getProgressFraction();
+         float interpolatedProgress = PULLBACK_INTERPOLATOR.getInterpolation(progress);
+@@ -199,10 +214,17 @@ public class NavBarToHomeTouchController implements TouchController,
                  || (velocity < 0 && fling);
          if (success) {
              RecentsView recentsView = mLauncher.getOverviewPanel();
@@ -1228,7 +1556,7 @@ index b2ec427..2926698 100644
                      StateManager.StateListener<LauncherState> listener =
                              new StateManager.StateListener<>() {
                                  @Override
-@@ -218,7 +232,7 @@ public class NavBarToHomeTouchController implements TouchController,
+@@ -218,7 +240,7 @@ public class NavBarToHomeTouchController implements TouchController,
                  };
                  InteractionJankMonitorWrapper.begin(recentsView, CUJ_LAUNCHER_RECENTS_TO_HOME);
                  new OverviewToHomeAnim(mLauncher, onReachedHome, mCancelSplitRunnable)
@@ -1237,7 +1565,7 @@ index b2ec427..2926698 100644
              } else {
                  mLauncher.getStateManager().goToState(mEndState, true,
                          new AnimationSuccessListener() {
-@@ -241,7 +255,7 @@ public class NavBarToHomeTouchController implements TouchController,
+@@ -241,7 +263,7 @@ public class NavBarToHomeTouchController implements TouchController,
              }
              AbstractFloatingView topOpenView = AbstractFloatingView.getTopOpenView(mLauncher);
              if (topOpenView != null) {
@@ -1246,7 +1574,7 @@ index b2ec427..2926698 100644
                  // TODO: add to WW log
              }
              TaskUtils.closeSystemWindowsAsync(CLOSE_SYSTEM_WINDOWS_REASON_RECENTS);
-@@ -249,7 +263,10 @@ public class NavBarToHomeTouchController implements TouchController,
+@@ -249,7 +271,10 @@ public class NavBarToHomeTouchController implements TouchController,
              // Quickly return to the state we came from (we didn't move far).
              ValueAnimator anim = mCurrentAnimation.getAnimationPlayer();
              anim.setFloatValues(progress, 0);
@@ -1295,10 +1623,18 @@ index e927d90..9acc26f 100644
              return ALL_APPS;
          }
 diff --git a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
-index afa87a5..7c48d1a 100644
+index afa87a5..e101f4f 100644
 --- a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
 +++ b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
-@@ -111,6 +111,7 @@ import androidx.annotation.UiThread;
+@@ -83,6 +83,7 @@ import android.graphics.PointF;
+ import android.graphics.Rect;
+ import android.graphics.RectF;
+ import android.os.IBinder;
++import android.os.SystemClock;
+ import android.util.Log;
+ import android.util.Pair;
+ import android.util.TimeUtils;
+@@ -111,6 +112,7 @@ import androidx.annotation.UiThread;
  import androidx.annotation.VisibleForTesting;
  
  import com.android.internal.jank.Cuj;
@@ -1306,25 +1642,113 @@ index afa87a5..7c48d1a 100644
  import com.android.launcher3.AbstractFloatingView;
  import com.android.launcher3.DeviceProfile;
  import com.android.launcher3.Flags;
-@@ -1026,10 +1027,17 @@ public abstract class AbsSwipeUpHandler<
+@@ -129,6 +131,7 @@ import com.android.launcher3.logging.StatsLogManager.StatsLogger;
+ import com.android.launcher3.statehandlers.DesktopVisibilityController;
+ import com.android.launcher3.statemanager.BaseState;
+ import com.android.launcher3.statemanager.StatefulContainer;
++import com.android.launcher3.taskbar.StashedHandleViewController;
+ import com.android.launcher3.taskbar.TaskbarInteractor;
+ import com.android.launcher3.taskbar.TaskbarThresholdUtils;
+ import com.android.launcher3.taskbar.customization.TaskbarFeatureEvaluator;
+@@ -696,6 +699,7 @@ public abstract class AbsSwipeUpHandler<
+                 AbstractFloatingView.TYPE_LISTENER);
+ 
+         if (mWasLauncherAlreadyVisible) {
++            mAngelHomeSeen = true;
+             mStateCallback.setState(STATE_LAUNCHER_DRAWN);
+         } else {
+             SafeCloseable traceToken = TraceHelper.INSTANCE.beginAsyncSection("WTS-init");
+@@ -709,6 +713,11 @@ public abstract class AbsSwipeUpHandler<
+                         return;
+                     }
+                     mHandled = true;
++                    // What is being drawn now is on the screen by the next frame.
++                    android.view.Choreographer.getInstance().postFrameCallback(time -> {
++                        mAngelHomeSeen = true;
++                        if (isGestureOngoing()) onCurrentShiftUpdated();
++                    });
+ 
+                     traceToken.close();
+                     dragLayer.post(() ->
+@@ -1026,10 +1035,59 @@ public abstract class AbsSwipeUpHandler<
          }
          updateSysUiFlags(getCurrentShiftValue());
          applyScrollAndTransform();
 +        if (isGestureOngoing() && mRemoteTargetHandles.length == 1) {
 +            AngelIos.dimBehind(mContext, mRemoteTargetHandles[0].getTaskViewSimulator()
 +                    .getCurrentRect().width());
++            carryAngelBar(mRemoteTargetHandles[0].getTaskViewSimulator().getCurrentRect());
 +        }
  
          updateLauncherTransitionProgress();
      }
  
++    /** The home is already on the screen, behind the app. */
++    private boolean mAngelHomeSeen;
++    private long mAngelWaits;
++
++    /** The app does not leave its place until there is a home behind it, or only the wallpaper would be. */
++    private boolean angelWaits() {
++        if (mAngelHomeSeen || !isGestureOngoing()) return false;
++        final long now = SystemClock.uptimeMillis();
++        if (mAngelWaits == 0) mAngelWaits = now;
++        return now - mAngelWaits < 50;
++    }
++
++    private long mAngelLifted;
++    private boolean mAngelCarries;
++
++    /** In the iOS UltraTheme the app takes the status bar with it, which fades on the way. */
++    private void carryAngelBar(RectF window) {
++        if (!AngelIos.isOn(mContext)) return;
++        final long now = SystemClock.uptimeMillis();
++        final int width = mContext.getResources().getDisplayMetrics().widthPixels;
++        final int wide = Math.round(1000 * window.width() / width);
++        if (!mAngelCarries) {
++            if (wide > 995 || mGestureState.getEndTarget() != null) return;
++            mAngelCarries = true;
++            mAngelLifted = now;
++        }
++        // Nothing is left of it after that.
++        if (now - mAngelLifted > 400) return;
++        final int top = Utilities.boundToRange(Math.round(window.top), 0, 4000);
++        SystemUiProxy.INSTANCE.get(mContext).onOverviewShown(
++                -1 - (Utilities.boundToRange(wide, 0, 1000) | top << 10), TAG);
++    }
++
++    private void dropAngelBar() {
++        if (!mAngelCarries) return;
++        mAngelCarries = false;
++        com.android.launcher3.uioverrides.AngelStatus.kept = Utilities.boundToRange(
++                1 - (SystemClock.uptimeMillis() - mAngelLifted) / 240f, 0f, 1f);
++        SystemUiProxy.INSTANCE.get(mContext).onOverviewHidden(-1, TAG);
++    }
++
 +    /** How much the window still is in the finger, in the iOS UltraTheme. */
 +    private float mAngelShare = 1;
 +
      private void updateLauncherTransitionProgress() {
          if (mLauncherTransitionController == null
                  || !canCreateNewOrUpdateExistingLauncherTransitionController()) {
-@@ -1673,6 +1681,13 @@ public abstract class AbsSwipeUpHandler<
+@@ -1307,12 +1365,16 @@ public abstract class AbsSwipeUpHandler<
+         switch (endTarget) {
+             case HOME:
+                 // Early detach the nav bar if endTarget is determined as HOME
+-                if (mRecentsAnimationController != null) {
++                if (AngelIos.isOn(mContext)) {
++                    // The bar is a part of the app until it gets to its icon.
++                    StashedHandleViewController.angelFly();
++                } else if (mRecentsAnimationController != null) {
+                     mRecentsAnimationController.detachNavigationBarFromApp(true);
+                 }
+                 hideDimLayer(/*immediate*/ true);
+                 break;
+             case RECENTS:
++                if (AngelIos.isOn(mContext)) StashedHandleViewController.angelHome(true);
+                 hideDimLayer(/*immediate*/ false);
+                 break;
+             case NEW_TASK:
+@@ -1673,6 +1735,13 @@ public abstract class AbsSwipeUpHandler<
                              new IllegalStateException());
                  }
  
@@ -1338,7 +1762,15 @@ index afa87a5..7c48d1a 100644
                  boolean isScrolling = false;
                  if (mRecentsView.getNextPage() != nearestPage) {
                      // We shouldn't really scroll to the next page when swiping up to recents.
-@@ -2045,7 +2060,16 @@ public abstract class AbsSwipeUpHandler<
+@@ -1821,6 +1890,7 @@ public abstract class AbsSwipeUpHandler<
+     @UiThread
+     private void animateToProgressInternal(float start, float end, long duration,
+             Interpolator interpolator, GestureEndTarget target, PointF velocityPxPerMs) {
++        if (target != RECENTS) dropAngelBar();
+         maybeUpdateRecentsAttachedState();
+ 
+         // If we are transitioning to launcher, then listen for the activity to be restarted while
+@@ -2045,7 +2115,16 @@ public abstract class AbsSwipeUpHandler<
          } else {
              AnimatorSet animatorSet = new AnimatorSet();
              ValueAnimator windowAnim = mCurrentShift.animateToValue(start, end);
@@ -1355,7 +1787,16 @@ index afa87a5..7c48d1a 100644
                  computeRecentsScrollIfInvisible();
              });
              windowAnim.addListener(new AnimationSuccessListener() {
-@@ -2488,6 +2512,8 @@ public abstract class AbsSwipeUpHandler<
+@@ -2451,6 +2530,8 @@ public abstract class AbsSwipeUpHandler<
+     }
+ 
+     private void invalidateHandler() {
++        if (mGestureState.getEndTarget() != RECENTS) dropAngelBar();
++        StashedHandleViewController.angelLand();
+         if (!mContainerInterface.isInLiveTileMode() || mGestureState.getEndTarget() != RECENTS) {
+             mInputConsumerProxy.destroy();
+             mTaskAnimationManager.setLiveTileCleanUpHandler(null);
+@@ -2488,6 +2569,8 @@ public abstract class AbsSwipeUpHandler<
          endLauncherTransitionController();
  
          if (mRecentsView != null) {
@@ -1364,7 +1805,15 @@ index afa87a5..7c48d1a 100644
              mRecentsView.onGestureAnimationEnd();
          }
          if (mGestureAnimationEndCallback != null) {
-@@ -3109,7 +3135,18 @@ public abstract class AbsSwipeUpHandler<
+@@ -2607,6 +2690,7 @@ public abstract class AbsSwipeUpHandler<
+     }
+ 
+     private void finishCurrentTransitionToHome() {
++        StashedHandleViewController.angelLand();
+         if (!hasTargets() || mRecentsAnimationController == null) {
+             // If there are no targets or the animation not started, then there is nothing to finish
+             mStateCallback.setStateOnUiThread(STATE_CURRENT_TASK_FINISHED);
+@@ -3109,7 +3193,18 @@ public abstract class AbsSwipeUpHandler<
              mStartMovingTasks = true;
              startInterceptingTouchesForGesture();
          }
@@ -1383,9 +1832,11 @@ index afa87a5..7c48d1a 100644
              AnimatorControllerWithResistance playbackController =
                      remoteHandle.getPlaybackController();
              if (playbackController != null) {
-@@ -3127,6 +3164,10 @@ public abstract class AbsSwipeUpHandler<
+@@ -3126,7 +3221,12 @@ public abstract class AbsSwipeUpHandler<
+                         transformParams, taskViewSimulator, progress)) {
                      continue;
                  }
++                if (angel && angelWaits()) continue;
                  taskViewSimulator.apply(transformParams);
 +                if (angel && mRecentsView != null) {
 +                    // The cards beside it go along.
@@ -1528,6 +1979,26 @@ index 33c5b0c..cad7947 100644
  
              if (mTargetTaskView == null) {
                  return;
+diff --git a/quickstep/src/com/android/quickstep/SystemUiProxy.kt b/quickstep/src/com/android/quickstep/SystemUiProxy.kt
+index 097c61f..170e58b 100644
+--- a/quickstep/src/com/android/quickstep/SystemUiProxy.kt
++++ b/quickstep/src/com/android/quickstep/SystemUiProxy.kt
+@@ -400,6 +400,15 @@ constructor(
+     private fun unlinkToDeath() =
+         systemUiProxy?.asBinder()?.unlinkToDeath(systemUiProxyDeathRecipient, 0 /* flags */)
+ 
++    /** The status bar as it is now, or whether a window covers it. It waits for the answer. */
++    fun angelBar(what: Int): android.graphics.Bitmap? =
++        try {
++            systemUiProxy?.angelBar(what)
++        } catch (e: android.os.RemoteException) {
++            Log.w(TAG, "Failed call angelBar", e)
++            null
++        }
++
+     fun startScreenPinning(taskId: Int) =
+         executeWithErrorLog({ "Failed call startScreenPinning" }) {
+             systemUiProxy?.startScreenPinning(taskId)
 diff --git a/quickstep/src/com/android/quickstep/util/RecentsAtomicAnimationFactory.kt b/quickstep/src/com/android/quickstep/util/RecentsAtomicAnimationFactory.kt
 index c7cff3a..e2da43a 100644
 --- a/quickstep/src/com/android/quickstep/util/RecentsAtomicAnimationFactory.kt
@@ -1662,7 +2133,7 @@ index 568663f..2ef2b31 100644
              stiffnessX = rp.getFloat(R.dimen.widget_x_stiffness);
              stiffnessY = rp.getFloat(R.dimen.widget_y_stiffness);
 diff --git a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt b/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
-index b138570..1f05a66 100644
+index b138570..17b5553 100644
 --- a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
 +++ b/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
 @@ -40,6 +40,7 @@ import com.android.launcher3.LauncherAnimUtils.VIEW_ALPHA
@@ -1694,7 +2165,7 @@ index b138570..1f05a66 100644
                  workspace.scaleX
              } else {
                  MIN_SIZE
-@@ -144,7 +150,19 @@ class ScalingWorkspaceRevealAnim(
+@@ -144,7 +150,20 @@ class ScalingWorkspaceRevealAnim(
              SCALE_INTERPOLATOR,
          )
  
@@ -1704,18 +2175,19 @@ index b138570..1f05a66 100644
 +            hotseat.alpha = MAX_ALPHA
 +            AngelIos.returning = true
 +            AngelIos.blurHome(launcher, 1f)
-+            val focus = ValueAnimator.ofFloat(1f, 0f)
-+            // Sharp again 0.32 s after the finger leaves the screen.
-+            focus.interpolator = Interpolators.clampToProgress(LINEAR, 0f, 0.32f)
++            val focus = ValueAnimator.ofFloat(0f, SCALE_DURATION_MS / 1000f)
++            focus.interpolator = LINEAR
 +            focus.addUpdateListener {
-+                AngelIos.blurHome(launcher, focus.animatedValue as Float)
++                val time = focus.animatedValue as Float
++                // It gets sharp a bit sooner than it gets here.
++                AngelIos.blurHome(launcher, AngelIos.rest(20f, time), AngelIos.rest(15f, time - 0.02f))
 +            }
 +            animation.add(focus)
 +        } else if (playAlphaReveal) {
              // Fade in quickly at the beginning of the animation, so the content doesn't look like
              // it's popping into existence out of nowhere.
              val fadeClamp = FADE_DURATION_MS.toFloat() / SCALE_DURATION_MS
-@@ -174,8 +192,12 @@ class ScalingWorkspaceRevealAnim(
+@@ -174,8 +193,12 @@ class ScalingWorkspaceRevealAnim(
          if (playBlur) {
              // Match the Wallpaper depth to the rest of the content.
              depthController = (launcher as? QuickstepLauncher)?.depthController
@@ -1724,13 +2196,13 @@ index b138570..1f05a66 100644
 +            // With the theme of iOS the wallpaper gets sharp along with the icons.
 +            transitionConfig.setInterpolator(
 +                StateAnimationConfig.ANIM_DEPTH,
-+                if (ios) Interpolators.clampToProgress(LINEAR, 0f, 0.32f) else SCALE_INTERPOLATOR,
++                if (ios) AngelIos.Spring(SCALE_DURATION_MS / 1000f, 20f) else SCALE_INTERPOLATOR,
 +            )
 +            depthController?.pauseBlursOnWindows(!ios) // Blurring is handled by the scrim layer.
              depthController?.stateDepth?.value = LauncherState.BACKGROUND_APP.getDepth(launcher)
              depthController?.setStateWithAnimation(
                  LauncherState.NORMAL,
-@@ -266,6 +288,11 @@ class ScalingWorkspaceRevealAnim(
+@@ -266,6 +289,11 @@ class ScalingWorkspaceRevealAnim(
                      // itself.
                      workspace.alpha = MAX_ALPHA
                      hotseat.alpha = MAX_ALPHA
@@ -1742,7 +2214,7 @@ index b138570..1f05a66 100644
                      if (!hotseat.isVisible || !workspace.isVisible) {
                          Log.e(
                              TAG,
-@@ -313,7 +340,7 @@ class ScalingWorkspaceRevealAnim(
+@@ -313,7 +341,7 @@ class ScalingWorkspaceRevealAnim(
      }
  
      private fun addBlurLayer() {
@@ -1893,7 +2365,7 @@ index 2b06829..3410c9c 100644
      @IntDef(flag = true, value = {
              DISABLED_SCROLLING,
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
-index 4ca0a11..da680a4 100644
+index 4ca0a11..c7a4184 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsView.java
 +++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
 @@ -144,6 +144,7 @@ import com.android.launcher3.MotionEventsUtils;
@@ -1921,7 +2393,25 @@ index 4ca0a11..da680a4 100644
          mActionsView.updateHiddenFlags(HIDDEN_NO_TASKS, !hasTaskViews());
          // Update flags for 1p/3p launchers
          mActionsView.updateFor3pLauncher(mIs3PLauncher);
-@@ -2143,6 +2147,7 @@ public abstract class RecentsView<
+@@ -1632,6 +1636,17 @@ public abstract class RecentsView<
+                             && !taskView.isBeingDismissed() && isTaskViewVisible(taskView)) {
+                         taskView.launchWithAnimation();
+                     } else {
++                        if (canStartHomeSafely() && mContainer
++                                instanceof com.android.launcher3.uioverrides.QuickstepLauncher l) {
++                            // The card in the middle goes back to its icon, as with the finger.
++                            com.android.launcher3.uioverrides.AngelCard card =
++                                    com.android.launcher3.uioverrides.AngelCard.of(
++                                            l, l.getStateManager().getState());
++                            if (card != null) {
++                                AbstractFloatingView.closeAllOpenViews(l);
++                                card.fly(0f);
++                            }
++                        }
+                         startHome();
+                     }
+                 }
+@@ -2143,6 +2158,7 @@ public abstract class RecentsView<
          mActionsView.updateHiddenFlags(HIDDEN_ACTIONS_IN_MENU,
                  dp.getDeviceProperties().isLargeScreen());
          setPageSpacing(dp.getOverviewProfile().getPageSpacing());
@@ -1929,7 +2419,19 @@ index 4ca0a11..da680a4 100644
  
          // Propagate DeviceProfile change event.
          runActionOnRemoteHandles(
-@@ -3882,6 +3887,66 @@ public abstract class RecentsView<
+@@ -2482,7 +2498,10 @@ public abstract class RecentsView<
+                 }
+             });
+         } finally {
+-            AbstractFloatingView.closeAllOpenViews(mContainer, mContainer.isStarted());
++            // The card that flies to its icon would be taken for one of them.
++            if (!com.android.launcher3.uioverrides.AngelCard.flying) {
++                AbstractFloatingView.closeAllOpenViews(mContainer, mContainer.isStarted());
++            }
+         }
+     }
+ 
+@@ -3882,6 +3901,66 @@ public abstract class RecentsView<
          updatePageOffsets();
      }
  
@@ -1996,7 +2498,7 @@ index 4ca0a11..da680a4 100644
      private void updatePageOffsets() {
          float offset = mAdjacentPageHorizontalOffset;
          float modalOffset = ACCELERATE_0_75.getInterpolation(mTaskModalness);
-@@ -3973,7 +4038,7 @@ public abstract class RecentsView<
+@@ -3973,7 +4052,7 @@ public abstract class RecentsView<
              boolean skipTranslationOffset =
                      i == getRunningTaskIndex() && child instanceof DesktopTaskView;
              float totalTranslationX = (skipTranslationOffset ? 0f : translation) + modalTranslation
@@ -2005,7 +2507,19 @@ index 4ca0a11..da680a4 100644
              if (child instanceof TaskView taskView) {
                  taskView.getPrimaryTaskOffsetTranslationProperty().set(taskView, totalTranslationX);
              } else if (child instanceof ClearAllButton) {
-@@ -5737,6 +5802,9 @@ public abstract class RecentsView<
+@@ -5510,7 +5589,10 @@ public abstract class RecentsView<
+             return;
+         }
+ 
+-        Map<Integer, ThumbnailData> updatedThumbnails = mUtils.screenshotTasks(taskView);
++        // The card that flies already has its picture, and asking for another one stops everything.
++        Map<Integer, ThumbnailData> updatedThumbnails =
++                com.android.launcher3.uioverrides.AngelCard.flying
++                        ? null : mUtils.screenshotTasks(taskView);
+         mHelper.switchToScreenshot(taskView, updatedThumbnails, onFinishRunnable);
+     }
+ 
+@@ -5737,6 +5819,9 @@ public abstract class RecentsView<
      @Override
      protected void onScrollChanged(int l, int t, int oldl, int oldt) {
          super.onScrollChanged(l, t, oldl, oldt);
@@ -3706,6 +4220,72 @@ index 75655bb..71f2941 100644
          Workspace<?> workspace = mContext.getWorkspace();
          IntArray workspaceScreens = workspace.getScreenOrder();
          int screenId;
+diff --git a/src/com/android/launcher3/angel/AngelActions.kt b/src/com/android/launcher3/angel/AngelActions.kt
+new file mode 100644
+index 0000000..b292490
+--- /dev/null
++++ b/src/com/android/launcher3/angel/AngelActions.kt
+@@ -0,0 +1,60 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.launcher3.angel
++
++import android.os.Handler
++import android.os.Looper
++import com.android.launcher3.Launcher
++import com.android.launcher3.LauncherSettings.Favorites
++import com.android.launcher3.model.data.ItemInfo
++import com.android.launcher3.model.data.ItemInfoWithIcon
++import com.android.launcher3.popup.PopupPopulator
++import com.android.launcher3.util.Executors.MODEL_EXECUTOR
++
++/**
++ * The quick actions of an app. The first time they take a while, so they are asked for while the
++ * finger is still making its mind up, and the menu does not have to wait.
++ */
++object AngelActions {
++    private val main = Handler(Looper.getMainLooper())
++    private var asked: ItemInfo? = null
++    private var found: List<ItemInfoWithIcon>? = null
++    private var waiting: ((List<ItemInfoWithIcon>) -> Unit)? = null
++
++    fun ask(launcher: Launcher, info: ItemInfo?) {
++        if (info?.targetComponent == null || info.itemType != Favorites.ITEM_TYPE_APPLICATION) return
++        asked = info
++        found = null
++        waiting = null
++        MODEL_EXECUTOR.handler.postAtFrontOfQueue(
++            PopupPopulator.createUpdateRunnable(
++                launcher,
++                info,
++                main,
++                { actions: List<ItemInfoWithIcon> ->
++                    if (asked === info) {
++                        val wanted = waiting
++                        waiting = null
++                        found = actions
++                        wanted?.invoke(actions)
++                    }
++                },
++            )
++        )
++    }
++
++    /** [use] gets them, at once if they are already here. They are only good for one menu. */
++    fun get(launcher: Launcher, info: ItemInfo, use: (List<ItemInfoWithIcon>) -> Unit) {
++        if (asked !== info) ask(launcher, info)
++        val here = found
++        if (here == null) waiting = { asked = null; use(it) }
++        else {
++            asked = null
++            found = null
++            use(here)
++        }
++    }
++}
 diff --git a/src/com/android/launcher3/angel/AngelAlert.kt b/src/com/android/launcher3/angel/AngelAlert.kt
 new file mode 100644
 index 0000000..b151c70
@@ -5810,10 +6390,10 @@ index 0000000..af81e9f
 +}
 diff --git a/src/com/android/launcher3/angel/AngelFolder.kt b/src/com/android/launcher3/angel/AngelFolder.kt
 new file mode 100644
-index 0000000..9af6b75
+index 0000000..e34eb2b
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelFolder.kt
-@@ -0,0 +1,244 @@
+@@ -0,0 +1,260 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -5853,6 +6433,8 @@ index 0000000..9af6b75
 +class AngelFolder(private val folder: Folder) {
 +    private val density = folder.resources.displayMetrics.density
 +    private val glass = AngelGlass(folder, 0x1AFFFFFF)
++    /** The one of its icon. */
++    private val tile = AngelGlass(folder, 0x33FFFFFF)
 +    private val plate = RectF()
 +    private var title: View? = null
 +    /** From 0, an icon, to 1. */
@@ -5933,20 +6515,30 @@ index 0000000..9af6b75
 +        plate.set(0f, head.toFloat(), folder.width.toFloat(), folder.height.toFloat())
 +        // The corners of the icon are rounder for its size, and become the ones of the plate.
 +        val round = ICON_ROUND * plate.width()
-+        glass.frost(canvas, plate, round + (RADIUS * density - round) * open)
++        val corner = round + (RADIUS * density - round) * open
++        // Near its place it is already the glass of the icon, or it would change at once on arrival.
++        val icon = ((0.35f - open) / 0.3f).coerceIn(0f, 1f)
++        if (icon < 1f) glass.frost(canvas, plate, corner, 1f - icon)
++        val s = folder.scaleX
++        if (icon <= 0f || s <= 0f) return
++        // Its rim is as thick as the one of the icon, whatever the scale.
++        canvas.save()
++        canvas.scale(1 / s, 1 / s)
++        plate.set(plate.left * s, plate.top * s, plate.right * s, plate.bottom * s)
++        tile.draw(canvas, plate, corner * s, icon)
++        canvas.restore()
 +    }
++
++    private var opening = false
 +
 +    /** What is behind goes out of focus and a little further away while the folder is open. */
 +    fun focusHome(amount: Float) {
 +        val launcher = (folder.context as? Launcher) ?: return
 +        // The wallpaper too, and first, as it would leave the icons as the state wants them.
 +        launcher.depthController?.widgetDepth?.value = amount.coerceIn(0f, 1f) * PAPER
-+        AngelIos.blurHome(launcher, amount * 0.6f)
-+        val far = 1 - 0.05f * amount.coerceIn(0f, 1f)
-+        for (view in listOf<View>(launcher.workspace, launcher.hotseat)) {
-+            view.scaleX = far
-+            view.scaleY = far
-+        }
++        AngelIos.blurHome(launcher, amount * 0.68f, amount * 0.44f)
++        // The first frame of the one that opens is also zero.
++        if (amount <= 0f && !opening) AngelIos.smearBar(false)
 +    }
 +
 +    /** From the icon to its place, or back. */
@@ -5998,10 +6590,14 @@ index 0000000..9af6b75
 +                }
 +                addListener(
 +                    object : AnimatorListenerAdapter() {
-+                        override fun onAnimationStart(animation: Animator) =
++                        override fun onAnimationStart(animation: Animator) {
++                            opening = isOpening
 +                            if (isOpening) put(0f, 0f) else put(1f, 1f)
++                            AngelIos.smearBar(isOpening)
++                        }
 +
 +                        override fun onAnimationEnd(animation: Animator) {
++                            opening = false
 +                            open = 1f
 +                            for (app in apps) {
 +                                app.view.translationX = 0f
@@ -6055,6 +6651,106 @@ index 0000000..9af6b75
 +                numRows = 3,
 +                numColumns = 3,
 +            )
++        }
++    }
++}
+diff --git a/src/com/android/launcher3/angel/AngelFrame.kt b/src/com/android/launcher3/angel/AngelFrame.kt
+new file mode 100644
+index 0000000..1471817
+--- /dev/null
++++ b/src/com/android/launcher3/angel/AngelFrame.kt
+@@ -0,0 +1,94 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.launcher3.angel
++
++import android.appwidget.AppWidgetHostView
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.Outline
++import android.graphics.Paint
++import android.text.TextPaint
++import android.text.TextUtils
++import android.view.View
++import android.view.ViewOutlineProvider
++import com.android.launcher3.ShortcutAndWidgetContainer
++import com.android.launcher3.widget.PendingAppWidgetHostView
++
++/**
++ * The widgets of any app have the plate, the corners and the name under them that the ones of the
++ * system bring from home.
++ */
++class AngelFrame private constructor(private val host: AppWidgetHostView) {
++    private val density = host.resources.displayMetrics.density
++    private val name =
++        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
++            color = Color.WHITE
++            textAlign = Paint.Align.CENTER
++            // A paint has a density too.
++            textSize = 12 * this@AngelFrame.density
++            typeface = AngelPlate.font(500)
++        }
++    private val outline =
++        object : ViewOutlineProvider() {
++            override fun getOutline(view: View, outline: Outline) {
++                outline.setRoundRect(0, 0, view.width, view.height, ROUND * density)
++            }
++        }
++
++    init {
++        val side = (SIDE * density).toInt()
++        host.setPadding(side, (TOP * density).toInt(), side, (FOOT * density).toInt())
++    }
++
++    /** What the app sends may be another view each time. */
++    fun clip() {
++        for (i in 0 until host.childCount) {
++            val view = host.getChildAt(i)
++            if (view.outlineProvider === outline) continue
++            view.outlineProvider = outline
++            view.clipToOutline = true
++        }
++    }
++
++    fun draw(canvas: Canvas) {
++        val text = host.appWidgetInfo?.loadAppName() ?: return
++        val room = host.width - 8 * density
++        val fits = TextUtils.ellipsize(text, name, room, TextUtils.TruncateAt.END)
++        val middle = host.height - (FOOT - NAME) * density
++        canvas.drawText(fits, 0, fits.length, host.width / 2f, middle - (name.ascent() + name.descent()) / 2, name)
++    }
++
++    private var app: CharSequence? = null
++
++    private fun android.appwidget.AppWidgetProviderInfo.loadAppName(): CharSequence? {
++        app?.let { return it }
++        val manager = host.context.packageManager
++        return try {
++            manager.getApplicationLabel(manager.getApplicationInfo(provider.packageName, 0))
++        } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
++            loadLabel(manager)
++        }.also { app = it }
++    }
++
++    companion object {
++        private const val SIDE = 4.4f
++        private const val TOP = 4f
++        private const val FOOT = 24.4f
++        /** From the plate to the middle of the name. */
++        private const val NAME = 15.3f
++        private const val ROUND = 27f
++        private const val OWN = "org.theangelos.studio"
++
++        /** None for the ones that already have it, and for what is not on a page. */
++        @JvmStatic
++        fun of(host: AppWidgetHostView): AngelFrame? {
++            val info = host.appWidgetInfo ?: return null
++            if (host is PendingAppWidgetHostView || host.parent !is ShortcutAndWidgetContainer) return null
++            if (info.provider.packageName == OWN || !AngelIos.isOn(host.context)) return null
++            return AngelFrame(host)
 +        }
 +    }
 +}
@@ -7063,10 +7759,10 @@ index 0000000..1d0cea6
 +}
 diff --git a/src/com/android/launcher3/angel/AngelGlass.kt b/src/com/android/launcher3/angel/AngelGlass.kt
 new file mode 100644
-index 0000000..3a817fe
+index 0000000..a726249
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelGlass.kt
-@@ -0,0 +1,403 @@
+@@ -0,0 +1,405 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -7183,7 +7879,9 @@ index 0000000..3a817fe
 +    }
 +
 +    /** Only the light and the edge, for when what is behind is already out of focus. */
-+    fun frost(canvas: Canvas, bounds: RectF, radius: Float) = veil(canvas, bounds, radius, 1f)
++    @JvmOverloads
++    fun frost(canvas: Canvas, bounds: RectF, radius: Float, alpha: Float = 1f) =
++        veil(canvas, bounds, radius, alpha)
 +
 +    private fun veil(canvas: Canvas, bounds: RectF, radius: Float, alpha: Float) {
 +        if (bounds != last) {
@@ -7997,12 +8695,126 @@ index 0000000..5e797c5
 +            }
 +        }
 +}
+diff --git a/src/com/android/launcher3/angel/AngelHomeBar.kt b/src/com/android/launcher3/angel/AngelHomeBar.kt
+new file mode 100644
+index 0000000..d0dd74d
+--- /dev/null
++++ b/src/com/android/launcher3/angel/AngelHomeBar.kt
+@@ -0,0 +1,108 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.launcher3.angel
++
++import android.animation.Animator
++import android.animation.AnimatorListenerAdapter
++import android.animation.ValueAnimator
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.ColorFilter
++import android.graphics.Paint
++import android.graphics.PixelFormat
++import android.graphics.drawable.Drawable
++import android.os.SystemClock
++import android.view.View
++import android.view.animation.LinearInterpolator
++import kotlin.math.exp
++
++/**
++ * The home bar while a swipe closes something that is open over the home screen: it comes with the
++ * finger, rises with it, and once let go it sinks until it is out by the bottom edge.
++ */
++class AngelHomeBar(private val root: View) : Drawable() {
++    private val density = root.resources.displayMetrics.density
++    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
++    private val born = SystemClock.uptimeMillis()
++    private var sinking: ValueAnimator? = null
++    private var gone = false
++
++    /** How far over its place it is, in dp. */
++    private var height = 0f
++
++    init {
++        setBounds(0, 0, root.width, root.height)
++        root.overlay.add(this)
++    }
++
++    /** The finger has gone up this far, in pixels. */
++    fun follow(way: Float) {
++        if (sinking != null || gone) return
++        height = TOP * (1f - 1f / (1f + way.coerceAtLeast(0f) / density / GIVES))
++        root.invalidate()
++    }
++
++    fun sink() {
++        if (sinking != null || gone) return
++        val from = height - OUT
++        sinking =
++            ValueAnimator.ofFloat(0f, LASTS).apply {
++                duration = (LASTS * 1000).toLong()
++                interpolator = LinearInterpolator()
++                addUpdateListener {
++                    val turn = PACE * (it.animatedValue as Float)
++                    height = OUT + from * (1f + turn) * exp(-turn)
++                    root.invalidate()
++                }
++                addListener(
++                    object : AnimatorListenerAdapter() {
++                        override fun onAnimationEnd(animation: Animator) = remove()
++                    }
++                )
++                start()
++            }
++    }
++
++    private fun remove() {
++        gone = true
++        root.overlay.remove(this)
++    }
++
++    override fun draw(canvas: Canvas) {
++        val seen = ((SystemClock.uptimeMillis() - born) / COMES).coerceIn(0f, 1f)
++        if (seen < 1f) root.postInvalidateOnAnimation()
++        ink.alpha = (255 * seen).toInt()
++        val grown = 1f - SHRINKS * (height / FULL).coerceIn(0f, 1f)
++        val wide = WIDTH * density * grown / 2
++        val tall = THICK * density * grown / 2
++        val x = root.width / 2f
++        val y = root.height - (PLACE + height) * density
++        canvas.drawRoundRect(x - wide, y - tall, x + wide, y + tall, tall, tall, ink)
++    }
++
++    override fun setAlpha(alpha: Int) {}
++
++    override fun setColorFilter(filter: ColorFilter?) {}
++
++    @Deprecated("Deprecated in Java")
++    override fun getOpacity() = PixelFormat.TRANSLUCENT
++
++    private companion object {
++        const val WIDTH = 139f
++        const val THICK = 5f
++        /** Its middle from the bottom edge. */
++        const val PLACE = 10.5f
++        const val TOP = 36f
++        const val GIVES = 45f
++        /** Where it is as narrow as it gets, and by how much. */
++        const val FULL = 31.5f
++        const val SHRINKS = 0.1f
++        const val OUT = -13.5f
++        const val PACE = 11f
++        const val LASTS = 0.75f
++        const val COMES = 100f
++    }
++}
 diff --git a/src/com/android/launcher3/angel/AngelIos.kt b/src/com/android/launcher3/angel/AngelIos.kt
 new file mode 100644
-index 0000000..6796738
+index 0000000..f34bf23
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelIos.kt
-@@ -0,0 +1,207 @@
+@@ -0,0 +1,233 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -8145,6 +8957,7 @@ index 0000000..6796738
 +    /** While the home screen comes back, which has a pace of its own. */
 +    @JvmField var returning = false
 +    private var lastRadius = 0
++    private var lastFar = 0f
 +
 +    /** How far the home screen is, behind an app that moves or the switcher. */
 +    @JvmStatic
@@ -8152,7 +8965,7 @@ index 0000000..6796738
 +        if (returning || launcher.workspace == null) return
 +        if (dim > 0f && depth < lastDepth) setDim(launcher, dim * depth / lastDepth)
 +        lastDepth = depth
-+        if (isOn(launcher)) blurHome(launcher, depth) else if (lastRadius != 0) blurHome(launcher, 0f)
++        if (isOn(launcher)) blurHome(launcher, depth / BEHIND) else if (lastRadius != 0) blurHome(launcher, 0f)
 +    }
 +
 +    /** How dark the home screen gets behind an app that covers it all. */
@@ -8176,26 +8989,51 @@ index 0000000..6796738
 +        launcher.findViewById<ScrimView>(R.id.scrim_view)?.setAngelDim(amount)
 +    }
 +
-+    /** What the home screen shrinks when it is out of focus. */
-+    private const val FAR = 0.04f
++    /** What the home screen shrinks when it is out of focus, and what the dock does. */
++    private const val FAR = 0.055f
++    private const val FAR_DOCK = 0.036f
++
++    /** The depth of the home screen behind an app. */
++    private const val BEHIND = 0.7f
++
++    /** What is left of the way after [seconds] for a spring that does not go past its place. */
++    @JvmStatic
++    fun rest(speed: Float, seconds: Float): Float {
++        val x = speed * seconds.coerceAtLeast(0f)
++        return (1f + x) * exp(-x)
++    }
 +
 +    /** Takes everything on the home screen out of focus and a little away, from 0 to 1. The wallpaper stays. */
 +    @JvmStatic
-+    fun blurHome(launcher: Launcher, amount: Float) {
++    @JvmOverloads
++    fun blurHome(launcher: Launcher, amount: Float, away: Float = amount) {
 +        val radius =
-+            (amount.coerceIn(0f, 1f) * 22 * launcher.resources.displayMetrics.density).roundToInt()
++            (amount.coerceIn(0f, 1f) * 19.5f * launcher.resources.displayMetrics.density).roundToInt()
++        val far = away.coerceIn(0f, 1f)
++        if (radius == lastRadius && far == lastFar) return
++        lastFar = far
++        launcher.workspace.setPivotToScaleWithSelf(launcher.hotseat)
++        WORKSPACE_SCALE_PROPERTY_FACTORY[SCALE_INDEX_WIDGET_TRANSITION].set(launcher.workspace, 1f - FAR * far)
++        HOTSEAT_SCALE_PROPERTY_FACTORY[SCALE_INDEX_WIDGET_TRANSITION].set(launcher.hotseat, 1f - FAR_DOCK * far)
 +        if (radius == lastRadius) return
 +        lastRadius = radius
-+        val scale = 1f - FAR * amount.coerceIn(0f, 1f)
-+        launcher.workspace.setPivotToScaleWithSelf(launcher.hotseat)
-+        WORKSPACE_SCALE_PROPERTY_FACTORY[SCALE_INDEX_WIDGET_TRANSITION].set(launcher.workspace, scale)
-+        HOTSEAT_SCALE_PROPERTY_FACTORY[SCALE_INDEX_WIDGET_TRANSITION].set(launcher.hotseat, scale)
 +        val effect =
 +            if (radius < 1) null
 +            else RenderEffect.createBlurEffect(radius.toFloat(), radius.toFloat(), Shader.TileMode.DECAL)
 +        launcher.workspace.setRenderEffect(effect)
 +        launcher.hotseat.setRenderEffect(effect)
 +        (launcher.workspace.pageIndicator as? View)?.setRenderEffect(effect)
++    }
++
++    /** Tells System UI, which has the status bar, that it goes out of focus with the home. */
++    @JvmField var onSmear: java.util.function.Consumer<Boolean>? = null
++    private var smeared = false
++
++    @JvmStatic
++    fun smearBar(on: Boolean) {
++        if (smeared == on) return
++        smeared = on
++        onSmear?.accept(on)
 +    }
 +
 +    /** Remembers which apps are used, for the suggestions of the library. */
@@ -9106,10 +9944,10 @@ index 0000000..2ead131
 +}
 diff --git a/src/com/android/launcher3/angel/AngelMenu.kt b/src/com/android/launcher3/angel/AngelMenu.kt
 new file mode 100644
-index 0000000..f9e4dcd
+index 0000000..d1ba1ae
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelMenu.kt
-@@ -0,0 +1,432 @@
+@@ -0,0 +1,421 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -9124,8 +9962,6 @@ index 0000000..f9e4dcd
 +import android.graphics.Canvas
 +import android.graphics.Paint
 +import android.graphics.Rect
-+import android.os.Handler
-+import android.os.Looper
 +import android.view.HapticFeedbackConstants
 +import android.view.MotionEvent
 +import android.view.View
@@ -9149,10 +9985,8 @@ index 0000000..f9e4dcd
 +import com.android.launcher3.model.data.ItemInfo
 +import com.android.launcher3.model.data.ItemInfoWithIcon
 +import com.android.launcher3.model.data.LauncherAppWidgetInfo
-+import com.android.launcher3.popup.PopupPopulator
 +import com.android.launcher3.popup.SystemShortcut
 +import com.android.launcher3.touch.ItemLongClickListener
-+import com.android.launcher3.util.Executors.MODEL_EXECUTOR
 +import com.android.launcher3.views.BaseDragLayer
 +import com.android.launcher3.widget.LauncherAppWidgetHostView
 +import kotlin.math.hypot
@@ -9204,14 +10038,7 @@ index 0000000..f9e4dcd
 +        val target = info.targetComponent
 +        if (target != null && info.itemType == Favorites.ITEM_TYPE_APPLICATION) {
 +            // The quick actions of the app come from another thread, in a few milliseconds.
-+            MODEL_EXECUTOR.handler.postAtFrontOfQueue(
-+                PopupPopulator.createUpdateRunnable(
-+                    launcher,
-+                    info,
-+                    Handler(Looper.getMainLooper()),
-+                    { found: List<ItemInfoWithIcon> -> if (mIsOpen) fill(found.take(4)) },
-+                )
-+            )
++            AngelActions.get(launcher, info) { found -> if (mIsOpen) fill(found.take(4)) }
 +        } else fill(emptyList())
 +    }
 +
@@ -10433,10 +11260,10 @@ index 0000000..c8d0a4e
 +}
 diff --git a/src/com/android/launcher3/angel/AngelPress.kt b/src/com/android/launcher3/angel/AngelPress.kt
 new file mode 100644
-index 0000000..e29c4be
+index 0000000..59a28ab
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelPress.kt
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,71 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -10481,7 +11308,11 @@ index 0000000..e29c4be
 +                startDelay = time * 32 / 100
 +                duration = time * 55 / 100
 +                interpolator = LinearInterpolator()
++                var asked = false
 +                addUpdateListener {
++                    // A tap ends before this, and has nothing to ask.
++                    if (!asked) AngelActions.ask(launcher, view.tag as? ItemInfo)
++                    asked = true
 +                    if (view.scaleX == 1f) centre(view, Rect())
 +                    view.scaleX = it.animatedValue as Float
 +                    view.scaleY = view.scaleX
@@ -10702,10 +11533,10 @@ index 0000000..396a471
 +}
 diff --git a/src/com/android/launcher3/angel/AngelSearch.kt b/src/com/android/launcher3/angel/AngelSearch.kt
 new file mode 100644
-index 0000000..d10075a
+index 0000000..9b91568
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelSearch.kt
-@@ -0,0 +1,784 @@
+@@ -0,0 +1,875 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -10713,6 +11544,9 @@ index 0000000..d10075a
 +
 +package com.android.launcher3.angel
 +
++import android.animation.Animator
++import android.animation.AnimatorListenerAdapter
++import android.animation.ValueAnimator
 +import android.annotation.SuppressLint
 +import android.app.SearchManager
 +import android.content.ComponentName
@@ -10730,6 +11564,7 @@ index 0000000..d10075a
 +import android.graphics.drawable.Drawable
 +import android.graphics.drawable.GradientDrawable
 +import android.icu.text.Transliterator
++import android.os.CancellationSignal
 +import android.provider.Settings
 +import android.speech.RecognizerIntent
 +import android.text.Editable
@@ -10744,6 +11579,9 @@ index 0000000..d10075a
 +import android.view.ViewGroup
 +import android.view.WindowInsets
 +import android.view.WindowInsetsAnimation
++import android.view.WindowInsetsAnimationControlListener
++import android.view.WindowInsetsAnimationController
++import android.view.animation.LinearInterpolator
 +import android.view.inputmethod.EditorInfo
 +import android.widget.EditText
 +import android.widget.FrameLayout
@@ -10879,13 +11717,17 @@ index 0000000..d10075a
 +                }
 +            }
 +        )
-+        ride(0)
++        // It is already where the keyboard will leave it.
++        ride(keys)
 +        launcher.dragLayer.addView(
 +            this,
 +            BaseDragLayer.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
 +                .apply { ignoreInsets = true },
 +        )
 +        grow(0f)
++        // The keyboard takes a while to be ready, so it is asked for while the finger still pulls.
++        input.requestFocus()
++        type(2)
 +    }
 +
 +    private fun fit(tall: Int) {
@@ -10963,15 +11805,95 @@ index 0000000..d10075a
 +        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
 +        AngelPlate.spring(this, GROWN, 1f, 260f, 0.86f)
 +        home { it.animate().translationY(0f).setDuration(320).start() }
-+        input.requestFocus()
-+        input.windowInsetsController?.show(WindowInsets.Type.ime())
-+        postDelayed({ input.windowInsetsController?.show(WindowInsets.Type.ime()) }, 120)
++        held?.let(::reveal)
++        // Without a keyboard on the screen the field has nothing to be over.
++        postDelayed({ if (!leaving && !typing()) drop() }, 900)
++    }
++
++    private fun typing() = rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
++
++    private fun drop() {
++        ValueAnimator.ofFloat(field.translationY, (keys - dp(18)).toFloat()).apply {
++            duration = 250
++            addUpdateListener { if (!leaving && !typing()) field.translationY = it.animatedValue as Float }
++            start()
++        }
++    }
++
++    /** The keyboard, ready and unseen until the finger has decided. */
++    private var held: WindowInsetsAnimationController? = null
++
++    private fun reveal(controller: WindowInsetsAnimationController) {
++        held = null
++        val whole = controller.shownStateInsets
++        ValueAnimator.ofFloat(0f, 1f).apply {
++            duration = 80
++            interpolator = LinearInterpolator()
++            addUpdateListener {
++                val seen = it.animatedValue as Float
++                if (controller.isReady) controller.setInsetsAndAlpha(whole, seen, seen)
++            }
++            addListener(
++                object : AnimatorListenerAdapter() {
++                    override fun onAnimationEnd(animation: Animator) {
++                        if (controller.isReady) controller.finish(!leaving)
++                    }
++                }
++            )
++            start()
++        }
++    }
++
++    /** The keyboard does not come up: it appears where it is going to be. */
++    private fun type(tries: Int) {
++        val insets = input.windowInsetsController ?: return
++        val stop = CancellationSignal()
++        var came = false
++        insets.controlWindowInsetsAnimation(
++            WindowInsets.Type.ime(),
++            -1,
++            null,
++            stop,
++            object : WindowInsetsAnimationControlListener {
++                override fun onReady(controller: WindowInsetsAnimationController, types: Int) {
++                    came = true
++                    val whole = controller.shownStateInsets
++                    fit(whole.bottom)
++                    controller.setInsetsAndAlpha(whole, 0f, 0f)
++                    when {
++                        leaving -> controller.finish(false)
++                        settled -> reveal(controller)
++                        else -> held = controller
++                    }
++                }
++
++                override fun onFinished(controller: WindowInsetsAnimationController) {}
++
++                override fun onCancelled(controller: WindowInsetsAnimationController?) {
++                    val lost = held != null
++                    held = null
++                    if (leaving) return
++                    if (lost) {
++                        // Somebody took it while the finger was pulling.
++                        insets.show(WindowInsets.Type.ime())
++                        return
++                    }
++                    // It was not ready for this window yet.
++                    if (came) return
++                    if (tries > 0 || !settled)
++                        postDelayed({ if (!leaving && !typing()) type(maxOf(tries - 1, 0)) }, 60)
++                    else insets.show(WindowInsets.Type.ime())
++                }
++            },
++        )
 +    }
 +
 +    override fun handleClose(animate: Boolean) {
 +        if (leaving) return
 +        leaving = true
 +        settled = true
++        held?.let { if (it.isReady) it.finish(false) }
++        held = null
 +        input.windowInsetsController?.hide(WindowInsets.Type.ime())
 +        input.clearFocus()
 +        if (!animate) {
@@ -12634,10 +13556,10 @@ index 0000000..07186a6
 +}
 diff --git a/src/com/android/launcher3/angel/AngelWidgets.kt b/src/com/android/launcher3/angel/AngelWidgets.kt
 new file mode 100644
-index 0000000..539baac
+index 0000000..7a0168d
 --- /dev/null
 +++ b/src/com/android/launcher3/angel/AngelWidgets.kt
-@@ -0,0 +1,246 @@
+@@ -0,0 +1,248 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -12695,6 +13617,8 @@ index 0000000..539baac
 +                    it.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER == 0 &&
 +                    // Nobody knows there an app called System UI.
 +                    it.provider.packageName != "com.android.systemui" &&
++                    // The one of iOS has none.
++                    it.provider.packageName != "com.android.messaging" &&
 +                    // It belongs to the other theme.
 +                    !it.provider.className.endsWith(".PortraitWidget")
 +            }
@@ -13956,8 +14880,33 @@ index ea87e18..662f1b9 100644
      /** Set scrim header's scale and bottom offset. */
      public void setScrimHeaderScale(float scale) {
          boolean hasChanged = mHeaderScale != scale;
+diff --git a/src/com/android/launcher3/widget/BaseLauncherAppWidgetHostView.java b/src/com/android/launcher3/widget/BaseLauncherAppWidgetHostView.java
+index 12a14c2..7b4941c 100644
+--- a/src/com/android/launcher3/widget/BaseLauncherAppWidgetHostView.java
++++ b/src/com/android/launcher3/widget/BaseLauncherAppWidgetHostView.java
+@@ -104,7 +104,7 @@ public abstract class BaseLauncherAppWidgetHostView extends NavigableAppWidgetHo
+ 
+     @UiThread
+     private void enforceRoundedCorners() {
+-        if (mEnforcedCornerRadius <= 0) {
++        if (clipsAngelFrame() || mEnforcedCornerRadius <= 0) {
+             resetRoundedCorners();
+             return;
+         }
+@@ -122,6 +122,11 @@ public abstract class BaseLauncherAppWidgetHostView extends NavigableAppWidgetHo
+         invalidateOutline();
+     }
+ 
++    /** Returns true if it has the plate of iOS, which cuts the corners by itself. */
++    protected boolean clipsAngelFrame() {
++        return false;
++    }
++
+     /** Returns the corner radius currently enforced, in pixels. */
+     public float getEnforcedCornerRadius() {
+         return mEnforcedCornerRadius;
 diff --git a/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java b/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
-index ed7362d..8b45c12 100644
+index ed7362d..56fddfc 100644
 --- a/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
 +++ b/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
 @@ -40,6 +40,8 @@ import android.widget.RemoteViews;
@@ -13969,10 +14918,25 @@ index ed7362d..8b45c12 100644
  import com.android.launcher3.CheckLongPressHelper;
  import com.android.launcher3.Flags;
  import com.android.launcher3.R;
-@@ -239,8 +241,15 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
+@@ -239,8 +241,30 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
          }
      }
  
++    private com.android.launcher3.angel.AngelFrame mAngelFrame;
++
++    @Override
++    protected boolean clipsAngelFrame() {
++        if (mAngelFrame == null) return false;
++        mAngelFrame.clip();
++        return true;
++    }
++
++    @Override
++    protected void dispatchDraw(android.graphics.Canvas canvas) {
++        super.dispatchDraw(canvas);
++        if (mAngelFrame != null) mAngelFrame.draw(canvas);
++    }
++
 +    private boolean isAngelArranging() {
 +        return mActivityContext instanceof Launcher launcher && launcher.getAngelEdit() != null
 +                && launcher.getAngelEdit().isOn();
@@ -13985,7 +14949,7 @@ index ed7362d..8b45c12 100644
          if (ev.getAction() == MotionEvent.ACTION_DOWN) {
              BaseDragLayer<?> dragLayer = mActivityContext.getDragLayer();
              if (mIsScrollable) {
-@@ -271,6 +280,10 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
+@@ -271,6 +295,10 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
  
      @Override
      public boolean onTouchEvent(MotionEvent ev) {
@@ -13996,10 +14960,11 @@ index ed7362d..8b45c12 100644
          if (Flags.enableCursorDrivenWorkflows()) {
              return onDelegateTouchEvent(ev);
          }
-@@ -282,6 +295,7 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
+@@ -282,6 +310,8 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
      @Override
      protected void onAttachedToWindow() {
          super.onAttachedToWindow();
++        mAngelFrame = com.android.launcher3.angel.AngelFrame.of(this);
 +        AngelLookWatcher.dress(this);
          mIsAttachedToWindow = true;
          checkIfAutoAdvance();
