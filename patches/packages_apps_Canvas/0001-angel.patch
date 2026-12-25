@@ -1,0 +1,2335 @@
+diff --git a/app/src/main/java/org/lineageos/canvas/MainActivity.kt b/app/src/main/java/org/lineageos/canvas/MainActivity.kt
+index 5e44471..479f1b7 100644
+--- a/app/src/main/java/org/lineageos/canvas/MainActivity.kt
++++ b/app/src/main/java/org/lineageos/canvas/MainActivity.kt
+@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
+ import androidx.core.util.Consumer
+ import org.lineageos.canvas.models.EditStatus
+ import org.lineageos.canvas.models.ImageFormat
++import org.lineageos.canvas.ui.AngelEditor
+ import org.lineageos.canvas.ui.CanvasApp
+ import org.lineageos.canvas.ui.theme.CanvasTheme
+ import org.lineageos.canvas.viewmodels.EditViewModel
+@@ -54,6 +55,18 @@ class MainActivity : ComponentActivity() {
+         onNewIntentListener.accept(intent)
+         addOnNewIntentListener(onNewIntentListener)
+ 
++        if (AngelEditor.isOn(this)) {
++            for (way in intArrayOf(OVERRIDE_TRANSITION_OPEN, OVERRIDE_TRANSITION_CLOSE)) {
++                overrideActivityTransition(way, android.R.anim.fade_in, android.R.anim.fade_out)
++            }
++            val uri = intent.data
++            if (!isFinishing && uri != null) {
++                val isWritable = (intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0
++                setContentView(AngelEditor(this, uri, isWritable))
++            }
++            return
++        }
++
+         enableEdgeToEdge()
+         setContent {
+             val saveStatus by resultOpsViewModel.saveStatus.collectAsState()
+diff --git a/app/src/main/java/org/lineageos/canvas/ui/AngelEditor.kt b/app/src/main/java/org/lineageos/canvas/ui/AngelEditor.kt
+new file mode 100644
+index 0000000..a1eb80b
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/canvas/ui/AngelEditor.kt
+@@ -0,0 +1,1670 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.canvas.ui
++
++import android.animation.ValueAnimator
++import android.annotation.SuppressLint
++import android.app.Activity
++import android.content.ContentValues
++import android.content.Context
++import android.content.pm.ActivityInfo
++import android.content.res.Configuration
++import android.graphics.Bitmap
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.ColorSpace
++import android.graphics.ImageDecoder
++import android.graphics.Matrix
++import android.graphics.Paint
++import android.graphics.RectF
++import android.graphics.Typeface
++import android.graphics.drawable.GradientDrawable
++import android.net.Uri
++import android.os.Handler
++import android.os.Looper
++import android.provider.MediaStore
++import android.provider.Settings
++import android.view.Gravity
++import android.view.HapticFeedbackConstants
++import android.view.MotionEvent
++import android.view.ScaleGestureDetector
++import android.view.VelocityTracker
++import android.view.View
++import android.view.ViewGroup
++import android.view.WindowInsets
++import android.view.WindowInsetsController
++import android.view.animation.PathInterpolator
++import android.widget.FrameLayout
++import android.widget.HorizontalScrollView
++import android.widget.LinearLayout
++import android.widget.TextView
++import androidx.activity.ComponentActivity
++import androidx.activity.OnBackPressedCallback
++import androidx.core.graphics.PathParser
++import androidx.exifinterface.media.ExifInterface
++import java.io.File
++import java.security.MessageDigest
++import java.util.concurrent.Executors
++import kotlin.math.abs
++import kotlin.math.max
++import kotlin.math.min
++import kotlin.math.roundToInt
++import org.json.JSONObject
++import org.lineageos.canvas.R
++import org.lineageos.canvas.models.ImageFormat
++
++/** The editor of photos, laid out as the one of iOS while its theme is worn. */
++@SuppressLint("ViewConstructor", "ClickableViewAccessibility")
++class AngelEditor(
++    private val activity: ComponentActivity,
++    private val uri: Uri,
++    private val writable: Boolean,
++) : FrameLayout(activity) {
++    private enum class Page(val word: Int, val glyph: String) {
++        ADJUST(R.string.angel_adjust, "dial"),
++        FILTERS(R.string.angel_filters, "filters"),
++        CROP(R.string.angel_crop, "crop"),
++        MARKUP(R.string.angel_markup, "pen"),
++    }
++
++    private val unit = resources.displayMetrics.density
++    private val prefs = context.getSharedPreferences("angel_editor", Context.MODE_PRIVATE)
++    private val work = Executors.newSingleThreadExecutor()
++    private val main = Handler(Looper.getMainLooper())
++    private val store = Store(context, uri)
++
++    private val dark = when (prefs.getInt("appearance", 0)) {
++        1 -> true
++        2 -> false
++        else -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
++    }
++    private val back = if (dark) Color.BLACK else Color.WHITE
++    private val ink = if (dark) Color.WHITE else Color.BLACK
++    private val faint = if (dark) 0x99EBEBF5.toInt() else 0x993C3C43.toInt()
++    private val glass = if (dark) 0xFF1C1C1E.toInt() else 0xFFFFFFFF.toInt()
++    private val rim = if (dark) 0x33FFFFFF else 0x1F000000
++
++    private var light: AngelLight? = null
++    private var page = Page.ADJUST
++    private var look = Look()
++    private var first = Look()
++    private val before = ArrayDeque<Pair<Look, String>>()
++    private val after = ArrayDeque<Pair<Look, String>>()
++    private var dial = Dial.AUTO
++    private var bend = 0
++    private val asleep = HashMap<Dial, Float>()
++    private var ratio = 0f
++    private var shapes = false
++    private var busy = false
++    private var menu: View? = null
++
++    private val stage = Stage()
++    private val cancel = pill(R.string.angel_cancel) { leave() }
++    private val done = pill(R.string.angel_done) { finish() }
++    private val leftCase = capsule()
++    private val rightCase = capsule()
++    private val title = label(15f, faint).apply { gravity = Gravity.CENTER; setPadding(dp(7f), dp(2f), dp(7f), dp(2f)) }
++    private val told = label(11f, faint).apply { gravity = Gravity.CENTER; alpha = 0f }
++    private val named = label(13f, ink).apply {
++        gravity = Gravity.CENTER
++        letterSpacing = 0.04f
++        setPadding(dp(8f), dp(4f), dp(8f), dp(4f))
++        background = plate(if (dark) 0xB3444446.toInt() else 0xCCE3E3E6.toInt(), 6f)
++    }
++    private val dials = Strip(Dial.entries.size, 70f) { choose(it) }
++    private val bends = Strip(3, 70f) { bend = it; refresh() }
++    private val tones = Strip(Tone.entries.size, 58f) { setTone(it) }
++    private val ruler = Ruler()
++    private val shapesPane = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
++    private val pens = LinearLayout(context).apply { gravity = Gravity.CENTER }
++    private val tabs = Tabs()
++
++    private var pen = 0
++    private var penColor = 0xFFFF3B30.toInt()
++
++    val onBack = object : OnBackPressedCallback(true) {
++        override fun handleOnBackPressed() {
++            when {
++                menu != null -> closeMenu()
++                shapes -> { shapes = false; refresh() }
++                else -> leave()
++            }
++        }
++    }
++
++    init {
++        setBackgroundColor(back)
++        activity.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(back))
++        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
++        activity.window.apply {
++            // Without this there is nothing yet to ask about the bars.
++            decorView
++            setDecorFitsSystemWindows(false)
++            insetsController?.apply {
++                systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
++                hide(WindowInsets.Type.statusBars())
++                val bars = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
++                setSystemBarsAppearance(if (dark) 0 else bars, bars)
++            }
++        }
++        addView(stage)
++        fun top(view: View, middle: Float, side: Int, margin: Float = 0f, height: Float = 0f) {
++            addView(view, LayoutParams(LayoutParams.WRAP_CONTENT, if (height > 0) dp(height) else LayoutParams.WRAP_CONTENT).apply {
++                gravity = Gravity.TOP or side
++                topMargin = dp(middle - height / 2)
++                marginStart = dp(margin)
++                marginEnd = dp(margin)
++            })
++        }
++        top(cancel, ROW, Gravity.START, 40f, 29f)
++        top(done, ROW, Gravity.END, 40f, 29f)
++        top(leftCase, SECOND, Gravity.START, 15f, 44f)
++        top(rightCase, SECOND, Gravity.END, 15f, 44f)
++        top(title, SECOND, Gravity.CENTER_HORIZONTAL, 0f, 24f)
++        top(told, SECOND + 20f, Gravity.CENTER_HORIZONTAL, 0f, 16f)
++        fun low(view: View, middle: Float, height: Float, width: Int = LayoutParams.MATCH_PARENT) {
++            addView(view, LayoutParams(width, dp(height)).apply {
++                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
++                bottomMargin = dp(middle - height / 2)
++            })
++        }
++        low(dials, 185f, 56f)
++        low(bends, 185f, 56f)
++        low(tones, 185f, 56f)
++        low(ruler, 130f, 44f)
++        low(shapesPane, 160f, 116f)
++        low(pens, 165f, 60f)
++        low(named, UNDER + 10f + 13f, 26f, LayoutParams.WRAP_CONTENT)
++        low(tabs, 68f, 60f, dp(47f * 3 + 17f))
++        alpha = 0f
++        activity.onBackPressedDispatcher.addCallback(onBack)
++        load()
++        refresh()
++    }
++
++    private fun dp(value: Float) = (value * unit).roundToInt()
++
++    private fun plate(color: Int, radius: Float, edge: Int = 0) = GradientDrawable().apply {
++        setColor(color)
++        cornerRadius = radius * unit
++        if (edge != 0) setStroke(max(1, dp(0.5f)), edge)
++    }
++
++    private fun label(size: Float, color: Int, weight: Int = 400) = TextView(context).apply {
++        textSize = size
++        setTextColor(color)
++        isSingleLine = true
++        typeface = Typeface.create(Typeface.DEFAULT, weight, false)
++    }
++
++    private fun pill(word: Int, run: () -> Unit) = label(15f, ink, 600).apply {
++        setText(word)
++        gravity = Gravity.CENTER
++        minWidth = dp(67f)
++        setPadding(dp(11f), 0, dp(11f), 0)
++        background = plate(glass, 14.5f, rim)
++        setOnClickListener { run() }
++        pressed(this)
++    }
++
++    private fun capsule() = LinearLayout(context).apply {
++        background = plate(glass, 22f, rim)
++        setPadding(dp(3f), 0, dp(3f), 0)
++    }
++
++    /** Glass answers to the finger. */
++    private fun pressed(view: View) = view.setOnTouchListener { it, event ->
++        when (event.actionMasked) {
++            MotionEvent.ACTION_DOWN -> if (it.isEnabled) it.animate().scaleX(1.12f).scaleY(1.12f).setDuration(140).start()
++            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
++                it.animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(SPRING).start()
++        }
++        false
++    }
++
++    private fun button(glyph: String, on: Boolean = true, chosen: Boolean = false, name: Int = 0, run: (View) -> Unit) =
++        Sign(glyph, 22f).apply {
++            color = if (chosen) YELLOW else ink
++            alpha = if (on) 1f else 0.3f
++            isEnabled = on
++            if (name != 0) contentDescription = context.getString(name)
++            layoutParams = LinearLayout.LayoutParams(dp(46f), LayoutParams.MATCH_PARENT)
++            setOnClickListener { run(it) }
++        }
++
++    // Coming in and going out.
++
++    private fun load() = work.execute {
++        val old = store.look()
++        val from = if (old != null) ImageDecoder.createSource(store.original) else ImageDecoder.createSource(context.contentResolver, uri)
++        val photo = try {
++            decode(from, 2048)
++        } catch (e: Exception) {
++            null
++        }
++        val made = photo?.let(::AngelLight)
++        main.post {
++            if (made == null) {
++                activity.finish()
++                return@post
++            }
++            light = made
++            look = old ?: Look()
++            first = look
++            dials.set(0)
++            tones.set(look.tone.ordinal)
++            refresh()
++            animate().alpha(1f).setDuration(180).start()
++            stage.fit(false)
++        }
++    }
++
++    private fun decode(from: ImageDecoder.Source, most: Int): Bitmap = ImageDecoder.decodeBitmap(from) { decoder, info, _ ->
++        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
++        decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
++        val w = info.size.width
++        val h = info.size.height
++        var by = most / max(w, h).toFloat()
++        // Nor more points than the memory can take.
++        by = min(by, kotlin.math.sqrt(POINTS / (w.toFloat() * h)))
++        if (by < 1) decoder.setTargetSize(max(1, (w * by).roundToInt()), max(1, (h * by).roundToInt()))
++    }
++
++    private fun leave() {
++        if (busy) return
++        stage.end()
++        if (look == first) {
++            activity.setResult(Activity.RESULT_CANCELED)
++            activity.finish()
++            return
++        }
++        open(cancel, listOf(Row(context.getString(R.string.angel_discard), red = true) {
++            activity.setResult(Activity.RESULT_CANCELED)
++            activity.finish()
++        }))
++    }
++
++    private fun canRevert() = look == first && store.exists() && writable
++
++    private fun finish() {
++        if (busy) return
++        stage.end()
++        if (canRevert()) {
++            open(done, listOf(Row(context.getString(R.string.angel_revert_long), red = true) {
++                keep { store.revert() }
++            }), context.getString(R.string.angel_revert_text))
++        } else if (look == first) {
++            activity.setResult(Activity.RESULT_CANCELED)
++            activity.finish()
++        } else {
++            save(!writable)
++        }
++    }
++
++    private fun keep(what: () -> Unit) {
++        busy = true
++        title.setText(R.string.angel_saving)
++        work.execute {
++            val fault = try {
++                what()
++                null
++            } catch (e: Throwable) {
++                android.util.Log.e("AngelEditor", "Not saved", e)
++                e
++            }
++            main.post {
++                busy = false
++                if (fault == null) {
++                    activity.setResult(Activity.RESULT_OK)
++                    activity.finish()
++                } else {
++                    refresh()
++                    tell(context.getString(R.string.angel_not_saved))
++                }
++            }
++        }
++    }
++
++    private fun save(copy: Boolean) {
++        val now = look
++        keep {
++            val type = context.contentResolver.getType(uri) ?: "image/jpeg"
++            val format = ImageFormat.fromMimeTypeOrNull(type) ?: ImageFormat.JPEG
++            store.keep()
++            val made = try {
++                val full = decode(ImageDecoder.createSource(store.original), Int.MAX_VALUE)
++                AngelLight(full).render(now.around(full))
++            } catch (e: Throwable) {
++                if (!store.hadLook) store.forget()
++                throw e
++            }
++            store.write(made, format, type, now, copy)
++        }
++    }
++
++    /** The full photo may differ by a point in its shape from the small one. */
++    private fun Look.around(full: Bitmap): Look {
++        val most = max(full.width, full.height).toFloat()
++        return covered(full.width / most, full.height / most)
++    }
++
++    // Changes.
++
++    private fun change(name: String, to: Look) {
++        if (to == look) return
++        before.addLast(look to name)
++        after.clear()
++        look = to
++        refresh()
++    }
++
++    private fun name(word: Int) = context.getString(word)
++
++    private fun undo() {
++        val (old, name) = before.removeLastOrNull() ?: return
++        after.addLast(look to name)
++        moveTo(old)
++        tell(context.getString(R.string.angel_undone, name).uppercase())
++    }
++
++    private fun redo() {
++        val (next, name) = after.removeLastOrNull() ?: return
++        before.addLast(look to name)
++        moveTo(next)
++        tell(context.getString(R.string.angel_redone, name).uppercase())
++    }
++
++    private fun moveTo(to: Look) {
++        look = to
++        tones.set(to.tone.ordinal)
++        refresh()
++        stage.fit(true)
++    }
++
++    private fun tell(what: String) {
++        told.text = what
++        told.animate().cancel()
++        told.alpha = 1f
++        told.animate().alpha(0f).setStartDelay(1300).setDuration(300).start()
++    }
++
++    private fun setTone(at: Int) {
++        val to = Tone.entries[at]
++        if (to == look.tone) return
++        change(name(R.string.angel_filter), look.copy(tone = to, amount = 100f))
++    }
++
++    private fun choose(at: Int) {
++        dial = Dial.entries[at]
++        refresh()
++    }
++
++    /** Pressing the one in the middle puts it to sleep, and pressing it again wakes it up. */
++    private fun toggle(one: Dial) {
++        val name = name(DIAL_NAMES[one.ordinal])
++        if (one == Dial.AUTO) {
++            change(name, if (look[Dial.AUTO] != 0f) withAuto(0f) else withAuto(50f))
++        } else if (look[one] != 0f) {
++            asleep[one] = look[one]
++            change(name, look.with(one, 0f))
++        } else {
++            change(name, look.with(one, asleep.remove(one) ?: return))
++        }
++    }
++
++    private fun withAuto(value: Float): Look {
++        var to = look.with(Dial.AUTO, value)
++        light?.auto()?.forEach { (one, most) -> to = to.with(one, (most * value / 50f).roundToInt().toFloat()) }
++        return to
++    }
++
++    // What the ruler moves.
++
++    private fun value() = when (page) {
++        Page.ADJUST -> look[dial]
++        Page.FILTERS -> look.amount
++        else -> when (bend) { 0 -> look.angle; 1 -> look.vertical; else -> look.horizontal }
++    }
++
++    private fun low() = when (page) {
++        Page.ADJUST -> dial.low.toFloat()
++        Page.FILTERS -> 0f
++        else -> -45f
++    }
++
++    private fun high() = if (page == Page.CROP) 45f else 100f
++
++    private fun valued(to: Float): Look = when (page) {
++        Page.ADJUST -> if (dial == Dial.AUTO) withAuto(to) else look.with(dial, to)
++        Page.FILTERS -> look.copy(amount = to)
++        else -> when (bend) {
++            0 -> look.copy(angle = to)
++            1 -> look.copy(vertical = to)
++            else -> look.copy(horizontal = to)
++        }
++    }
++
++    private fun valueName() = when (page) {
++        Page.ADJUST -> name(DIAL_NAMES[dial.ordinal])
++        Page.FILTERS -> name(R.string.angel_filter)
++        else -> name(BEND_NAMES[bend])
++    }
++
++    // The page.
++
++    private fun go(to: Page) {
++        stage.end()
++        page = to
++        shapes = false
++        refresh()
++        stage.fit(true)
++    }
++
++    private fun show(view: View, on: Boolean) {
++        val to = if (on) 1f else 0f
++        if (view.tag == to) return
++        view.tag = to
++        if (on) view.visibility = VISIBLE
++        view.animate().alpha(to).setDuration(200).withEndAction { if (!on) view.visibility = INVISIBLE }.start()
++    }
++
++    private fun refresh() {
++        val inked = page == Page.MARKUP
++        show(dials, page == Page.ADJUST)
++        show(tones, page == Page.FILTERS)
++        show(bends, page == Page.CROP && !shapes)
++        show(ruler, page == Page.ADJUST || page == Page.FILTERS && look.tone != Tone.ORIGINAL || page == Page.CROP && !shapes)
++        show(shapesPane, page == Page.CROP && shapes)
++        show(named, page == Page.ADJUST || page == Page.FILTERS)
++        show(pens, inked)
++        show(tabs, !inked)
++        named.text = (if (page == Page.FILTERS) name(TONE_NAMES[look.tone.ordinal]) else name(DIAL_NAMES[dial.ordinal])).uppercase()
++        done.setText(if (canRevert()) R.string.angel_revert else R.string.angel_done)
++        val ready = look != first || canRevert()
++        done.background = plate(if (canRevert()) RED else if (ready) YELLOW else glass, 14.5f, if (ready) 0 else rim)
++        done.setTextColor(if (canRevert()) Color.WHITE else if (ready) Color.BLACK else faint)
++
++        leftCase.removeAllViews()
++        rightCase.removeAllViews()
++        if (page == Page.CROP) {
++            leftCase.addView(button("flip", name = R.string.angel_flip) {
++                change(name(R.string.angel_flip), look.mirrored())
++                stage.fit(false)
++            })
++            leftCase.addView(button("turn", name = R.string.angel_turn) {
++                ratio = if (ratio > 0) 1 / ratio else 0f
++                change(name(R.string.angel_turn), look.turned())
++                stage.turn()
++            })
++            rightCase.addView(button("shape", chosen = shapes, name = R.string.angel_ratio) { shapes = !shapes; refresh() })
++        } else {
++            leftCase.addView(button("undo", before.isNotEmpty(), name = R.string.angel_undo) { undo() })
++            leftCase.addView(button("redo", after.isNotEmpty(), name = R.string.angel_redo) { redo() })
++            rightCase.addView(button("pen", chosen = inked, name = R.string.angel_markup) { go(if (inked) Page.ADJUST else Page.MARKUP) })
++        }
++        rightCase.addView(button("more", name = R.string.angel_more) { more() })
++
++        val shaped = page == Page.CROP && look.isShaped()
++        title.text = if (shaped) name(R.string.angel_reset).uppercase() else name(page.word).uppercase()
++        title.setTextColor(if (shaped) Color.BLACK else faint)
++        title.background = if (shaped) plate(YELLOW, 5f) else null
++        title.setOnClickListener(if (shaped) OnClickListener {
++            ratio = 0f
++            change(name(R.string.angel_reset), look.unshaped())
++            stage.fit(true)
++        } else null)
++        title.isClickable = shaped
++        if (page == Page.CROP && shapes) fillShapes()
++        if (inked) fillPens()
++        for (one in listOf(dials, bends, tones, ruler, tabs, stage)) one.invalidate()
++    }
++
++    private fun more() {
++        val rows = mutableListOf(
++            Row(name(R.string.angel_copy_edits), look != Look(), glyph = "copy") {
++                prefs.edit().putString("edits", look.write().toString()).apply()
++                tell(name(R.string.angel_copied).uppercase())
++            },
++            Row(name(R.string.angel_paste_edits), prefs.contains("edits"), glyph = "paste") {
++                val from = Look.read(JSONObject(prefs.getString("edits", null) ?: return@Row))
++                // The shape of another photo is not of this one.
++                change(name(R.string.angel_paste_edits), look.copy(dials = from.dials, tone = from.tone, amount = from.amount))
++                tones.set(look.tone.ordinal)
++            },
++            Row(name(R.string.angel_duplicate), look != first, line = true, glyph = "duplicate") { save(true) },
++            Row(name(R.string.angel_appearance), line = true, glyph = "half") { appearance() },
++        )
++        before.lastOrNull()?.let { rows += Row(context.getString(R.string.angel_undo_change, it.second), line = true, glyph = "undo") { undo() } }
++        after.lastOrNull()?.let {
++            rows += Row(context.getString(R.string.angel_redo_change, it.second), line = before.isEmpty(), glyph = "redo") { redo() }
++        }
++        open(rightCase, rows)
++    }
++
++    private fun appearance() {
++        val now = prefs.getInt("appearance", 0)
++        open(rightCase, listOf(R.string.angel_system, R.string.angel_dark, R.string.angel_light).mapIndexed { i, word ->
++            Row(name(word), glyph = if (i == now) "check" else "") {
++                if (i == now) return@Row
++                prefs.edit().putInt("appearance", i).commit()
++                val next = AngelEditor(activity, uri, writable)
++                next.resume = Triple(look, first, page)
++                onBack.remove()
++                activity.setContentView(next)
++            }
++        })
++    }
++
++    private var resume: Triple<Look, Look, Page>? = null
++        set(value) {
++            field = value
++            if (value == null) return
++            work.execute {
++                main.post {
++                    look = value.first
++                    first = value.second
++                    tones.set(look.tone.ordinal)
++                    go(value.third)
++                }
++            }
++        }
++
++    private class Row(
++        val name: String,
++        val on: Boolean = true,
++        val red: Boolean = false,
++        val line: Boolean = false,
++        val glyph: String = "",
++        val run: () -> Unit,
++    )
++
++    /** A menu that grows out of a button. */
++    private fun open(from: View, rows: List<Row>, says: String? = null) {
++        closeMenu()
++        val card = LinearLayout(context).apply {
++            orientation = LinearLayout.VERTICAL
++            background = plate(if (dark) 0xF5262628.toInt() else 0xFAF9F9FB.toInt(), 28f, rim)
++            elevation = dp(24f).toFloat()
++            setPadding(0, dp(10f), 0, dp(10f))
++            isClickable = true
++        }
++        if (says != null) card.addView(label(14f, faint).apply {
++            isSingleLine = false
++            text = says
++            gravity = Gravity.CENTER
++            setPadding(dp(20f), dp(8f), dp(20f), dp(10f))
++        })
++        for (row in rows) {
++            if (row.line) card.addView(View(context).apply { setBackgroundColor(rim) }, LinearLayout.LayoutParams(-1, 1).apply {
++                setMargins(dp(20f), dp(6f), dp(20f), dp(6f))
++            })
++            card.addView(LinearLayout(context).apply {
++                gravity = Gravity.CENTER_VERTICAL
++                setPadding(dp(18f), 0, dp(20f), 0)
++                alpha = if (row.on) 1f else 0.35f
++                if (rows.any { it.glyph.isNotEmpty() }) addView(Sign(row.glyph, 20f).apply { color = ink }, LinearLayout.LayoutParams(dp(24f), dp(24f)).apply { marginEnd = dp(13f) })
++                else gravity = Gravity.CENTER
++                addView(label(17f, if (row.red) RED else ink, if (row.red) 500 else 400).apply { text = row.name })
++                isEnabled = row.on
++                setOnTouchListener { it, event ->
++                    if (row.on && event.actionMasked == MotionEvent.ACTION_DOWN) it.background = plate(if (dark) 0x1FFFFFFF else 0x12000000, 14f)
++                    if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) it.background = null
++                    false
++                }
++                setOnClickListener {
++                    if (!row.on) return@setOnClickListener
++                    closeMenu()
++                    row.run()
++                }
++            }, LinearLayout.LayoutParams(-1, dp(44f)))
++        }
++        val shade = FrameLayout(context).apply { setOnClickListener { closeMenu() } }
++        val toLeft = from.left + from.width / 2 < width / 2
++        shade.addView(card, LayoutParams(dp(if (says != null) 270f else 250f), LayoutParams.WRAP_CONTENT).apply {
++            gravity = Gravity.TOP or if (toLeft) Gravity.LEFT else Gravity.RIGHT
++            topMargin = from.top
++            leftMargin = dp(15f)
++            rightMargin = dp(15f)
++        })
++        addView(shade, LayoutParams(-1, -1))
++        menu = shade
++        card.post {
++            card.pivotX = if (toLeft) dp(40f).toFloat() else card.width - dp(40f).toFloat()
++            card.pivotY = 0f
++        }
++        card.scaleX = 0.25f
++        card.scaleY = 0.12f
++        card.alpha = 0f
++        card.animate().alpha(1f).setDuration(120).start()
++        ValueAnimator.ofFloat(0f, 1f).apply {
++            duration = 460
++            interpolator = SPRING
++            addUpdateListener {
++                val at = it.animatedValue as Float
++                card.scaleX = 0.25f + 0.75f * at
++                card.scaleY = 0.12f + 0.88f * at
++            }
++        }.start()
++    }
++
++    private fun closeMenu() {
++        val gone = menu as? ViewGroup ?: return
++        menu = null
++        gone.isClickable = false
++        gone.getChildAt(0).animate().scaleX(0.3f).scaleY(0.2f).alpha(0f).setDuration(190).setInterpolator(EASE)
++            .withEndAction { removeView(gone) }.start()
++    }
++
++    // The shapes of the frame.
++
++    private fun fillShapes() {
++        shapesPane.removeAllViews()
++        val w = light?.wide ?: return
++        val h = light?.tall ?: return
++        val upright = look.frameTall(w, h) > look.frameWide(w, h)
++        val ways = LinearLayout(context).apply { gravity = Gravity.CENTER }
++        for (standing in listOf(true, false)) {
++            ways.addView(Sign(if (standing) "standing" else "lying", 34f).apply {
++                color = if (standing == upright) ink else faint
++                full = standing == upright
++                setOnClickListener {
++                    if (standing == upright || ratio == 1f) return@setOnClickListener
++                    setRatio(1 / (if (ratio > 0) ratio else look.frameWide(w, h) / look.frameTall(w, h)), ratio > 0)
++                }
++            }, LinearLayout.LayoutParams(dp(50f), dp(50f)))
++        }
++        shapesPane.addView(ways, LinearLayout.LayoutParams(-1, dp(56f)))
++        val own = if (look.turns % 2 == 0) w / h else h / w
++        val screen = activity.windowManager.maximumWindowMetrics.bounds.let { it.width() / it.height().toFloat() }
++        val list = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16f), 0, dp(16f), 0) }
++        fun add(what: String, to: Float, chosen: Boolean) = list.addView(label(13f, if (chosen) back else faint, 500).apply {
++            text = what.uppercase()
++            gravity = Gravity.CENTER
++            setPadding(dp(11f), 0, dp(11f), 0)
++            background = if (chosen) plate(if (dark) 0xFFD1D1D6.toInt() else 0xFF48484A.toInt(), 14f) else null
++            setOnClickListener { setRatio(if (to > 0) to else look.frameWide(w, h) / look.frameTall(w, h), to > 0) }
++        }, LinearLayout.LayoutParams(-2, dp(28f)))
++        fun near(one: Float) = ratio > 0 && abs(ratio - one) < 0.004f
++        var found = false
++        fun pick(what: String, to: Float) {
++            val here = !found && near(to)
++            found = found || here
++            add(what, to, here)
++        }
++        pick(name(R.string.angel_original), own)
++        add(name(R.string.angel_freeform), 0f, ratio == 0f)
++        pick(name(R.string.angel_square), 1f)
++        pick(name(R.string.angel_wallpaper), screen)
++        for ((a, b) in listOf(9 to 16, 4 to 5, 5 to 7, 3 to 4, 3 to 5, 2 to 3)) {
++            if (upright) pick("$a:$b", a / b.toFloat()) else pick("$b:$a", b / a.toFloat())
++        }
++        shapesPane.addView(HorizontalScrollView(context).apply {
++            isHorizontalScrollBarEnabled = false
++            isFillViewport = true
++            addView(list)
++        }, LinearLayout.LayoutParams(-1, dp(44f)).apply { topMargin = dp(10f) })
++    }
++
++    private fun setRatio(to: Float, held: Boolean) {
++        val one = light ?: return
++        ratio = if (held) to else 0f
++        val whole = if (look.turns % 2 == 0) one.wide to one.tall else one.tall to one.wide
++        val w = min(whole.first, whole.second * to)
++        if (held) change(name(R.string.angel_ratio), look.copy(wide = w, tall = w / to).covered(one.wide, one.tall))
++        refresh()
++        stage.fit(true)
++    }
++
++    // Drawing on it.
++
++    private fun fillPens() {
++        pens.removeAllViews()
++        val case = LinearLayout(context).apply {
++            background = plate(glass, 30f, rim)
++            gravity = Gravity.CENTER
++            setPadding(dp(8f), 0, dp(8f), 0)
++        }
++        for ((i, glyph) in listOf("nib", "marker", "rubber").withIndex()) case.addView(Sign(glyph, 26f).apply {
++            color = if (pen == i) ink else faint
++            setOnClickListener { pen = i; refresh() }
++        }, LinearLayout.LayoutParams(dp(44f), -1))
++        for (one in intArrayOf(ink, 0xFF007AFF.toInt(), 0xFF34C759.toInt(), 0xFFFFCC00.toInt(), 0xFFFF3B30.toInt())) {
++            case.addView(object : View(context) {
++                private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++                override fun onDraw(canvas: Canvas) {
++                    paint.color = one
++                    paint.style = Paint.Style.FILL
++                    val here = one == penColor
++                    canvas.drawCircle(width / 2f, height / 2f, (if (here) 9f else 12f) * unit, paint)
++                    if (!here) return
++                    paint.style = Paint.Style.STROKE
++                    paint.strokeWidth = 2.5f * unit
++                    canvas.drawCircle(width / 2f, height / 2f, 13f * unit, paint)
++                }
++            }.apply { setOnClickListener { penColor = one; if (pen == 2) pen = 0; refresh() } }, LinearLayout.LayoutParams(dp(36f), -1))
++        }
++        pens.addView(case, LinearLayout.LayoutParams(-2, -1))
++    }
++
++    /** The photo inside of its frame. */
++    private inner class Stage : View(context) {
++        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++        private val room = RectF()
++        /** Where the frame is seen, and where the finger is taking it. */
++        private val box = RectF()
++        private var grip: RectF? = null
++        private var edges = 0
++        private var moving = false
++        private var grid = 0f
++        private var plain = false
++        private var stroke: MutableList<Float>? = null
++        private var lastX = 0f
++        private var lastY = 0f
++        private var start: Look? = null
++        private var pinched = false
++        private var gliding: ValueAnimator? = null
++        private var twist = 0f
++        private var near = 1f
++        private var nearX = 0f
++        private var nearY = 0f
++        private val settle = Runnable { rest() }
++
++        private val pinch = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
++            override fun onScale(it: ScaleGestureDetector): Boolean {
++                val one = light ?: return true
++                pinched = true
++                if (page != Page.CROP) {
++                    near = (near * it.scaleFactor).coerceIn(1f, 8f)
++                    hold()
++                    invalidate()
++                    return true
++                }
++                val k = box.width() / look.frameWide(one.wide, one.tall)
++                val x = (it.focusX - box.centerX()) / k
++                val y = (it.focusY - box.centerY()) / k
++                val real = look.covered(one.wide, one.tall)
++                val zoom = (real.zoom * it.scaleFactor).coerceIn(0.2f, 12f)
++                val by = zoom / real.zoom
++                look = look.copy(zoom = zoom, panX = x - (x - real.panX) * by, panY = y - (y - real.panY) * by)
++                invalidate()
++                return true
++            }
++        })
++
++        private fun hold() {
++            val x = box.width() * (near - 1) / 2
++            val y = box.height() * (near - 1) / 2
++            nearX = nearX.coerceIn(-x, x)
++            nearY = nearY.coerceIn(-y, y)
++        }
++
++        private fun target(): RectF {
++            val one = light ?: return RectF()
++            val side = if (page == Page.CROP) 24f * unit else 0f
++            room.set(side, (SECOND + 22f + (if (page == Page.CROP) 24f else 10f)) * unit, width - side, height - (UNDER + if (page == Page.CROP) 14f else 0f) * unit)
++            val w = look.frameWide(one.wide, one.tall)
++            val h = look.frameTall(one.wide, one.tall)
++            val k = min(room.width() / w, room.height() / h)
++            return RectF(room.centerX() - w * k / 2, room.centerY() - h * k / 2, room.centerX() + w * k / 2, room.centerY() + h * k / 2)
++        }
++
++        fun fit(slowly: Boolean) {
++            removeCallbacks(settle)
++            grip = null
++            near = 1f
++            nearX = 0f
++            nearY = 0f
++            gliding?.cancel()
++            val to = target()
++            if (!slowly || box.isEmpty) {
++                box.set(to)
++                invalidate()
++                return
++            }
++            val from = RectF(box)
++            // The frame may have taken another shape at once.
++            glide(380) {
++                box.set(
++                    from.left + (to.left - from.left) * it, from.top + (to.top - from.top) * it,
++                    from.right + (to.right - from.right) * it, from.bottom + (to.bottom - from.bottom) * it,
++                )
++            }
++        }
++
++        fun turn() {
++            val from = RectF(box)
++            fit(false)
++            val to = RectF(box)
++            val by = from.height() / to.width()
++            glide(320) {
++                twist = 90f * (1 - it)
++                val k = by + (1 - by) * it
++                box.set(
++                    to.centerX() - to.width() * k / 2, to.centerY() - to.height() * k / 2,
++                    to.centerX() + to.width() * k / 2, to.centerY() + to.height() * k / 2,
++                )
++            }
++        }
++
++        private fun glide(time: Long, step: (Float) -> Unit) {
++            gliding = ValueAnimator.ofFloat(0f, 1f).apply {
++                duration = time
++                interpolator = EASE
++                addUpdateListener {
++                    step(it.animatedValue as Float)
++                    invalidate()
++                }
++                start()
++            }
++        }
++
++        override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) = fit(false)
++
++        override fun onDraw(canvas: Canvas) {
++            val one = light ?: return
++            if (box.isEmpty) box.set(target())
++            val real = look.covered(one.wide, one.tall)
++            val k = box.width() / real.frameWide(one.wide, one.tall)
++            val cropping = page == Page.CROP
++            canvas.save()
++            if (twist != 0f && gliding?.isRunning == true) canvas.rotate(twist, box.centerX(), box.centerY())
++            canvas.save()
++            canvas.translate(nearX, nearY)
++            canvas.scale(near, near, box.centerX(), box.centerY())
++            if (!cropping) canvas.clipRect(box)
++            canvas.translate(box.centerX(), box.centerY())
++            canvas.scale(k, k)
++            one.draw(canvas, real, plain)
++            stroke?.let {
++                canvas.concat(real.matrix(one.wide, one.tall))
++                one.ink(canvas, Ink(it, penColor, broad(real, k), pen == 1))
++            }
++            canvas.restore()
++            if (cropping) frame(canvas, grip ?: box)
++            canvas.restore()
++        }
++
++        private fun broad(real: Look, k: Float) = (if (pen == 1) 18f else 5f) * unit / k / real.zoom / near
++
++        private fun frame(canvas: Canvas, at: RectF) {
++            paint.style = Paint.Style.FILL
++            paint.color = back
++            paint.alpha = if (moving) 150 else 225
++            val w = width.toFloat()
++            val h = height.toFloat()
++            canvas.drawRect(-w, -h, 2 * w, at.top, paint)
++            canvas.drawRect(-w, at.bottom, 2 * w, 2 * h, paint)
++            canvas.drawRect(-w, at.top, at.left, at.bottom, paint)
++            canvas.drawRect(at.right, at.top, 2 * w, at.bottom, paint)
++            paint.color = Color.WHITE
++            paint.style = Paint.Style.STROKE
++            paint.strokeWidth = unit
++            canvas.drawRect(at, paint)
++            if (grid > 0) {
++                paint.alpha = (150 * grid).roundToInt()
++                paint.strokeWidth = 0.7f * unit
++                val parts = if (edges == 0 && ruler.held) 9 else 3
++                for (i in 1 until parts) {
++                    val x = at.left + at.width() * i / parts
++                    val y = at.top + at.height() * i / parts
++                    canvas.drawLine(x, at.top, x, at.bottom, paint)
++                    canvas.drawLine(at.left, y, at.right, y, paint)
++                }
++            }
++            paint.color = if (dark) Color.WHITE else 0xFF1C1C1E.toInt()
++            paint.strokeWidth = 3 * unit
++            val out = 1.5f * unit
++            val long = 20 * unit
++            for (sx in intArrayOf(-1, 1)) for (sy in intArrayOf(-1, 1)) {
++                val x = if (sx < 0) at.left - out else at.right + out
++                val y = if (sy < 0) at.top - out else at.bottom + out
++                canvas.drawLine(x - sx * -out, y, x - sx * long, y, paint)
++                canvas.drawLine(x, y - sy * -out, x, y - sy * long, paint)
++            }
++            val half = 11 * unit
++            canvas.drawLine(at.centerX() - half, at.top - out, at.centerX() + half, at.top - out, paint)
++            canvas.drawLine(at.centerX() - half, at.bottom + out, at.centerX() + half, at.bottom + out, paint)
++            canvas.drawLine(at.left - out, at.centerY() - half, at.left - out, at.centerY() + half, paint)
++            canvas.drawLine(at.right + out, at.centerY() - half, at.right + out, at.centerY() + half, paint)
++        }
++
++        /** The marks to judge by come with the finger and go after it. */
++        fun lines(on: Boolean) {
++            ValueAnimator.ofFloat(grid, if (on) 1f else 0f).apply {
++                duration = if (on) 120 else 350
++                addUpdateListener { grid = it.animatedValue as Float; invalidate() }
++                start()
++            }
++        }
++
++        private fun onPhoto(x: Float, y: Float): FloatArray? {
++            val one = light ?: return null
++            val real = look.covered(one.wide, one.tall)
++            val k = box.width() / real.frameWide(one.wide, one.tall)
++            val at = floatArrayOf(
++                ((x - nearX - box.centerX()) / near) / k, ((y - nearY - box.centerY()) / near) / k,
++            )
++            val back = Matrix()
++            real.matrix(one.wide, one.tall).invert(back)
++            back.mapPoints(at)
++            return at
++        }
++
++        private fun reach(x: Float, y: Float): Int {
++            val far = 26 * unit
++            var found = 0
++            if (y > box.top - far && y < box.bottom + far) {
++                if (abs(x - box.left) < far) found = found or LEFT else if (abs(x - box.right) < far) found = found or RIGHT
++            }
++            if (x > box.left - far && x < box.right + far) {
++                if (abs(y - box.top) < far) found = found or TOP else if (abs(y - box.bottom) < far) found = found or BOTTOM
++            }
++            return found
++        }
++
++        private fun drag(x: Float, y: Float) {
++            val one = light ?: return
++            val old = grip ?: return
++            val new = RectF(old)
++            val least = 60 * unit
++            if (edges and LEFT != 0) new.left = (old.left + x).coerceIn(room.left, old.right - least)
++            if (edges and RIGHT != 0) new.right = (old.right + x).coerceIn(old.left + least, room.right)
++            if (edges and TOP != 0) new.top = (old.top + y).coerceIn(room.top, old.bottom - least)
++            if (edges and BOTTOM != 0) new.bottom = (old.bottom + y).coerceIn(old.top + least, room.bottom)
++            if (ratio > 0) {
++                if (edges and (LEFT or RIGHT) != 0) {
++                    val h = new.width() / ratio
++                    when {
++                        edges and TOP != 0 -> new.top = new.bottom - h
++                        edges and BOTTOM != 0 -> new.bottom = new.top + h
++                        else -> { new.top = old.centerY() - h / 2; new.bottom = old.centerY() + h / 2 }
++                    }
++                } else {
++                    val w = new.height() * ratio
++                    new.left = old.centerX() - w / 2
++                    new.right = old.centerX() + w / 2
++                }
++                if (!room.contains(new) && !(new.width() < old.width())) return
++            }
++            // It stops at the edge of the photo.
++            val real = look.covered(one.wide, one.tall)
++            val k = box.width() / real.frameWide(one.wide, one.tall)
++            fun fits(at: RectF): Boolean = real.copy(
++                panX = real.panX - (at.centerX() - box.centerX()) / k, panY = real.panY - (at.centerY() - box.centerY()) / k,
++                wide = at.width() / k, tall = at.height() / k,
++            ).isCovered(one.wide, one.tall)
++            if (!fits(new)) {
++                var good = 0f
++                var bad = 1f
++                fun part(t: Float) = RectF(
++                    old.left + (new.left - old.left) * t, old.top + (new.top - old.top) * t,
++                    old.right + (new.right - old.right) * t, old.bottom + (new.bottom - old.bottom) * t,
++                )
++                repeat(7) { val t = (good + bad) / 2; if (fits(part(t))) good = t else bad = t }
++                new.set(part(good))
++            }
++            grip = new
++        }
++
++        fun end() {
++            if (grip == null) return
++            removeCallbacks(settle)
++            rest()
++        }
++
++        /** What was left inside of the frame becomes the photo, and it grows to take the room. */
++        private fun rest() {
++            val one = light ?: return
++            val to = grip ?: return
++            val real = look.covered(one.wide, one.tall)
++            val k = box.width() / real.frameWide(one.wide, one.tall)
++            val made = real.copy(
++                panX = real.panX - (to.centerX() - box.centerX()) / k, panY = real.panY - (to.centerY() - box.centerY()) / k,
++                wide = to.width() / k, tall = to.height() / k,
++            )
++            box.set(to)
++            grip = null
++            change(name(R.string.angel_crop), made)
++            fit(true)
++        }
++
++        override fun onTouchEvent(event: MotionEvent): Boolean {
++            if (light == null || busy) return false
++            pinch.onTouchEvent(event)
++            when (event.actionMasked) {
++                MotionEvent.ACTION_DOWN -> {
++                    if (grip != null) { removeCallbacks(settle); rest() }
++                    gliding?.end()
++                    lastX = event.x
++                    lastY = event.y
++                    pinched = false
++                    start = look
++                    if (page == Page.CROP) {
++                        if (event.y < room.top - 30 * unit || event.y > room.bottom + 30 * unit) return false
++                        moving = true
++                        edges = reach(event.x, event.y)
++                        if (edges != 0) grip = RectF(box)
++                        lines(true)
++                    } else if (page == Page.MARKUP) {
++                        if (box.contains(event.x, event.y)) onPhoto(event.x, event.y)?.let {
++                            if (pen == 2) rub(it) else stroke = mutableListOf(it[0], it[1])
++                        }
++                    } else if (!box.contains(event.x, event.y)) {
++                        return false
++                    } else if (near == 1f) {
++                        plain = true
++                    }
++                    invalidate()
++                }
++                MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> {
++                    // The finger that stays is another one.
++                    val gone = if (event.actionMasked == MotionEvent.ACTION_POINTER_UP) event.actionIndex else -1
++                    val stays = if (gone == 0) 1 else 0
++                    lastX = event.getX(stays)
++                    lastY = event.getY(stays)
++                    stroke = null
++                    plain = false
++                    if (edges != 0) { edges = 0; grip = null }
++                }
++                MotionEvent.ACTION_MOVE -> {
++                    val x = event.x - lastX
++                    val y = event.y - lastY
++                    lastX = event.x
++                    lastY = event.y
++                    if (page == Page.CROP && !pinch.isInProgress) {
++                        if (edges != 0) drag(x, y) else light?.let { one ->
++                            val k = box.width() / look.frameWide(one.wide, one.tall)
++                            val real = look.covered(one.wide, one.tall)
++                            look = look.copy(panX = real.panX + x / k, panY = real.panY + y / k)
++                        }
++                    } else if (page == Page.MARKUP && event.pointerCount == 1 && !pinched) {
++                        onPhoto(event.x, event.y)?.let { at ->
++                            if (pen == 2) rub(at) else stroke?.apply { add(at[0]); add(at[1]) }
++                        }
++                    } else if (near > 1f) {
++                        nearX += x
++                        nearY += y
++                        hold()
++                    }
++                    invalidate()
++                }
++                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
++                    plain = false
++                    moving = false
++                    if (page == Page.CROP) {
++                        lines(false)
++                        val from = start
++                        if (grip != null) postDelayed(settle, 600)
++                        else if (from != null && look != from) light?.let { one ->
++                            // It is kept as it is seen, and the change counts from where it began.
++                            val to = look.covered(one.wide, one.tall)
++                            look = from
++                            change(name(R.string.angel_crop), to)
++                        }
++                    }
++                    stroke?.let { line ->
++                        val one = light ?: return@let
++                        val real = look.covered(one.wide, one.tall)
++                        val k = box.width() / real.frameWide(one.wide, one.tall)
++                        stroke = null
++                        change(name(R.string.angel_markup), look.copy(ink = look.ink + Ink(line.toList(), penColor, broad(real, k), pen == 1)))
++                    }
++                    edges = 0
++                    invalidate()
++                }
++            }
++            return true
++        }
++
++        private fun rub(at: FloatArray) {
++            val far = 0.025f / near
++            val left = look.ink.filterNot { line ->
++                (0 until line.points.size - 1 step 2).any { abs(line.points[it] - at[0]) < far && abs(line.points[it + 1] - at[1]) < far }
++            }
++            if (left.size != look.ink.size) change(name(R.string.angel_markup), look.copy(ink = left))
++        }
++    }
++
++    /** A row of things of which the one in the middle is chosen. */
++    private inner class Strip(private val count: Int, private val gap: Float, private val chosen: (Int) -> Unit) : View(context) {
++        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++        private var at = 0f
++        private var here = 0
++        private var last = 0f
++        private var began = 0f
++        private var speed: VelocityTracker? = null
++        private var sliding: ValueAnimator? = null
++        private val signs = HashMap<Int, Glyph>()
++
++        fun set(to: Int) {
++            sliding?.cancel()
++            at = to.toFloat()
++            here = to
++            invalidate()
++        }
++
++        private fun put(to: Float) {
++            at = to
++            val now = at.roundToInt().coerceIn(0, count - 1)
++            if (now != here) {
++                here = now
++                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
++                chosen(now)
++            }
++            invalidate()
++        }
++
++        private fun slide(to: Int) {
++            sliding?.cancel()
++            sliding = ValueAnimator.ofFloat(at, to.coerceIn(0, count - 1).toFloat()).apply {
++                duration = 320
++                interpolator = EASE
++                addUpdateListener { put(it.animatedValue as Float) }
++                start()
++            }
++        }
++
++        override fun onDraw(canvas: Canvas) {
++            for (i in 0 until count) {
++                val off = i - at
++                var x = width / 2f + off * gap * unit
++                val near = (1 - abs(off)).coerceIn(0f, 1f)
++                // The filter in the middle has air on both sides.
++                if (this === tones) x += off.coerceIn(-1f, 1f) * 9 * unit
++                if (x < -gap * unit || x > width + gap * unit) continue
++                val y = height / 2f
++                if (this === tones) thumb(canvas, i, x, y, near) else circle(canvas, i, x, y, near)
++            }
++        }
++
++        private fun circle(canvas: Canvas, i: Int, x: Float, y: Float, near: Float) {
++            val value = if (this === dials) look.dials[i] else when (i) { 0 -> look.angle; 1 -> look.vertical; else -> look.horizontal }
++            val most = if (this === dials) 100f else 45f
++            val r = 24f * unit
++            paint.style = Paint.Style.FILL
++            paint.color = if (dark) 0xFF1C1C1E.toInt() else 0xFFF2F2F7.toInt()
++            canvas.drawCircle(x, y, r, paint)
++            paint.style = Paint.Style.STROKE
++            paint.strokeWidth = 2 * unit
++            val auto = this === dials && i == 0
++            if (!auto) {
++                paint.color = if (dark) 0x66FFFFFF else 0x40000000
++                canvas.drawCircle(x, y, r, paint)
++            } else if (value != 0f) {
++                paint.style = Paint.Style.FILL
++                paint.color = YELLOW
++                canvas.drawCircle(x, y, r, paint)
++                paint.style = Paint.Style.STROKE
++            }
++            if (value != 0f && !auto) {
++                paint.color = if (value > 0) YELLOW else ink
++                canvas.drawArc(x - r, y - r, x + r, y + r, -90f, 360 * value / most, false, paint)
++            }
++            if (i == here && near > 0.6f && (ruler.held || value != 0f && !auto)) {
++                paint.style = Paint.Style.FILL
++                paint.color = if (auto && value != 0f) Color.BLACK else if (value > 0) YELLOW else ink
++                paint.textSize = 15 * unit
++                paint.textAlign = Paint.Align.CENTER
++                paint.typeface = Typeface.create(Typeface.DEFAULT, 500, false)
++                canvas.drawText(value.roundToInt().toString(), x, y - (paint.ascent() + paint.descent()) / 2, paint)
++                return
++            }
++            val sign = signs.getOrPut(i) { Glyph(if (this === dials) "d$i" else "b$i") }
++            sign.draw(canvas, x, y, 24 * unit, if (auto && value != 0f) Color.BLACK else ink)
++        }
++
++        private val tint = Paint(Paint.ANTI_ALIAS_FLAG)
++
++        private fun thumb(canvas: Canvas, i: Int, x: Float, y: Float, near: Float) {
++            val one = light ?: return
++            val r = (24f + 3f * near) * unit
++            canvas.save()
++            path.reset()
++            path.addRoundRect(x - r, y - r, x + r, y + r, 7 * unit, 7 * unit, android.graphics.Path.Direction.CW)
++            canvas.clipPath(path)
++            canvas.translate(x, y)
++            val k = 2 * r / min(one.wide, one.tall)
++            canvas.scale(k, k)
++            one.draw(canvas, look.unshaped().copy(tone = Tone.entries[i], amount = 100f, ink = emptyList()))
++            canvas.restore()
++            if (near > 0.5f) {
++                tint.color = YELLOW
++                path.reset()
++                path.moveTo(x - 3 * unit, y - r - 7 * unit)
++                path.lineTo(x + 3 * unit, y - r - 7 * unit)
++                path.lineTo(x, y - r - 3 * unit)
++                path.close()
++                if (i != 0) canvas.drawPath(path, tint)
++            }
++        }
++
++        private val path = android.graphics.Path()
++
++        override fun onTouchEvent(event: MotionEvent): Boolean {
++            if (visibility != VISIBLE || busy) return false
++            when (event.actionMasked) {
++                MotionEvent.ACTION_DOWN -> {
++                    sliding?.cancel()
++                    speed = VelocityTracker.obtain()
++                    last = event.x
++                    began = event.x
++                }
++                MotionEvent.ACTION_MOVE -> {
++                    val by = (event.x - last) / gap / unit
++                    last = event.x
++                    // Past the ends it resists.
++                    val pulls = at < 0 && by > 0 || at > count - 1 && by < 0
++                    if (abs(event.x - began) > 6 * unit) put(at - if (pulls) by / 3 else by)
++                }
++                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
++                    speed?.addMovement(event)
++                    speed?.computeCurrentVelocity(1000)
++                    val fast = speed?.xVelocity ?: 0f
++                    speed?.recycle()
++                    speed = null
++                    if (abs(event.x - began) < 6 * unit && event.actionMasked == MotionEvent.ACTION_UP) {
++                        val on = (at + (event.x - width / 2f) / gap / unit).roundToInt()
++                        if (on !in 0 until count) return true
++                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
++                        if (on == here && this === dials) toggle(Dial.entries[on]) else slide(on)
++                    } else slide((at - fast * 0.18f / gap / unit).roundToInt())
++                }
++            }
++            speed?.addMovement(event)
++            return true
++        }
++    }
++
++    /** The marks run under a needle that does not move. */
++    private inner class Ruler : View(context) {
++        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
++        private var last = 0f
++        private var here = 0f
++        private var start: Look? = null
++        private var speed: VelocityTracker? = null
++        private var sliding: ValueAnimator? = null
++        var held = false
++            private set
++
++        /** How much is a mark, and how far is the next one. */
++        private fun step() = if (page == Page.CROP) 1f else 2.5f
++        private val gap = 8.9f * unit
++
++        override fun onDraw(canvas: Canvas) {
++            val value = if (held) here else value()
++            val middle = width / 2f
++            val y = height / 2f
++            val reach = 165 * unit
++            val from = (low() / step()).roundToInt()
++            val to = (high() / step()).roundToInt()
++            for (mark in from..to) {
++                val x = middle + (mark * step() - value) / step() * gap
++                if (abs(x - middle) > reach) continue
++                val whole = mark % 10 == 0
++                val far = ((1 - abs(x - middle) / reach) * 2.2f).coerceIn(0f, 1f)
++                paint.color = ink
++                paint.alpha = ((if (whole) 230 else 90) * far).roundToInt()
++                paint.strokeWidth = 1.2f * unit
++                canvas.drawLine(x, y - 6 * unit, x, y + 6 * unit, paint)
++                if (mark == 0) canvas.drawCircle(x, y - 13 * unit, 2 * unit, paint)
++            }
++            paint.color = ink
++            paint.strokeWidth = 1.6f * unit
++            canvas.drawLine(middle, y - 20 * unit, middle, y + 7 * unit, paint)
++        }
++
++        private fun put(to: Float) {
++            val old = here
++            here = to.coerceIn(low(), high())
++            if (old * here < 0 || here == 0f && old != 0f) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
++            look = valued(here.roundToInt().toFloat())
++            refresh()
++        }
++
++        private fun settled() {
++            held = false
++            val from = start ?: return
++            start = null
++            val to = look
++            look = from
++            if (page == Page.CROP) stage.lines(false)
++            change(valueName(), to)
++            refresh()
++        }
++
++        override fun onTouchEvent(event: MotionEvent): Boolean {
++            if (visibility != VISIBLE || busy || light == null) return false
++            when (event.actionMasked) {
++                MotionEvent.ACTION_DOWN -> {
++                    sliding?.cancel()
++                    if (start == null) start = look
++                    here = value()
++                    last = event.x
++                    held = true
++                    speed = VelocityTracker.obtain()
++                    if (page == Page.CROP) stage.lines(true)
++                }
++                MotionEvent.ACTION_MOVE -> {
++                    put(here - (event.x - last) / gap * step())
++                    last = event.x
++                }
++                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
++                    speed?.computeCurrentVelocity(1000)
++                    val fast = speed?.xVelocity ?: 0f
++                    speed?.recycle()
++                    speed = null
++                    var to = (here - fast * 0.12f / gap * step()).coerceIn(low(), high())
++                    // Close to nothing it falls there.
++                    if (abs(to) < step() * 0.8f && low() < 0) to = 0f
++                    if (abs(to - here) < 0.5f) settled() else {
++                        var stopped = false
++                        sliding = ValueAnimator.ofFloat(here, to).apply {
++                            duration = 260
++                            interpolator = EASE
++                            addUpdateListener { if (!stopped) put(it.animatedValue as Float) }
++                            addListener(object : android.animation.AnimatorListenerAdapter() {
++                                override fun onAnimationCancel(animation: android.animation.Animator) { stopped = true; settled() }
++                                override fun onAnimationEnd(animation: android.animation.Animator) { if (!stopped) settled() }
++                            })
++                            start()
++                        }
++                    }
++                }
++            }
++            speed?.addMovement(event)
++            return true
++        }
++    }
++
++    private inner class Tabs : View(context) {
++        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++        private val all = Page.entries.filter { it != Page.MARKUP }
++        private val signs = all.map { Glyph(it.glyph) }
++        private val path = android.graphics.Path()
++
++        init {
++            background = plate(glass, 30f, rim)
++            setOnTouchListener { _, event ->
++                if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_MOVE) {
++                    val on = all[((event.x / width) * all.size).toInt().coerceIn(0, all.size - 1)]
++                    if (on != page && !busy) {
++                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
++                        go(on)
++                    }
++                }
++                true
++            }
++        }
++
++        override fun onDraw(canvas: Canvas) {
++            val each = (width - 17 * unit) / all.size
++            for ((i, one) in all.withIndex()) {
++                val x = 8.5f * unit + each * (i + 0.5f)
++                val on = one == page
++                signs[i].draw(canvas, x, 24.5f * unit, 23 * unit, if (on) ink else faint)
++                paint.color = if (on) ink else faint
++                paint.textSize = 10 * unit
++                paint.textAlign = Paint.Align.CENTER
++                paint.typeface = Typeface.create(Typeface.DEFAULT, 600, false)
++                canvas.drawText(name(one.word), x, 47 * unit, paint)
++                if (!on) continue
++                paint.color = YELLOW
++                path.reset()
++                path.moveTo(x - 3 * unit, 4.5f * unit)
++                path.lineTo(x + 3 * unit, 4.5f * unit)
++                path.lineTo(x, 9 * unit)
++                path.close()
++                canvas.drawPath(path, paint)
++            }
++        }
++    }
++
++    private inner class Sign(glyph: String, private val size: Float) : View(context) {
++        private val sign = Glyph(glyph)
++        var color = Color.WHITE
++        var full = false
++
++        override fun onDraw(canvas: Canvas) = sign.draw(canvas, width / 2f, height / 2f, size * unit, color, full)
++    }
++
++    /** The drawings, on a square of 24: first what is outlined, and then what is filled. */
++    private inner class Glyph(name: String) {
++        private val parts = (GLYPHS[name] ?: "|").split("|")
++        private val lines = PathParser.createPathFromPathData(parts[0])
++        private val body = PathParser.createPathFromPathData(parts[1])
++        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++            strokeCap = Paint.Cap.ROUND
++            strokeJoin = Paint.Join.ROUND
++            strokeWidth = 1.6f
++        }
++
++        fun draw(canvas: Canvas, x: Float, y: Float, size: Float, color: Int, full: Boolean = false) {
++            canvas.save()
++            canvas.translate(x - size / 2, y - size / 2)
++            canvas.scale(size / 24, size / 24)
++            paint.color = color
++            paint.style = Paint.Style.FILL
++            if (body != null) canvas.drawPath(body, paint)
++            paint.style = if (full) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
++            if (lines != null) canvas.drawPath(lines, paint)
++            canvas.restore()
++        }
++    }
++
++    /** Keeps the photo as it was, so that what is done to it can always be undone. */
++    private class Store(private val context: Context, private val uri: Uri) {
++        private val folder = File(context.filesDir, "originals").apply { mkdirs() }
++        private val key = MessageDigest.getInstance("SHA-256").digest(uri.toString().toByteArray())
++            .joinToString("") { "%02x".format(it) }.take(32)
++        val original = File(folder, "$key.photo")
++        private val note = File(folder, "$key.json")
++        var hadLook = false
++            private set
++
++        private fun mark(): String {
++            val digest = MessageDigest.getInstance("SHA-256")
++            context.contentResolver.openInputStream(uri)?.use { from ->
++                val some = ByteArray(65536)
++                while (true) {
++                    val n = from.read(some)
++                    if (n < 0) break
++                    digest.update(some, 0, n)
++                }
++            }
++            return digest.digest().joinToString("") { "%02x".format(it) }
++        }
++
++        fun exists() = hadLook
++
++        /** What was done the last time, unless the photo has been changed by others since. */
++        fun look(): Look? = try {
++            val from = JSONObject(note.readText())
++            if (original.exists() && from.getString("mark") == mark()) Look.read(from.getJSONObject("look")).also { hadLook = true }
++            else null.also { forget() }
++        } catch (e: Exception) {
++            null.also { forget() }
++        }
++
++        fun forget() {
++            original.delete()
++            note.delete()
++        }
++
++        fun keep() {
++            if (hadLook) return
++            context.contentResolver.openInputStream(uri)!!.use { from -> original.outputStream().use { from.copyTo(it) } }
++        }
++
++        /** When it was taken, as far as the phone knows. */
++        private fun moment() = runCatching {
++            context.contentResolver.query(
++                uri, arrayOf(MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED), null, null, null,
++            )?.use {
++                if (!it.moveToFirst()) null
++                else it.getLong(0).takeIf { taken -> taken > 0 } ?: (it.getLong(1) * 1000).takeIf { last -> last > 0 }
++            }
++        }.getOrNull()
++
++        /** An edited photo is as old as before. */
++        private fun ExifInterface.date(at: Long?) {
++            if (at == null || getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) != null) return
++            val whole = java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss|XXX", java.util.Locale.US).format(at).split("|")
++            setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, whole[0])
++            setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, whole[1].replace("Z", "+00:00"))
++        }
++
++        fun revert() {
++            val at = moment()
++            context.contentResolver.openOutputStream(uri, "wt")!!.use { to -> original.inputStream().use { it.copyTo(to) } }
++            runCatching {
++                context.contentResolver.openFileDescriptor(uri, "rw")?.use { file ->
++                    ExifInterface(file.fileDescriptor).run {
++                        if (getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) == null) {
++                            date(at)
++                            saveAttributes()
++                        }
++                    }
++                }
++            }
++            forget()
++        }
++
++        fun write(photo: Bitmap, format: ImageFormat, type: String, look: Look, copy: Boolean) {
++            val resolver = context.contentResolver
++            val at = moment()
++            val to = if (!copy) uri else resolver.insert(
++                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
++                ContentValues().apply {
++                    put(MediaStore.Images.Media.DISPLAY_NAME, "IMG_E${System.currentTimeMillis()}.${format.extension}")
++                    put(MediaStore.Images.Media.MIME_TYPE, type)
++                    put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/Camera")
++                },
++            )!!
++            try {
++                resolver.openOutputStream(to, "wt")!!.use {
++                    check(photo.compress(format.compressFormat, 96, it)) { "Not compressed" }
++                }
++            } catch (e: Throwable) {
++                // Half a photo is worse than none.
++                if (copy) resolver.delete(to, null, null)
++                else resolver.openOutputStream(to, "wt")!!.use { out -> original.inputStream().use { it.copyTo(out) } }
++                if (!hadLook) forget()
++                throw e
++            }
++            try {
++                val old = ExifInterface(original)
++                resolver.openFileDescriptor(to, "rw")?.use { file ->
++                    val new = ExifInterface(file.fileDescriptor)
++                    for (one in KEPT) old.getAttribute(one)?.let { new.setAttribute(one, it) }
++                    new.date(at)
++                    // This is how the others know that it was changed.
++                    new.setAttribute(ExifInterface.TAG_SOFTWARE, "Angel Photos")
++                    new.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
++                    new.saveAttributes()
++                }
++            } catch (e: Exception) {
++                android.util.Log.w("AngelEditor", "Without its data", e)
++            }
++            if (copy) {
++                if (!hadLook) forget()
++            } else note.writeText(JSONObject().put("mark", mark()).put("look", look.write()).toString())
++        }
++    }
++
++    companion object {
++        private const val YELLOW = 0xFFFFCC00.toInt()
++        private const val RED = 0xFFFF3B30.toInt()
++        private const val POINTS = 52e6f
++
++        /** Where are the rows, in dp from the top, and how much is under the photo. */
++        private const val ROW = 24f
++        private const val SECOND = 78f
++        private const val UNDER = 228f
++
++        private const val LEFT = 1
++        private const val RIGHT = 2
++        private const val TOP = 4
++        private const val BOTTOM = 8
++
++        private val EASE = PathInterpolator(0.25f, 0.9f, 0.3f, 1f)
++        private val SPRING = android.animation.TimeInterpolator { t ->
++            (1 - Math.exp(-7.0 * t) * Math.cos(9.0 * t)).toFloat()
++        }
++
++        private val KEPT = arrayOf(
++            ExifInterface.TAG_DATETIME, ExifInterface.TAG_DATETIME_ORIGINAL, ExifInterface.TAG_DATETIME_DIGITIZED,
++            ExifInterface.TAG_OFFSET_TIME, ExifInterface.TAG_OFFSET_TIME_ORIGINAL, ExifInterface.TAG_MAKE,
++            ExifInterface.TAG_MODEL, ExifInterface.TAG_F_NUMBER, ExifInterface.TAG_EXPOSURE_TIME,
++            ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, ExifInterface.TAG_FOCAL_LENGTH,
++            ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, ExifInterface.TAG_GPS_LATITUDE,
++            ExifInterface.TAG_GPS_LATITUDE_REF, ExifInterface.TAG_GPS_LONGITUDE, ExifInterface.TAG_GPS_LONGITUDE_REF,
++            ExifInterface.TAG_GPS_ALTITUDE, ExifInterface.TAG_GPS_ALTITUDE_REF, ExifInterface.TAG_USER_COMMENT,
++            ExifInterface.TAG_EXPOSURE_BIAS_VALUE,
++        )
++
++        private val DIAL_NAMES = intArrayOf(
++            R.string.angel_auto, R.string.angel_exposure, R.string.angel_brilliance, R.string.angel_highlights,
++            R.string.angel_shadows, R.string.angel_contrast, R.string.angel_brightness, R.string.angel_black,
++            R.string.angel_saturation, R.string.angel_vibrance, R.string.angel_warmth, R.string.angel_tint,
++            R.string.angel_sharpness, R.string.angel_definition, R.string.angel_noise, R.string.angel_vignette,
++        )
++        private val TONE_NAMES = intArrayOf(
++            R.string.angel_original, R.string.angel_vivid, R.string.angel_vivid_warm, R.string.angel_vivid_cool,
++            R.string.angel_dramatic, R.string.angel_dramatic_warm, R.string.angel_dramatic_cool, R.string.angel_mono,
++            R.string.angel_silvertone, R.string.angel_noir,
++        )
++        private val BEND_NAMES = intArrayOf(R.string.angel_straighten, R.string.angel_vertical, R.string.angel_horizontal)
++
++        private fun ring(r: Float, x: Float = 12f, y: Float = 12f) =
++            "M${x - r},${y}a$r,$r 0 1,0 ${2 * r},0a$r,$r 0 1,0 ${-2 * r},0"
++
++        private val GLYPHS = mapOf(
++            "undo" to "M9,5L4.5,9.5L9,14M5,9.5H14.5A5,5 0 0,1 14.5,19.5H11|",
++            "redo" to "M15,5L19.5,9.5L15,14M19,9.5H9.5A5,5 0 0,0 9.5,19.5H13|",
++            "pen" to ring(9.5f) + "M8.6,18.4L11,8.6M15.4,18.4L13,8.6M9.6,14.4Q12,13.4 14.4,14.4|M12,5.6L13.4,9.4H10.6Z",
++            "more" to "|" + ring(1.7f, 5f) + ring(1.7f) + ring(1.7f, 19f),
++            "copy" to "M8.5,7.5V5.5A2,2 0 0,1 10.5,3.5H18A2,2 0 0,1 20,5.5V14.5A2,2 0 0,1 18,16.5H15.5M4,9.5A2,2 0 0,1 6,7.5H13.5A2,2 0 0,1 15.5,9.5V18.5A2,2 0 0,1 13.5,20.5H6A2,2 0 0,1 4,18.5Z|",
++            "paste" to "M9,4.5H6.5A2,2 0 0,0 4.5,6.5V18.5A2,2 0 0,0 6.5,20.5H17.5A2,2 0 0,0 19.5,18.5V6.5A2,2 0 0,0 17.5,4.5H15M9,3H15V6.5H9ZM8.5,11H15.5M8.5,15H13|",
++            "duplicate" to "M8,8V5.5A2,2 0 0,1 10,3.5H18.5A2,2 0 0,1 20.5,5.5V14A2,2 0 0,1 18.5,16H16M3.5,10A2,2 0 0,1 5.5,8H14A2,2 0 0,1 16,10V18.5A2,2 0 0,1 14,20.5H5.5A2,2 0 0,1 3.5,18.5ZM9.8,11.5V17M7,14.2H12.5|",
++            "half" to ring(8.5f) + "|M12,3.5A8.5,8.5 0 0,1 12,20.5Z",
++            "check" to "M5,12.5L10,17.5L19,6.5|",
++            "flip" to "M12,3V21M9.5,6L3.5,18H9.5Z|M14.5,6L20.5,18H14.5Z",
++            "turn" to "M4.5,11H13.5A1.5,1.5 0 0,1 15,12.5V19A1.5,1.5 0 0,1 13.5,20.5H4.5A1.5,1.5 0 0,1 3,19V12.5A1.5,1.5 0 0,1 4.5,11ZM11,6H16A4,4 0 0,1 20,10V14M13.5,3L10.5,6L13.5,9|",
++            "shape" to "M4.5,5H19.5A1.5,1.5 0 0,1 21,6.5V17.5A1.5,1.5 0 0,1 19.5,19H4.5A1.5,1.5 0 0,1 3,17.5V6.5A1.5,1.5 0 0,1 4.5,5ZM3,10H15V19M15,10H11|",
++            "standing" to "M8,4H16A1.5,1.5 0 0,1 17.5,5.5V18.5A1.5,1.5 0 0,1 16,20H8A1.5,1.5 0 0,1 6.5,18.5V5.5A1.5,1.5 0 0,1 8,4Z|",
++            "lying" to "M4,8A1.5,1.5 0 0,1 5.5,6.5H18.5A1.5,1.5 0 0,1 20,8V16A1.5,1.5 0 0,1 18.5,17.5H5.5A1.5,1.5 0 0,1 4,16Z|",
++            "nib" to "M9,20L9.5,12L12,4L14.5,12L15,20Z|M11.2,6.6L12,4L12.8,6.6Z",
++            "marker" to "M8,20V13.5L10,11V6L14,4V11L16,13.5V20Z|M10,6L14,4V8H10Z",
++            "rubber" to "M8,20V8A3,3 0 0,1 11,5H13A3,3 0 0,1 16,8V20ZM8,12H16|",
++            // The pages.
++            "dial" to ring(5.4f) + "|" + ring(4f) + ring(0.8f, 12f, 3f) + ring(0.8f, 12f, 21f) + ring(0.8f, 3f) + ring(0.8f, 21f) +
++                ring(0.8f, 5.6f, 5.6f) + ring(0.8f, 18.4f, 5.6f) + ring(0.8f, 5.6f, 18.4f) + ring(0.8f, 18.4f, 18.4f),
++            "filters" to ring(5.4f, 12f, 8f) + ring(5.4f, 8f, 15f) + ring(5.4f, 16f, 15f) + "|",
++            "crop" to "M7,3V15.5A1.5,1.5 0 0,0 8.5,17H21M3,7H15.5A1.5,1.5 0 0,1 17,8.5V21M12.5,2.5A7,7 0 0,1 20.5,9M11.5,21.5A7,7 0 0,1 3.5,15|M12,0.8L15.4,3L12,5ZM12,19L8.6,21.2L12,23.4Z",
++            // The dials.
++            "d0" to "M5,20L13.5,10.5|M12.2,9.4L14.6,11.8L16.4,9.8L14.2,7.6ZM9,2.5L9.8,5L12.2,5.8L9.8,6.6L9,9L8.2,6.6L5.8,5.8L8.2,5ZM18.5,3L19.1,4.9L21,5.5L19.1,6.1L18.5,8L17.9,6.1L16,5.5L17.9,4.9ZM19,12.5L19.5,14L21,14.5L19.5,15L19,16.5L18.5,15L17,14.5L18.5,14Z",
++            "d1" to ring(7.5f) + "M12,7.6V12M9.8,9.8H14.2M9.8,15.4H14.2|",
++            "d2" to ring(7.5f) + "|M12,4.5A7.5,7.5 0 0,1 12,19.5A3.75,3.75 0 0,1 12,12A3.75,3.75 0 0,0 12,4.5Z",
++            "d3" to ring(7.5f) + "M12.5,8H17.6M12.5,11H19M12.5,14H19M12.5,17H17|M12,4.5A7.5,7.5 0 0,0 12,19.5Z",
++            "d4" to ring(7.5f) + "M11.5,8H6.4M11.5,11H5M11.5,14H5M11.5,17H7|M12,4.5A7.5,7.5 0 0,1 12,19.5Z",
++            "d5" to ring(7.5f) + "|M12,4.5A7.5,7.5 0 0,1 12,19.5Z",
++            "d6" to "M12,3.5V5M12,19V20.5M3.5,12H5M19,12H20.5M6,6L7,7M17,17L18,18M6,18L7,17M17,7L18,6|" + ring(4f),
++            "d7" to ring(7.5f) + "|" + ring(4.5f),
++            "d8" to ring(7.5f) + "M12,4.5V19.5M5.5,8.2L18.5,15.8M5.5,15.8L18.5,8.2|" + ring(2f),
++            "d9" to ring(7.5f) + "M12,12L12,4.5M12,12L18.5,15.8M12,12L5.5,15.8|M12,12L18.5,15.8A7.5,7.5 0 0,1 5.5,15.8Z",
++            "d10" to "M10,14V6A2,2 0 0,1 14,6V14A4,4 0 1,1 10,14ZM12,9V16|" + ring(2f, 12f, 17f),
++            "d11" to "M12,4C15,8 17.5,10.8 17.5,14A5.5,5.5 0 0,1 6.5,14C6.5,10.8 9,8 12,4Z|M12,19.5A5.5,5.5 0 0,0 17.5,14H6.5A5.5,5.5 0 0,0 12,19.5Z",
++            "d12" to "M12,5L20,18.5H4Z|",
++            "d13" to "M12,5L20,18.5H4Z|M12,5L20,18.5H12Z",
++            "d14" to ring(7.5f) + "|" + ring(1.1f, 9f, 9f) + ring(1.1f, 15f, 9f) + ring(1.1f) + ring(1.1f, 9f, 15f) + ring(1.1f, 15f, 15f),
++            "d15" to ring(7.5f) + ring(3.6f) + "|",
++            "b0" to ring(7.5f) + "M8,12H16|",
++            "b1" to "M8.5,5H15.5L19,19H5ZM12,8V16|",
++            "b2" to "M5,8.5V15.5L19,19V5ZM8,12H16|",
++        )
++
++        fun isOn(context: Context) = Settings.Secure.getInt(context.contentResolver, "angel_home_ios", 0) == 1
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/canvas/ui/AngelLight.kt b/app/src/main/java/org/lineageos/canvas/ui/AngelLight.kt
+new file mode 100644
+index 0000000..91941a8
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/canvas/ui/AngelLight.kt
+@@ -0,0 +1,468 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.canvas.ui
++
++import android.graphics.Bitmap
++import android.graphics.BitmapShader
++import android.graphics.Canvas
++import android.graphics.ColorSpace
++import android.graphics.HardwareRenderer
++import android.graphics.Matrix
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.PixelFormat
++import android.graphics.RenderNode
++import android.graphics.RuntimeShader
++import android.graphics.Shader
++import android.hardware.HardwareBuffer
++import android.media.ImageReader
++import kotlin.math.abs
++import kotlin.math.max
++import kotlin.math.min
++import kotlin.math.roundToInt
++import org.json.JSONArray
++import org.json.JSONObject
++
++/** What can be done with the light of a photo, in the order in which it is offered. */
++enum class Dial(val low: Int) {
++    AUTO(0),
++    EXPOSURE(-100),
++    BRILLIANCE(-100),
++    HIGHLIGHTS(-100),
++    SHADOWS(-100),
++    CONTRAST(-100),
++    BRIGHTNESS(-100),
++    BLACK(-100),
++    SATURATION(-100),
++    VIBRANCE(-100),
++    WARMTH(-100),
++    TINT(-100),
++    SHARPNESS(0),
++    DEFINITION(0),
++    NOISE(0),
++    VIGNETTE(-100),
++}
++
++/** The filters: how much colour, contrast, warmth and light each one leaves. */
++enum class Tone(val color: Float, val contrast: Float, val warmth: Float, val lift: Float) {
++    ORIGINAL(1f, 1f, 0f, 0f),
++    VIVID(1.3f, 1.12f, 0f, 0.01f),
++    VIVID_WARM(1.3f, 1.12f, 0.45f, 0.01f),
++    VIVID_COOL(1.3f, 1.12f, -0.45f, 0.01f),
++    DRAMATIC(0.72f, 1.32f, 0f, -0.03f),
++    DRAMATIC_WARM(0.72f, 1.32f, 0.5f, -0.03f),
++    DRAMATIC_COOL(0.72f, 1.32f, -0.5f, -0.03f),
++    MONO(0f, 1f, 0f, 0f),
++    SILVERTONE(0f, 0.92f, 0f, 0.06f),
++    NOIR(0f, 1.5f, 0f, -0.05f),
++}
++
++/** A line drawn on the photo. The places are parts of its longest side. */
++class Ink(val points: List<Float>, val color: Int, val width: Float, val marker: Boolean)
++
++/**
++ * Everything that has been done to a photo. The lengths are parts of its longest side, so that it
++ * is the same for the photo and for a small copy of it.
++ */
++data class Look(
++    val dials: List<Float> = List(Dial.entries.size) { 0f },
++    val tone: Tone = Tone.ORIGINAL,
++    val amount: Float = 100f,
++    val turns: Int = 0,
++    val flipped: Boolean = false,
++    val angle: Float = 0f,
++    val vertical: Float = 0f,
++    val horizontal: Float = 0f,
++    val zoom: Float = 1f,
++    val panX: Float = 0f,
++    val panY: Float = 0f,
++    /** The frame, or nothing for the whole photo. */
++    val wide: Float = 0f,
++    val tall: Float = 0f,
++    val ink: List<Ink> = emptyList(),
++) {
++    fun with(dial: Dial, value: Float) = copy(dials = dials.toMutableList().also { it[dial.ordinal] = value })
++
++    operator fun get(dial: Dial) = dials[dial.ordinal]
++
++    /** Whether the shape has been changed, which is what the crop page resets. */
++    fun isShaped() = turns != 0 || flipped || angle != 0f || vertical != 0f || horizontal != 0f ||
++        zoom != 1f || panX != 0f || panY != 0f || wide != 0f
++
++    fun unshaped() = copy(
++        turns = 0, flipped = false, angle = 0f, vertical = 0f, horizontal = 0f, zoom = 1f, panX = 0f, panY = 0f,
++        wide = 0f, tall = 0f,
++    )
++
++    fun frameWide(w: Float, h: Float) = if (wide > 0) wide else if (turns % 2 == 0) w else h
++
++    fun frameTall(w: Float, h: Float) = if (wide > 0) tall else if (turns % 2 == 0) h else w
++
++    /** Takes the photo to around the middle of the frame. */
++    fun matrix(w: Float, h: Float) = Matrix().apply {
++        setTranslate(-w / 2, -h / 2)
++        if (flipped) postScale(-1f, 1f)
++        postRotate(90f * turns)
++        postConcat(Matrix().apply {
++            setValues(floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, horizontal / 45f * TILT, vertical / 45f * TILT, 1f))
++        })
++        postRotate(angle)
++        postScale(zoom, zoom)
++        postTranslate(panX, panY)
++    }
++
++    /** How far outside of the photo is each corner of the frame. */
++    private fun worst(w: Float, h: Float, fix: FloatArray): Float {
++        val matrix = matrix(w, h)
++        val back = Matrix()
++        if (!matrix.invert(back)) return 1f
++        val x = frameWide(w, h) / 2
++        val y = frameTall(w, h) / 2
++        val corners = floatArrayOf(-x, -y, x, -y, x, y, -x, y)
++        val on = corners.clone()
++        back.mapPoints(on)
++        var most = 0f
++        for (i in 0 until 4) {
++            val px = on[i * 2]
++            val py = on[i * 2 + 1]
++            val inX = px.coerceIn(0f, w)
++            val inY = py.coerceIn(0f, h)
++            val out = max(abs(px - inX), abs(py - inY))
++            if (out > most) {
++                most = out
++                val to = floatArrayOf(inX, inY)
++                matrix.mapPoints(to)
++                fix[0] = corners[i * 2] - to[0]
++                fix[1] = corners[i * 2 + 1] - to[1]
++            }
++        }
++        return most
++    }
++
++    fun isCovered(w: Float, h: Float) = worst(w, h, FloatArray(2)) < NEAR
++
++    /** Moved, and made larger if that is not enough, until the photo fills the frame. */
++    fun covered(w: Float, h: Float): Look {
++        var one = this
++        val fix = FloatArray(2)
++        repeat(240) {
++            var tries = 0
++            while (true) {
++                if (one.worst(w, h, fix) < NEAR) return one
++                if (tries++ == 10) break
++                one = one.copy(panX = one.panX + fix[0], panY = one.panY + fix[1])
++            }
++            one = one.copy(zoom = one.zoom * 1.012f, panX = panX, panY = panY)
++        }
++        return one
++    }
++
++    /** The other way around, as it is seen now. */
++    fun mirrored() = copy(turns = (4 - turns) % 4, flipped = !flipped, angle = -angle, horizontal = -horizontal, panX = -panX)
++
++    /** A quarter of a turn to the left. */
++    fun turned() = copy(
++        turns = (turns + 3) % 4, horizontal = vertical, vertical = -horizontal, panX = panY, panY = -panX,
++        wide = tall, tall = wide,
++    )
++
++    fun write() = JSONObject().apply {
++        put("dials", JSONArray(dials.map { it.toDouble() }))
++        put("tone", tone.name)
++        put("amount", amount.toDouble())
++        put("turns", turns)
++        put("flipped", flipped)
++        put("shape", JSONArray(listOf(angle, vertical, horizontal, zoom, panX, panY, wide, tall).map { it.toDouble() }))
++        put("ink", JSONArray(ink.map { line ->
++            JSONObject().put("at", JSONArray(line.points.map { it.toDouble() })).put("color", line.color)
++                .put("width", line.width.toDouble()).put("marker", line.marker)
++        }))
++    }
++
++    companion object {
++        private const val TILT = 0.5f
++        private const val NEAR = 0.0004f
++
++        private fun floats(from: JSONArray) = List(from.length()) { from.getDouble(it).toFloat() }
++
++        fun read(from: JSONObject): Look {
++            val shape = floats(from.getJSONArray("shape"))
++            val lines = from.getJSONArray("ink")
++            return Look(
++                floats(from.getJSONArray("dials")), Tone.valueOf(from.getString("tone")),
++                from.getDouble("amount").toFloat(), from.getInt("turns"), from.getBoolean("flipped"),
++                shape[0], shape[1], shape[2], shape[3], shape[4], shape[5], shape[6], shape[7],
++                List(lines.length()) {
++                    val line = lines.getJSONObject(it)
++                    Ink(
++                        floats(line.getJSONArray("at")), line.getInt("color"), line.getDouble("width").toFloat(),
++                        line.getBoolean("marker"),
++                    )
++                },
++            )
++        }
++    }
++}
++
++/** Draws a photo as a [Look] says. */
++class AngelLight(val photo: Bitmap) {
++    private val most = max(photo.width, photo.height).toFloat()
++    val wide = photo.width / most
++    val tall = photo.height / most
++
++    /** The same photo with less and less detail, to know what is around each place. */
++    private val mid = less(photo, 420)
++    private val soft = less(mid, 48)
++
++    private val shader = RuntimeShader(CODE).apply {
++        setInputShader("photo", smooth(photo))
++        setInputShader("mid", smooth(mid))
++        setInputShader("soft", smooth(soft))
++        setFloatUniform("toMid", mid.width / photo.width.toFloat(), mid.height / photo.height.toFloat())
++        setFloatUniform("toSoft", soft.width / photo.width.toFloat(), soft.height / photo.height.toFloat())
++        setFloatUniform("near", max(1f, most / 2048f))
++    }
++    private val paint = Paint().apply { shader = this@AngelLight.shader }
++    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        style = Paint.Style.STROKE
++        strokeCap = Paint.Cap.ROUND
++        strokeJoin = Paint.Join.ROUND
++    }
++
++    private fun smooth(from: Bitmap) = BitmapShader(from, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
++        filterMode = BitmapShader.FILTER_MODE_LINEAR
++    }
++
++    private fun less(from: Bitmap, to: Int): Bitmap {
++        var one = from
++        // By halves, so that every point counts.
++        while (max(one.width, one.height) > to * 2) one = half(one, one.width / 2, one.height / 2)
++        val by = to / max(one.width, one.height).toFloat()
++        return if (by >= 1) one else half(one, (one.width * by).roundToInt(), (one.height * by).roundToInt())
++    }
++
++    private fun half(from: Bitmap, w: Int, h: Int) = Bitmap.createScaledBitmap(from, max(1, w), max(1, h), true)
++
++    /**
++     * On a canvas whose origin is the middle of the frame, and where one is the longest side of the
++     * photo. The frame itself is not cut here.
++     */
++    fun draw(canvas: Canvas, look: Look, plain: Boolean = false) {
++        val matrix = look.matrix(wide, tall)
++        val seen = if (plain) Look() else look
++        for ((i, value) in seen.dials.withIndex()) values[i] = value / 100f
++        shader.setFloatUniform("v", values)
++        val tone = seen.tone
++        shader.setFloatUniform("tone", tone.color, tone.contrast, tone.warmth, tone.lift)
++        shader.setFloatUniform("amount", if (tone == Tone.ORIGINAL) 0f else seen.amount / 100f)
++        // The vignette belongs to the frame.
++        val back = Matrix()
++        matrix.invert(back)
++        val x = look.frameWide(wide, tall) / 2
++        val y = look.frameTall(wide, tall) / 2
++        val at = floatArrayOf(0f, 0f, -x, -y, x, -y, x, y, -x, y)
++        back.mapPoints(at)
++        var farX = 0f
++        var farY = 0f
++        for (i in 1..4) {
++            farX = max(farX, abs(at[i * 2] - at[0]))
++            farY = max(farY, abs(at[i * 2 + 1] - at[1]))
++        }
++        shader.setFloatUniform("middle", at[0] * most, at[1] * most)
++        shader.setFloatUniform("far", max(farX * most, 1f), max(farY * most, 1f))
++        canvas.save()
++        canvas.concat(matrix)
++        canvas.save()
++        canvas.scale(1 / most, 1 / most)
++        canvas.drawRect(0f, 0f, photo.width.toFloat(), photo.height.toFloat(), paint)
++        canvas.restore()
++        if (!plain) look.ink.forEach { ink(canvas, it) }
++        canvas.restore()
++    }
++
++    fun ink(canvas: Canvas, one: Ink) {
++        line.color = one.color
++        line.alpha = if (one.marker) 110 else 255
++        line.strokeWidth = one.width
++        canvas.drawPath(path(one.points), line)
++    }
++
++    private val values = FloatArray(Dial.entries.size)
++
++    /** Values for a photo like this one: its darkest and lightest parts, and its middle. */
++    fun auto(): Map<Dial, Float> {
++        val pixels = IntArray(soft.width * soft.height)
++        val small = if (soft.config == Bitmap.Config.ARGB_8888) soft else soft.copy(Bitmap.Config.ARGB_8888, false)
++        small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
++        val lights = pixels.map {
++            0.2126f * (it shr 16 and 255) + 0.7152f * (it shr 8 and 255) + 0.0722f * (it and 255)
++        }.sorted().map { it / 255 }
++        fun part(at: Float) = lights[(at * (lights.size - 1)).roundToInt()]
++        val middle = part(0.5f)
++        val spread = part(0.95f) - part(0.05f)
++        val color = pixels.map {
++            val r = it shr 16 and 255
++            val g = it shr 8 and 255
++            val b = it and 255
++            (maxOf(r, g, b) - minOf(r, g, b)) / 255f
++        }.average().toFloat()
++        fun keep(value: Float, most: Float) = (value * 100).coerceIn(-most, most)
++        return mapOf(
++            Dial.EXPOSURE to keep((0.46f - middle) * 0.8f, 40f),
++            Dial.BRILLIANCE to keep(0.18f + (0.75f - spread) * 0.4f, 45f),
++            Dial.HIGHLIGHTS to keep((0.86f - part(0.95f)) * 1.8f, 50f),
++            Dial.SHADOWS to keep((0.12f - part(0.05f)) * 2.2f, 45f),
++            Dial.CONTRAST to keep((0.72f - spread) * 0.5f, 30f),
++            Dial.BRIGHTNESS to keep((0.46f - middle) * 0.35f, 20f),
++            Dial.BLACK to keep(part(0.02f) * 0.9f, 30f),
++            Dial.VIBRANCE to keep((0.32f - color) * 1.1f, 35f),
++        )
++    }
++
++    /** The photo with everything done, at its own size. */
++    fun render(look: Look): Bitmap {
++        val scale = most / look.zoom
++        val w = max(1, (look.frameWide(wide, tall) * scale).roundToInt())
++        val h = max(1, (look.frameTall(wide, tall) * scale).roundToInt())
++        val whole = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
++        val canvas = Canvas(whole)
++        val node = RenderNode("photo")
++        node.setPosition(0, 0, PIECE, PIECE)
++        val reader = ImageReader.newInstance(
++            PIECE, PIECE, PixelFormat.RGBA_8888, 2,
++            HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT,
++        )
++        val renderer = HardwareRenderer()
++        try {
++            renderer.setSurface(reader.surface)
++            renderer.setContentRoot(node)
++            renderer.isOpaque = false
++            for (top in 0 until h step PIECE) for (left in 0 until w step PIECE) {
++                val on = node.beginRecording(PIECE, PIECE)
++                on.translate(w / 2f - left, h / 2f - top)
++                on.scale(scale, scale)
++                draw(on, look)
++                node.endRecording()
++                renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
++                reader.acquireNextImage()?.use { image ->
++                    image.hardwareBuffer?.use { buffer ->
++                        val piece = Bitmap.wrapHardwareBuffer(buffer, ColorSpace.get(ColorSpace.Named.SRGB))
++                        val copy = piece?.copy(Bitmap.Config.ARGB_8888, false)
++                        if (copy != null) canvas.drawBitmap(copy, left.toFloat(), top.toFloat(), null)
++                        copy?.recycle()
++                    }
++                } ?: error("Nothing was drawn")
++            }
++        } finally {
++            renderer.destroy()
++            node.discardDisplayList()
++            reader.close()
++        }
++        return whole
++    }
++
++    companion object {
++        private const val PIECE = 2048
++
++        fun path(points: List<Float>) = Path().apply {
++            if (points.size < 2) return@apply
++            moveTo(points[0], points[1])
++            if (points.size == 2) lineTo(points[0], points[1])
++            for (i in 2 until points.size - 3 step 2) {
++                quadTo(points[i], points[i + 1], (points[i] + points[i + 2]) / 2, (points[i + 1] + points[i + 3]) / 2)
++            }
++            if (points.size > 2) lineTo(points[points.size - 2], points[points.size - 1])
++        }
++
++        private const val CODE = """
++uniform shader photo;
++uniform shader mid;
++uniform shader soft;
++uniform float2 toMid;
++uniform float2 toSoft;
++uniform float near;
++uniform float v[16];
++uniform float4 tone;
++uniform float amount;
++uniform float2 middle;
++uniform float2 far;
++
++float light(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
++
++float3 warm(float3 c, float by) { return c * float3(1.0 + 0.16 * by, 1.0 + 0.02 * by, 1.0 - 0.2 * by); }
++
++float3 contrast(float3 c, float by) {
++    // Bends the line instead of cutting its ends.
++    float3 more = c * c * (3.0 - 2.0 * c);
++    return by > 0.0 ? mix(c, more, by) : mix(c, 0.5 + (c - 0.5) * 0.55, -by);
++}
++
++float3 at(float2 p) { return photo.eval(p).rgb; }
++
++half4 main(float2 p) {
++    half4 whole = photo.eval(p);
++    float3 c = whole.rgb;
++    float around = light(soft.eval(p * toSoft).rgb);
++
++    if (v[14] > 0.0) {
++        float3 sum = c;
++        float all = 1.0;
++        for (int i = 0; i < 8; i++) {
++            float turn = 0.7853982 * float(i);
++            float3 other = at(p + float2(cos(turn), sin(turn)) * near * 1.8);
++            float3 off = other - c;
++            float w = exp(-dot(off, off) * 90.0);
++            sum += other * w;
++            all += w;
++        }
++        c = mix(c, sum / all, v[14]);
++    }
++    if (v[12] > 0.0) {
++        float3 blur = (at(p + float2(near, 0.0)) + at(p - float2(near, 0.0))
++            + at(p + float2(0.0, near)) + at(p - float2(0.0, near))) * 0.25;
++        c += (c - blur) * v[12] * 1.6;
++    }
++    if (v[13] > 0.0) {
++        float detail = light(c) - light(mid.eval(p * toMid).rgb);
++        c += detail * v[13] * 0.9;
++    }
++    c = clamp(c, 0.0, 1.0);
++
++    c = v[1] > 0.0 ? 1.0 - pow(1.0 - c, float3(exp2(v[1] * 1.3))) : c * exp2(v[1] * 1.6);
++    c = clamp(c + c * (1.0 - c) * (0.62 - around) * v[2] * 1.5, 0.0, 1.0);
++    c = contrast(c, v[2] * 0.12);
++
++    float l = light(c);
++    float high = smoothstep(0.35, 1.0, l);
++    c = v[3] < 0.0 ? c * (1.0 + v[3] * 0.34 * high) : 1.0 - (1.0 - c) * (1.0 - v[3] * 0.6 * high);
++    float low = 1.0 - smoothstep(0.0, 0.55, mix(l, around, 0.5));
++    c += v[4] * low * c * (1.0 - c) * 1.5;
++    c = clamp(c, 0.0, 1.0);
++
++    c = contrast(c, v[5] * 0.8);
++    c = pow(c, float3(exp2(-v[6] * 0.8)));
++    c = v[7] > 0.0 ? max(c - v[7] * 0.16, 0.0) / (1.0 - v[7] * 0.16) : c * (1.0 + v[7] * 0.14) - v[7] * 0.14;
++
++    c = max(mix(float3(light(c)), c, 1.0 + v[8]), 0.0);
++    float full = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
++    c = max(mix(float3(light(c)), c, 1.0 + v[9] * (1.0 - full) * 0.8), 0.0);
++    c = warm(c, v[10]);
++    c *= float3(1.0 + 0.06 * v[11], 1.0 - 0.12 * v[11], 1.0 + 0.06 * v[11]);
++
++    if (amount > 0.0) {
++        float3 f = mix(float3(light(c)), c, tone.x);
++        f = 0.5 + (f - 0.5) * tone.y + tone.w;
++        f = warm(f, tone.z);
++        c = mix(c, f, amount);
++    }
++    if (v[15] != 0.0) {
++        float edge = smoothstep(0.55, 1.5, length((p - middle) / far));
++        c = v[15] > 0.0 ? c * (1.0 - v[15] * edge * 0.95) : mix(c, float3(1.0), -v[15] * edge * 0.95);
++    }
++    return half4(half3(clamp(c, 0.0, 1.0)) * whole.a, whole.a);
++}
++"""
++    }
++}
+diff --git a/app/src/main/res/values-es/angel_strings.xml b/app/src/main/res/values-es/angel_strings.xml
+new file mode 100644
+index 0000000..f5043bc
+--- /dev/null
++++ b/app/src/main/res/values-es/angel_strings.xml
+@@ -0,0 +1,71 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="angel_adjust">Ajustar</string>
++    <string name="angel_filters">Filtros</string>
++    <string name="angel_crop">Recortar</string>
++    <string name="angel_markup">Marcación</string>
++    <string name="angel_cancel">Cancelar</string>
++    <string name="angel_done">OK</string>
++    <string name="angel_revert">Restaurar</string>
++    <string name="angel_revert_long">Restaurar el original</string>
++    <string name="angel_revert_text">Al restaurar el original se eliminarán todos los cambios hechos en esta foto. Esta acción no se puede deshacer.</string>
++    <string name="angel_discard">Descartar cambios</string>
++    <string name="angel_saving">Guardando…</string>
++    <string name="angel_not_saved">No se ha podido guardar la foto</string>
++    <string name="angel_reset">Restablecer</string>
++    <string name="angel_undo">Deshacer</string>
++    <string name="angel_redo">Rehacer</string>
++    <string name="angel_undone">Deshacer %1$s</string>
++    <string name="angel_redone">Rehacer %1$s</string>
++    <string name="angel_undo_change">Deshacer cambio de %1$s</string>
++    <string name="angel_redo_change">Rehacer cambio de %1$s</string>
++    <string name="angel_more">Más</string>
++    <string name="angel_copy_edits">Copiar ediciones</string>
++    <string name="angel_paste_edits">Pegar ediciones</string>
++    <string name="angel_copied">Ediciones copiadas</string>
++    <string name="angel_duplicate">Guardar como duplicado</string>
++    <string name="angel_appearance">Aspecto</string>
++    <string name="angel_system">Sistema</string>
++    <string name="angel_dark">Oscuro</string>
++    <string name="angel_light">Claro</string>
++    <string name="angel_flip">Voltear</string>
++    <string name="angel_turn">Girar</string>
++    <string name="angel_ratio">Proporción</string>
++    <string name="angel_freeform">Libre</string>
++    <string name="angel_square">Cuadrado</string>
++    <string name="angel_wallpaper">Fondo de pantalla</string>
++    <string name="angel_filter">Filtro</string>
++    <string name="angel_auto">Automático</string>
++    <string name="angel_exposure">Exposición</string>
++    <string name="angel_brilliance">Brillantez</string>
++    <string name="angel_highlights">Altas luces</string>
++    <string name="angel_shadows">Sombras</string>
++    <string name="angel_contrast">Contraste</string>
++    <string name="angel_brightness">Brillo</string>
++    <string name="angel_black">Punto negro</string>
++    <string name="angel_saturation">Saturación</string>
++    <string name="angel_vibrance">Intensidad</string>
++    <string name="angel_warmth">Calidez</string>
++    <string name="angel_tint">Tinte</string>
++    <string name="angel_sharpness">Nitidez</string>
++    <string name="angel_definition">Definición</string>
++    <string name="angel_noise">Reducción de ruido</string>
++    <string name="angel_vignette">Viñeta</string>
++    <string name="angel_original">Original</string>
++    <string name="angel_vivid">Vívido</string>
++    <string name="angel_vivid_warm">Vívido cálido</string>
++    <string name="angel_vivid_cool">Vívido frío</string>
++    <string name="angel_dramatic">Dramático</string>
++    <string name="angel_dramatic_warm">Dramático cálido</string>
++    <string name="angel_dramatic_cool">Dramático frío</string>
++    <string name="angel_mono">Mono</string>
++    <string name="angel_silvertone">Tono plata</string>
++    <string name="angel_noir">Noir</string>
++    <string name="angel_straighten">Enderezar</string>
++    <string name="angel_vertical">Vertical</string>
++    <string name="angel_horizontal">Horizontal</string>
++</resources>
+diff --git a/app/src/main/res/values/angel_strings.xml b/app/src/main/res/values/angel_strings.xml
+new file mode 100644
+index 0000000..dd596c7
+--- /dev/null
++++ b/app/src/main/res/values/angel_strings.xml
+@@ -0,0 +1,71 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="angel_adjust">Adjust</string>
++    <string name="angel_filters">Filters</string>
++    <string name="angel_crop">Crop</string>
++    <string name="angel_markup">Markup</string>
++    <string name="angel_cancel">Cancel</string>
++    <string name="angel_done">Done</string>
++    <string name="angel_revert">Revert</string>
++    <string name="angel_revert_long">Revert to Original</string>
++    <string name="angel_revert_text">Reverting to the original will remove all edits made to this photo. This action cannot be undone.</string>
++    <string name="angel_discard">Discard Changes</string>
++    <string name="angel_saving">Saving…</string>
++    <string name="angel_not_saved">The photo could not be saved</string>
++    <string name="angel_reset">Reset</string>
++    <string name="angel_undo">Undo</string>
++    <string name="angel_redo">Redo</string>
++    <string name="angel_undone">Undo %1$s</string>
++    <string name="angel_redone">Redo %1$s</string>
++    <string name="angel_undo_change">Undo Change %1$s</string>
++    <string name="angel_redo_change">Redo Change %1$s</string>
++    <string name="angel_more">More</string>
++    <string name="angel_copy_edits">Copy Edits</string>
++    <string name="angel_paste_edits">Paste Edits</string>
++    <string name="angel_copied">Edits Copied</string>
++    <string name="angel_duplicate">Save as Duplicate</string>
++    <string name="angel_appearance">Appearance</string>
++    <string name="angel_system">System</string>
++    <string name="angel_dark">Dark</string>
++    <string name="angel_light">Light</string>
++    <string name="angel_flip">Flip</string>
++    <string name="angel_turn">Rotate</string>
++    <string name="angel_ratio">Aspect Ratio</string>
++    <string name="angel_freeform">Freeform</string>
++    <string name="angel_square">Square</string>
++    <string name="angel_wallpaper">Wallpaper</string>
++    <string name="angel_filter">Filter</string>
++    <string name="angel_auto">Auto</string>
++    <string name="angel_exposure">Exposure</string>
++    <string name="angel_brilliance">Brilliance</string>
++    <string name="angel_highlights">Highlights</string>
++    <string name="angel_shadows">Shadows</string>
++    <string name="angel_contrast">Contrast</string>
++    <string name="angel_brightness">Brightness</string>
++    <string name="angel_black">Black Point</string>
++    <string name="angel_saturation">Saturation</string>
++    <string name="angel_vibrance">Vibrance</string>
++    <string name="angel_warmth">Warmth</string>
++    <string name="angel_tint">Tint</string>
++    <string name="angel_sharpness">Sharpness</string>
++    <string name="angel_definition">Definition</string>
++    <string name="angel_noise">Noise Reduction</string>
++    <string name="angel_vignette">Vignette</string>
++    <string name="angel_original">Original</string>
++    <string name="angel_vivid">Vivid</string>
++    <string name="angel_vivid_warm">Vivid Warm</string>
++    <string name="angel_vivid_cool">Vivid Cool</string>
++    <string name="angel_dramatic">Dramatic</string>
++    <string name="angel_dramatic_warm">Dramatic Warm</string>
++    <string name="angel_dramatic_cool">Dramatic Cool</string>
++    <string name="angel_mono">Mono</string>
++    <string name="angel_silvertone">Silvertone</string>
++    <string name="angel_noir">Noir</string>
++    <string name="angel_straighten">Straighten</string>
++    <string name="angel_vertical">Vertical</string>
++    <string name="angel_horizontal">Horizontal</string>
++</resources>

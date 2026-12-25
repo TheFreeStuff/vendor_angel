@@ -1,0 +1,721 @@
+diff --git a/res/values-es/angel_strings.xml b/res/values-es/angel_strings.xml
+new file mode 100644
+index 0000000..57d4ace
+--- /dev/null
++++ b/res/values-es/angel_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="angel_suggestions">Sugerencias</string>
++    <string name="angel_recents">Recientes</string>
++</resources>
+diff --git a/res/values/angel_ids.xml b/res/values/angel_ids.xml
+new file mode 100644
+index 0000000..b3be43a
+--- /dev/null
++++ b/res/values/angel_ids.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <item type="id" name="angel_find" />
++    <item type="id" name="angel_find_words" />
++</resources>
+diff --git a/res/values/angel_strings.xml b/res/values/angel_strings.xml
+new file mode 100644
+index 0000000..4979089
+--- /dev/null
++++ b/res/values/angel_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="angel_suggestions">Suggestions</string>
++    <string name="angel_recents">Recents</string>
++</resources>
+diff --git a/src/com/android/settings/intelligence/search/AngelFind.java b/src/com/android/settings/intelligence/search/AngelFind.java
+new file mode 100644
+index 0000000..0d06ad0
+--- /dev/null
++++ b/src/com/android/settings/intelligence/search/AngelFind.java
+@@ -0,0 +1,626 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.intelligence.search;
++
++import android.app.Activity;
++import android.content.ActivityNotFoundException;
++import android.content.Context;
++import android.content.Intent;
++import android.content.pm.PackageManager;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.content.res.Resources;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.ColorFilter;
++import android.graphics.Paint;
++import android.graphics.PixelFormat;
++import android.graphics.Rect;
++import android.graphics.RectF;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.provider.Settings;
++import android.text.Editable;
++import android.text.InputType;
++import android.text.TextUtils;
++import android.text.TextWatcher;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.inputmethod.EditorInfo;
++import android.widget.EditText;
++import android.widget.FrameLayout;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import androidx.annotation.NonNull;
++import androidx.core.view.ViewCompat;
++import androidx.core.view.WindowCompat;
++import androidx.core.view.WindowInsetsAnimationCompat;
++import androidx.core.view.WindowInsetsCompat;
++import androidx.recyclerview.widget.ConcatAdapter;
++import androidx.recyclerview.widget.RecyclerView;
++
++import com.android.settings.intelligence.R;
++
++import java.util.List;
++
++/** The search of Settings as iOS has it: the field over the keyboard and a card with what it finds. */
++public final class AngelFind {
++    private static final String SETTINGS = "com.android.settings";
++    private static final int BLUE = 0xFF0088FF;
++    private static final int GREEN = 0xFF34C759;
++    private static final int GREY = 0xFF8E8E93;
++    private static final int RED = 0xFFFF383C;
++    private static final int PINK = 0xFFFF2D55;
++    private static final int INDIGO = 0xFF6155F5;
++    private static final int CYAN = 0xFF38BDEB;
++
++    /** The name that a page has in Settings, the one it has on iOS, its sign and its color. */
++    private static final Object[][] PAGES = {
++        {"header_category_system", "angel_general", "angel_ic_gear", GREY},
++        {"network_dashboard_title", "wifi_settings", "angel_ic_wifi", BLUE},
++        {"wifi_settings", null, "angel_ic_wifi", BLUE},
++        {"connected_devices_dashboard_title", "bluetooth_settings_title",
++                "ic_settings_bluetooth", BLUE},
++        {"accessibility_settings", null, "angel_ic_access", BLUE},
++        {"display_settings", "angel_display", "angel_ic_sun", BLUE},
++        {"sound_settings", "angel_sounds", "ic_volume_up_24dp", PINK},
++        {"configure_notification_settings", null, "ic_notifications", RED},
++        {"power_usage_summary_title", null, "angel_ic_cellbattery", GREEN},
++        {"apps_dashboard_title", null, "ic_apps", INDIGO},
++        {"wallpaper_settings_title", "angel_wallpaper", "angel_ic_flower", CYAN},
++        {"location_settings_title", "angel_location", "angel_ic_arrow", BLUE},
++        {"security_settings_title", "angel_privacy", "angel_ic_hand", BLUE},
++        {"privacy_dashboard_title", "angel_privacy", "angel_ic_hand", BLUE},
++        {"safety_center_title", "angel_privacy", "angel_ic_hand", BLUE},
++        {"more_security_privacy_settings", "angel_privacy", "angel_ic_hand", BLUE},
++        {"emergency_settings_preference_title", "angel_sos", "angel_ic_sos", RED},
++        {"zen_mode_settings_title", "angel_focus", "ic_do_not_disturb_on_24dp", INDIGO},
++        {"zen_modes_list_title", "angel_focus", "ic_do_not_disturb_on_24dp", INDIGO},
++    };
++
++    /** The pages that are offered before anything is written. */
++    private static final Object[][] OFFERED = {
++        {"apps_dashboard_title", Settings.ACTION_APPLICATION_SETTINGS},
++        {"sound_settings", Settings.ACTION_SOUND_SETTINGS},
++        {"power_usage_summary_title", Intent.ACTION_POWER_USAGE_SUMMARY},
++        {"display_settings", Settings.ACTION_DISPLAY_SETTINGS},
++    };
++
++    private AngelFind() {}
++
++    public static boolean isOn(Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
++    }
++
++    private static boolean isDark(Context context) {
++        return (context.getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++    }
++
++    private static int ink(Context context) {
++        return isDark(context) ? Color.WHITE : Color.BLACK;
++    }
++
++    private static int faint(Context context) {
++        return isDark(context) ? 0x99EBEBF5 : 0x993C3C43;
++    }
++
++    private static int dp(Context context, float value) {
++        return Math.round(value * context.getResources().getDisplayMetrics().density);
++    }
++
++    private static Typeface font(int weight) {
++        return Typeface.create(Typeface.create("angel-inter", Typeface.NORMAL), weight, false);
++    }
++
++    /** Before what is found go the pages that are offered. */
++    static RecyclerView.Adapter<?> with(SearchFragment fragment, SearchResultsAdapter found) {
++        return isOn(fragment.getContext())
++                ? new ConcatAdapter(new Offered(fragment.getContext()), found) : found;
++    }
++
++    static void arrange(SearchFragment fragment, ViewGroup panel, RecyclerView list) {
++        final Activity activity = fragment.getActivity();
++        if (!isOn(activity)) return;
++        final boolean dark = isDark(activity);
++        panel.findViewById(R.id.search_bar_container).setVisibility(View.GONE);
++        panel.setBackgroundColor(dark ? Color.BLACK : 0xFFF2F2F7);
++        activity.getWindow().getDecorView().setBackgroundColor(dark ? Color.BLACK : 0xFFF2F2F7);
++        activity.getWindow().setNavigationBarContrastEnforced(false);
++        WindowCompat.getInsetsController(activity.getWindow(), panel)
++                .setAppearanceLightStatusBars(!dark);
++
++        final Offered offered = (Offered) ((ConcatAdapter) list.getAdapter()).getAdapters().get(0);
++        list.setVerticalScrollBarEnabled(false);
++        list.setDefaultFocusHighlightEnabled(false);
++        list.getLayoutParams().height = ViewGroup.LayoutParams.MATCH_PARENT;
++        list.addItemDecoration(new Cards(activity, offered));
++
++        final FrameLayout space = panel.findViewById(R.id.layout_results);
++        final LinearLayout bar = new LinearLayout(activity);
++        bar.setId(R.id.angel_find);
++        bar.setGravity(Gravity.CENTER_VERTICAL);
++        final int side = dp(activity, 16);
++        bar.setPadding(side, 0, side, 0);
++        bar.setClipToPadding(false);
++        final int high = dp(activity, 48);
++
++        final LinearLayout field = new LinearLayout(activity);
++        field.setGravity(Gravity.CENTER_VERTICAL);
++        field.setBackground(glass(activity));
++        field.setElevation(dp(activity, 2));
++        field.setPadding(dp(activity, 14), 0, dp(activity, 6), 0);
++        final ImageView lens = new ImageView(activity);
++        lens.setImageResource(R.drawable.ic_search_24dp);
++        lens.setImageTintList(ColorStateList.valueOf(ink(activity)));
++        field.addView(lens, new LinearLayout.LayoutParams(dp(activity, 22), dp(activity, 22)));
++
++        final EditText words = new EditText(activity);
++        words.setId(R.id.angel_find_words);
++        words.setBackground(null);
++        words.setPadding(dp(activity, 7), 0, 0, 0);
++        words.setHint(textOf(activity, "angel_search", activity.getString(android.R.string.search_go)));
++        words.setHintTextColor(faint(activity));
++        words.setTextColor(ink(activity));
++        words.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++        words.setTypeface(font(400));
++        words.setSingleLine();
++        words.setInputType(InputType.TYPE_CLASS_TEXT);
++        words.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
++        final GradientDrawable caret = new GradientDrawable();
++        caret.setColor(0xFF0A84FF);
++        caret.setCornerRadius(dp(activity, 1));
++        caret.setSize(dp(activity, 2), dp(activity, 22));
++        words.setTextCursorDrawable(caret);
++        field.addView(words, new LinearLayout.LayoutParams(0, -1, 1));
++
++        final ImageView clear = new ImageView(activity);
++        clear.setImageDrawable(new Cross(activity, true));
++        clear.setScaleType(ImageView.ScaleType.CENTER);
++        clear.setContentDescription(activity.getString(android.R.string.cancel));
++        clear.setOnClickListener(view -> words.setText(""));
++        field.addView(clear, new LinearLayout.LayoutParams(dp(activity, 36), -1));
++        bar.addView(field, new LinearLayout.LayoutParams(0, high, 1));
++
++        final ImageView close = new ImageView(activity);
++        close.setImageDrawable(new Cross(activity, false));
++        close.setBackground(glass(activity));
++        close.setElevation(dp(activity, 2));
++        close.setContentDescription(activity.getString(android.R.string.cancel));
++        close.setOnClickListener(view -> activity.finish());
++        final LinearLayout.LayoutParams end = new LinearLayout.LayoutParams(high, high);
++        end.setMarginStart(dp(activity, 10));
++        bar.addView(close, end);
++
++        final FrameLayout.LayoutParams low =
++                new FrameLayout.LayoutParams(-1, high, Gravity.BOTTOM);
++        space.addView(bar, low);
++        // What it finds passes behind the field.
++        space.setClipChildren(false);
++
++        words.addTextChangedListener(new TextWatcher() {
++            @Override
++            public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
++
++            @Override
++            public void onTextChanged(CharSequence text, int start, int before, int count) {}
++
++            @Override
++            public void afterTextChanged(Editable text) {
++                clear.setVisibility(text.length() == 0 ? View.INVISIBLE : View.VISIBLE);
++                offered.show(text.length() == 0);
++                list.invalidateItemDecorations();
++                fragment.onQueryTextChange(text.toString());
++            }
++        });
++        words.setOnEditorActionListener((view, action, event) -> {
++            fragment.onQueryTextSubmit(words.getText().toString());
++            return true;
++        });
++        final String now = fragment.getQuery();
++        clear.setVisibility(TextUtils.isEmpty(now) ? View.INVISIBLE : View.VISIBLE);
++        if (!TextUtils.isEmpty(now)) {
++            words.setText(now);
++            words.setSelection(now.length());
++        }
++
++        follow(activity, bar, list);
++        words.requestFocus();
++        words.post(() -> WindowCompat.getInsetsController(activity.getWindow(), words)
++                .show(WindowInsetsCompat.Type.ime()));
++    }
++
++    /** Writes something that was searched before. */
++    static void write(View panel, String query) {
++        final EditText words = panel == null ? null : panel.findViewById(R.id.angel_find_words);
++        if (words == null) return;
++        words.setText(query);
++        words.setSelection(query.length());
++    }
++
++    /** The field rises and falls with the keyboard. */
++    private static void follow(Activity activity, View bar, RecyclerView list) {
++        final int gap = dp(activity, 10);
++        final int top = dp(activity, 44);
++        final boolean[] moving = {false};
++        ViewCompat.setOnApplyWindowInsetsListener(bar, (view, insets) -> {
++            if (!moving[0]) place(bar, insets, gap);
++            return insets;
++        });
++        ViewCompat.setOnApplyWindowInsetsListener(list, (view, insets) -> {
++            view.setPadding(0, top, 0, bottom(insets) + dp(activity, 48) + 2 * gap);
++            return insets;
++        });
++        ViewCompat.setWindowInsetsAnimationCallback(bar, new WindowInsetsAnimationCompat.Callback(
++                WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
++            @Override
++            public void onPrepare(@NonNull WindowInsetsAnimationCompat animation) {
++                moving[0] = true;
++            }
++
++            @NonNull
++            @Override
++            public WindowInsetsCompat onProgress(@NonNull WindowInsetsCompat insets,
++                    @NonNull List<WindowInsetsAnimationCompat> running) {
++                place(bar, insets, gap);
++                return insets;
++            }
++
++            @Override
++            public void onEnd(@NonNull WindowInsetsAnimationCompat animation) {
++                moving[0] = false;
++                final WindowInsetsCompat now = ViewCompat.getRootWindowInsets(bar);
++                if (now != null) place(bar, now, gap);
++            }
++        });
++    }
++
++    private static int bottom(WindowInsetsCompat insets) {
++        return Math.max(insets.getInsets(WindowInsetsCompat.Type.ime()).bottom,
++                insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom);
++    }
++
++    private static void place(View bar, WindowInsetsCompat insets, int gap) {
++        bar.setTranslationY(-bottom(insets) - gap);
++    }
++
++    private static GradientDrawable glass(Context context) {
++        final boolean dark = isDark(context);
++        final GradientDrawable plate = new GradientDrawable();
++        plate.setCornerRadius(dp(context, 24));
++        plate.setColor(dark ? 0xF21E1E21 : 0xF2FFFFFF);
++        plate.setStroke(Math.max(1, dp(context, 0.7f)), dark ? 0x30FFFFFF : 0x14000000);
++        return plate;
++    }
++
++    /** What a row of the list looks like. */
++    public static void dress(SearchViewHolder holder, SearchResult result) {
++        final Context context = holder.itemView.getContext();
++        if (!isOn(context)) return;
++        final List<String> path = result.breadcrumbs;
++        final Object[] page = path == null || path.isEmpty() ? null : pageOf(context, path.get(0));
++        final boolean before = holder.breadcrumbView == null;
++        ImageView icon = holder.itemView.findViewById(android.R.id.icon);
++        final Drawable own = result instanceof AppSearchResult ? icon.getDrawable() : null;
++        shape(holder.itemView, icon, holder.titleView == null
++                ? holder.itemView.findViewById(android.R.id.title) : holder.titleView);
++        if (before) {
++            icon.setImageDrawable(new Plate(context,
++                    context.getDrawable(R.drawable.ic_search_24dp), GREY));
++            return;
++        }
++        // The name of the page that holds it says more than what it is set to.
++        holder.summaryView.setVisibility(View.GONE);
++        final StringBuilder words = new StringBuilder();
++        if (path != null) {
++            for (int i = 0; i < path.size(); i++) {
++                if (TextUtils.isEmpty(path.get(i))) continue;
++                if (words.length() > 0) words.append(" → ");
++                words.append(i == 0 && page != null && page[1] != null
++                        ? textOf(context, (String) page[1], path.get(0)) : path.get(i));
++            }
++        }
++        holder.breadcrumbView.setText(words);
++        holder.breadcrumbView.setVisibility(words.length() == 0 ? View.GONE : View.VISIBLE);
++        holder.breadcrumbView.setPadding(0, dp(context, 1), 0, 0);
++        holder.breadcrumbView.setSingleLine();
++        holder.breadcrumbView.setEllipsize(TextUtils.TruncateAt.END);
++        holder.breadcrumbView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
++        holder.breadcrumbView.setTextColor(faint(context));
++        holder.breadcrumbView.setTypeface(font(400));
++        if (own != null) icon.setImageDrawable(own);
++        else if (page != null) icon.setImageDrawable(plate(context, page));
++        else icon.setImageDrawable(plate(context, PAGES[0]));
++    }
++
++    private static void shape(View row, ImageView icon, TextView title) {
++        final Context context = row.getContext();
++        final int side = dp(context, 16);
++        row.setMinimumHeight(dp(context, 52));
++        row.setPadding(2 * side, dp(context, 11), 2 * side, dp(context, 11));
++        ((LinearLayout) row).setGravity(Gravity.CENTER_VERTICAL);
++        row.setBackground(null);
++        row.setDefaultFocusHighlightEnabled(false);
++        final LinearLayout.LayoutParams place =
++                (LinearLayout.LayoutParams) icon.getLayoutParams();
++        place.width = dp(context, 29);
++        place.height = dp(context, 29);
++        place.setMarginStart(0);
++        place.setMarginEnd(dp(context, 14));
++        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
++        icon.setImageTintList(null);
++        icon.setPadding(0, 0, 0, 0);
++        icon.setLayoutParams(place);
++        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++        title.setTextColor(ink(context));
++        title.setTypeface(font(400));
++        title.setSingleLine();
++        title.setEllipsize(TextUtils.TruncateAt.END);
++    }
++
++    private static Object[] pageOf(Context context, String name) {
++        for (Object[] page : PAGES) {
++            if (name.equals(textOf(context, (String) page[0], null))) return page;
++        }
++        return null;
++    }
++
++    private static Drawable plate(Context context, Object[] page) {
++        return new Plate(context, signOf(context, (String) page[2]), (Integer) page[3]);
++    }
++
++    private static Resources settings(Context context) {
++        try {
++            return context.getPackageManager().getResourcesForApplication(SETTINGS);
++        } catch (PackageManager.NameNotFoundException e) {
++            return context.getResources();
++        }
++    }
++
++    private static String textOf(Context context, String name, String other) {
++        final Resources from = settings(context);
++        final int id = from.getIdentifier(name, "string", SETTINGS);
++        return id == 0 ? other : from.getString(id);
++    }
++
++    private static Drawable signOf(Context context, String name) {
++        final Resources from = settings(context);
++        int id = from.getIdentifier(name, "drawable", SETTINGS);
++        if (id == 0) id = from.getIdentifier("angel_ic_gear", "drawable", SETTINGS);
++        if (id == 0) return null;
++        try {
++            // Its tint may be a color of the theme of the other app.
++            return context.createPackageContext(SETTINGS, 0).getDrawable(id);
++        } catch (PackageManager.NameNotFoundException | Resources.NotFoundException e) {
++            return null;
++        }
++    }
++
++    /** The pages that are offered, each with its icon. */
++    private static final class Offered extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
++        private final Context mContext;
++        private boolean mShown = true;
++
++        Offered(Context context) {
++            mContext = context;
++        }
++
++        void show(boolean shown) {
++            if (shown == mShown) return;
++            mShown = shown;
++            if (shown) notifyItemRangeInserted(0, OFFERED.length);
++            else notifyItemRangeRemoved(0, OFFERED.length);
++        }
++
++        @NonNull
++        @Override
++        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
++            final LinearLayout row = new LinearLayout(mContext);
++            row.setLayoutParams(new RecyclerView.LayoutParams(-1, -2));
++            final ImageView icon = new ImageView(mContext);
++            row.addView(icon, new LinearLayout.LayoutParams(-2, -2));
++            final TextView title = new TextView(mContext);
++            row.addView(title, new LinearLayout.LayoutParams(-1, -2));
++            shape(row, icon, title);
++            return new RecyclerView.ViewHolder(row) {};
++        }
++
++        @Override
++        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
++            final LinearLayout row = (LinearLayout) holder.itemView;
++            final Object[] one = OFFERED[position];
++            for (Object[] page : PAGES) {
++                if (!page[0].equals(one[0])) continue;
++                ((ImageView) row.getChildAt(0)).setImageDrawable(plate(mContext, page));
++                ((TextView) row.getChildAt(1)).setText(textOf(mContext,
++                        (String) (page[1] == null ? page[0] : page[1]), ""));
++            }
++            row.setOnClickListener(view -> {
++                try {
++                    view.getContext().startActivity(new Intent((String) one[1]));
++                } catch (ActivityNotFoundException e) {
++                    android.util.Log.w("AngelFind", "Nothing opens " + one[1]);
++                }
++            });
++        }
++
++        @Override
++        public int getItemCount() {
++            return mShown ? OFFERED.length : 0;
++        }
++    }
++
++    /** The cards behind the rows, the lines between them and the names over them. */
++    private static final class Cards extends RecyclerView.ItemDecoration {
++        private final Context mContext;
++        private final Offered mOffered;
++        private final Paint mPlate = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Paint mLine = new Paint();
++        private final Paint mName = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final RectF mBox = new RectF();
++        private final String mSuggestions;
++        private final String mRecents;
++
++        Cards(Context context, Offered offered) {
++            mContext = context;
++            mOffered = offered;
++            mPlate.setColor(isDark(context) ? 0xFF1C1C1E : Color.WHITE);
++            mLine.setColor(isDark(context) ? 0x5C545458 : 0x4A3C3C43);
++            mName.setColor(faint(context));
++            mName.setTextSize(17 * context.getResources().getDisplayMetrics().scaledDensity);
++            mName.setTypeface(font(600));
++            mSuggestions = context.getString(R.string.angel_suggestions);
++            mRecents = context.getString(R.string.angel_recents);
++        }
++
++        private boolean isFirst(int position) {
++            return position == 0 || position == mOffered.getItemCount();
++        }
++
++        @Override
++        public void getItemOffsets(@NonNull Rect out, @NonNull View view,
++                @NonNull RecyclerView list, @NonNull RecyclerView.State state) {
++            final int position = list.getChildLayoutPosition(view);
++            if (mOffered.getItemCount() == 0 || !isFirst(position)) return;
++            out.top = dp(mContext, position == 0 ? 36 : 65);
++        }
++
++        @Override
++        public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView list,
++                @NonNull RecyclerView.State state) {
++            final int side = dp(mContext, 16);
++            final int corner = dp(mContext, 26);
++            final int offered = mOffered.getItemCount();
++            for (int i = 0; i < list.getChildCount(); i++) {
++                final View row = list.getChildAt(i);
++                final int position = list.getChildAdapterPosition(row);
++                if (position < 0) continue;
++                final boolean first = isFirst(position);
++                final boolean last = position == offered - 1
++                        || position == state.getItemCount() - 1;
++                final float top = row.getY();
++                final float bottom = top + row.getHeight();
++                canvas.save();
++                canvas.clipRect(0, top, list.getWidth(), bottom);
++                mBox.set(side, first ? top : top - 2 * corner,
++                        list.getWidth() - side, last ? bottom : bottom + 2 * corner);
++                canvas.drawRoundRect(mBox, corner, corner, mPlate);
++                canvas.restore();
++                if (!last) {
++                    canvas.drawRect(2 * side + dp(mContext, 43), bottom - dp(mContext, 0.5f),
++                            list.getWidth() - 2 * side, bottom, mLine);
++                }
++                if (first && offered > 0) {
++                    canvas.drawText(position == 0 ? mSuggestions : mRecents, 2 * side,
++                            top - dp(mContext, 12), mName);
++                }
++            }
++        }
++    }
++
++    /** A white sign on a square of a color. */
++    private static final class Plate extends Drawable {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Drawable mSign;
++        private final int mSize;
++
++        Plate(Context context, Drawable sign, int color) {
++            mSize = dp(context, 29);
++            mPaint.setColor(color);
++            mSign = sign == null ? null : sign.mutate();
++            if (mSign != null) mSign.setTint(Color.WHITE);
++        }
++
++        @Override
++        public int getIntrinsicWidth() {
++            return mSize;
++        }
++
++        @Override
++        public int getIntrinsicHeight() {
++            return mSize;
++        }
++
++        @Override
++        public void draw(@NonNull Canvas canvas) {
++            final Rect box = getBounds();
++            final float corner = box.width() * 0.26f;
++            canvas.drawRoundRect(box.left, box.top, box.right, box.bottom, corner, corner, mPaint);
++            if (mSign == null) return;
++            final int in = Math.round(box.width() * 0.175f);
++            mSign.setBounds(box.left + in, box.top + in, box.right - in, box.bottom - in);
++            mSign.draw(canvas);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    /** A cross, alone or on a small disc. */
++    private static final class Cross extends Drawable {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Context mContext;
++        private final boolean mSmall;
++
++        Cross(Context context, boolean small) {
++            mContext = context;
++            mSmall = small;
++            mPaint.setStrokeCap(Paint.Cap.ROUND);
++        }
++
++        @Override
++        public int getIntrinsicWidth() {
++            return dp(mContext, mSmall ? 18 : 48);
++        }
++
++        @Override
++        public int getIntrinsicHeight() {
++            return getIntrinsicWidth();
++        }
++
++        @Override
++        public void draw(@NonNull Canvas canvas) {
++            final float x = getBounds().exactCenterX();
++            final float y = getBounds().exactCenterY();
++            float arm = dp(mContext, 6.8f);
++            if (mSmall) {
++                mPaint.setColor(isDark(mContext) ? 0xFFEBEBF5 : 0xFF8E8E93);
++                canvas.drawCircle(x, y, dp(mContext, 8.5f), mPaint);
++                mPaint.setColor(isDark(mContext) ? 0xFF1E1E21 : Color.WHITE);
++                arm = dp(mContext, 2.7f);
++            } else {
++                mPaint.setColor(ink(mContext));
++            }
++            mPaint.setStrokeWidth(dp(mContext, mSmall ? 1.6f : 2.1f));
++            canvas.drawLine(x - arm, y - arm, x + arm, y + arm, mPaint);
++            canvas.drawLine(x - arm, y + arm, x + arm, y - arm, mPaint);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return PixelFormat.TRANSLUCENT;
++        }
++    }
++}
+diff --git a/src/com/android/settings/intelligence/search/SearchFragment.java b/src/com/android/settings/intelligence/search/SearchFragment.java
+index 085c64f..df1252f 100644
+--- a/src/com/android/settings/intelligence/search/SearchFragment.java
++++ b/src/com/android/settings/intelligence/search/SearchFragment.java
+@@ -147,7 +147,7 @@ public class SearchFragment extends Fragment implements SearchView.OnQueryTextLi
+         final Activity activity = getActivity();
+         final View view = inflater.inflate(R.layout.search_panel, container, false);
+         mResultsRecyclerView = view.findViewById(R.id.list_results);
+-        mResultsRecyclerView.setAdapter(mSearchAdapter);
++        mResultsRecyclerView.setAdapter(AngelFind.with(this, mSearchAdapter));
+         mResultsRecyclerView.setLayoutManager(new LinearLayoutManager(activity));
+         mResultsRecyclerView.setItemAnimator(null);
+         mResultsRecyclerView.addOnScrollListener(mScrollListener);
+@@ -171,6 +171,7 @@ public class SearchFragment extends Fragment implements SearchView.OnQueryTextLi
+         mSearchView.setQuery(mQuery, false /* submitQuery */);
+         mSearchView.setOnQueryTextListener(this);
+         mSearchView.requestFocus();
++        AngelFind.arrange(this, (ViewGroup) view, mResultsRecyclerView);
+ 
+         return view;
+     }
+@@ -333,6 +334,7 @@ public class SearchFragment extends Fragment implements SearchView.OnQueryTextLi
+         mMetricsFeatureProvider.logEvent(vh.getClickActionMetricName());
+         mSearchView.setQuery(queryString, false /* submit */);
+         onQueryTextChange(queryString);
++        AngelFind.write(getView(), queryString);
+     }
+ 
+     private void restartLoaders() {
+diff --git a/src/com/android/settings/intelligence/search/SearchViewHolder.java b/src/com/android/settings/intelligence/search/SearchViewHolder.java
+index 9123a70..464a7e3 100644
+--- a/src/com/android/settings/intelligence/search/SearchViewHolder.java
++++ b/src/com/android/settings/intelligence/search/SearchViewHolder.java
+@@ -82,6 +82,7 @@ public abstract class SearchViewHolder extends RecyclerView.ViewHolder {
+         }
+ 
+         bindBreadcrumbView(result);
++        AngelFind.dress(this, result);
+     }
+ 
+     private void bindBreadcrumbView(SearchResult result) {
+diff --git a/src/com/android/settings/intelligence/search/savedqueries/SavedQueryViewHolder.java b/src/com/android/settings/intelligence/search/savedqueries/SavedQueryViewHolder.java
+index 40d94f5..b26c3af 100644
+--- a/src/com/android/settings/intelligence/search/savedqueries/SavedQueryViewHolder.java
++++ b/src/com/android/settings/intelligence/search/savedqueries/SavedQueryViewHolder.java
+@@ -48,5 +48,6 @@ public class SavedQueryViewHolder extends SearchViewHolder {
+             }
+         });
+         titleView.setText(result.title);
++        com.android.settings.intelligence.search.AngelFind.dress(this, result);
+     }
+ }
+\ No newline at end of file

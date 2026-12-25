@@ -100,10 +100,10 @@ index 4fad6d52a00a..d69769fb7339 100644
      private boolean requestFocusForContent(View content) {
 diff --git a/core/java/com/android/internal/app/AngelDialog.java b/core/java/com/android/internal/app/AngelDialog.java
 new file mode 100644
-index 000000000000..7ddfd6abdcad
+index 000000000000..6e872af4daa1
 --- /dev/null
 +++ b/core/java/com/android/internal/app/AngelDialog.java
-@@ -0,0 +1,406 @@
+@@ -0,0 +1,419 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -410,13 +410,26 @@ index 000000000000..7ddfd6abdcad
 +            @NonNull View content, @NonNull android.view.WindowManager.LayoutParams window) {
 +        if (!(content instanceof android.widget.ListView) || !isOn(context)) return false;
 +        final boolean dark = isDark(context);
-+        final float round = dp(context, 26);
++        final float round = dp(context, 33);
 +        final android.graphics.Rect room = new android.graphics.Rect();
 +        // The list has been measured with the edges of the one that it had.
 +        plate.getBackground().getPadding(room);
 +        plate.setBackground(sheet(context, dark, round, room, null));
 +        plate.setClipToOutline(true);
-+        ((android.widget.ListView) content).setDivider(null);
++        final android.widget.ListView rows = (android.widget.ListView) content;
++        rows.setDivider(null);
++        // What is touched is marked by a capsule that does not reach the edges.
++        final GradientDrawable capsule = new GradientDrawable();
++        capsule.setColor(dark ? 0x29FFFFFF : 0x14000000);
++        capsule.setCornerRadius(dp(context, 24));
++        final android.graphics.drawable.StateListDrawable touched =
++                new android.graphics.drawable.StateListDrawable();
++        touched.addState(new int[] {android.R.attr.state_pressed},
++                new android.graphics.drawable.InsetDrawable(capsule,
++                        Math.round(dp(context, 9)), 0, Math.round(dp(context, 9)), 0));
++        touched.setExitFadeDuration(180);
++        rows.setSelector(touched);
++        rows.setDrawSelectorOnTop(false);
 +        window.windowAnimations = 0;
 +        plate.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
 +            @Override
@@ -445,7 +458,7 @@ index 000000000000..7ddfd6abdcad
 +    private static Drawable sheet(Context context, boolean dark, float round,
 +            android.graphics.Rect room, Drawable blur) {
 +        final GradientDrawable plate = new GradientDrawable();
-+        final int glass = blur == null ? 0xF7000000 : dark ? 0xB3000000 : 0xBF000000;
++        final int glass = blur == null ? 0xF7000000 : dark ? 0x99000000 : 0xB3000000;
 +        plate.setColor((dark ? 0x252528 : 0xF9F9FB) | glass);
 +        plate.setCornerRadius(round);
 +        plate.setStroke(Math.max(1, dp(context, 0.6f)), dark ? 0x33FFFFFF : 0x1F000000);
@@ -557,8 +570,190 @@ index 9594194dd593..cf700049c941 100644
          <permission name="android.permission.REQUEST_TASK_HANDOFF"/>
          <!-- Permissions for showing personal context results in cue bar -->
          <permission name="android.permission.PERSONAL_CONTEXT_PUBLISH_HINTS"/>
+diff --git a/libs/WindowManager/Shell/src/com/android/wm/shell/back/CrossActivityBackAnimation.kt b/libs/WindowManager/Shell/src/com/android/wm/shell/back/CrossActivityBackAnimation.kt
+index c7827b80bd3e..6a6884b8d2b5 100644
+--- a/libs/WindowManager/Shell/src/com/android/wm/shell/back/CrossActivityBackAnimation.kt
++++ b/libs/WindowManager/Shell/src/com/android/wm/shell/back/CrossActivityBackAnimation.kt
+@@ -62,6 +62,7 @@ import com.android.wm.shell.common.split.SplitScreenUtils
+ import com.android.wm.shell.protolog.ShellProtoLogGroup
+ import com.android.wm.shell.shared.animation.Interpolators
+ import com.android.wm.shell.shared.annotations.ShellMainThread
++import com.android.wm.shell.transition.AngelSlide
+ import java.util.Optional
+ import kotlin.math.abs
+ import kotlin.math.max
+@@ -141,6 +142,76 @@ abstract class CrossActivityBackAnimation(
+      */
+     abstract val allowEnteringYShift: Boolean
+ 
++    /** Whether the page can go away with the finger, as in iOS. */
++    protected open val canSlide = false
++    private var slides = false
++    private var isLeaving = false
++
++    /** How much of the page is gone, from 0 to 1, and what the system said then. */
++    private var gone = 0f
++    private var goneAt = 0f
++
++    private fun followFinger(backEvent: BackEvent) {
++        if (!isLeaving) {
++            val moved = abs(backEvent.touchX - initialTouchPos.x) / backAnimRect.width()
++            gone = if (moved.isNaN()) 0f else moved.coerceIn(0f, 1f)
++            goneAt = backEvent.progress
++            velocityTracker.addPosition(backEvent.frameTimeMillis, gone)
++            slideTo(gone)
++        } else {
++            // It has been let go, and the system takes it back to where it was.
++            slideTo(if (goneAt <= 0f) 0f else gone * (backEvent.progress / goneAt).coerceIn(0f, 1f))
++        }
++    }
++
++    private fun slideTo(part: Float) {
++        val wide = backAnimRect.width()
++        put(closingTarget?.leash, wide * part)
++        put(enteringTarget?.leash, -wide * AngelSlide.BEHIND * (1f - part))
++        scrimLayer?.let { transaction.setAlpha(it, maxScrimAlpha * (1f - part)) }
++        applyTransaction()
++    }
++
++    private fun put(leash: SurfaceControl?, x: Float) {
++        if (leash == null || !leash.isValid) return
++        transformMatrix.reset()
++        transformMatrix.postTranslate(x, 0f)
++        transaction
++            .setAlpha(leash, 1f)
++            .setMatrix(leash, transformMatrix, tmpFloat9)
++            .setCrop(leash, cropRect)
++            .setCornerRadius(leash, 0f)
++    }
++
++    private fun slideAway(velocity: Float) {
++        if (closingTarget?.leash?.isValid != true || enteringTarget?.leash?.isValid != true) {
++            finishAnimation()
++            return
++        }
++        val left = 1f - gone
++        val speed = if (velocity.isNaN()) 0f else velocity.coerceIn(0f, 12f)
++        ValueAnimator.ofFloat(0f, 1f).setDuration(AngelSlide.LENGTH).apply {
++            interpolator = null
++            addUpdateListener {
++                val time = it.animatedFraction * AngelSlide.LENGTH / 1000f
++                val rest =
++                    (left + (AngelSlide.PACE * left - speed) * time) *
++                        kotlin.math.exp(-AngelSlide.PACE * time)
++                slideTo(if (it.animatedFraction >= 1f) 1f else 1f - rest.coerceIn(0f, 1f))
++                if (rest < 0.5f) background.resetStatusBarCustomization()
++            }
++            addListener(
++                object : AnimatorListenerAdapter() {
++                    override fun onAnimationEnd(animation: Animator) {
++                        background.resetStatusBarCustomization()
++                        finishAnimation()
++                    }
++                }
++            )
++            start()
++        }
++    }
++
+     /**
+      * Subclasses must set the [startClosingRect] and [targetClosingRect] to define the movement of
+      * the closingTarget during pre-commit phase.
+@@ -189,6 +260,10 @@ abstract class CrossActivityBackAnimation(
+         swipeEdge = backMotionEvent.swipeEdge
+         triggerBack = backMotionEvent.triggerBack
+         initialTouchPos.set(backMotionEvent.touchX, backMotionEvent.touchY)
++        slides = canSlide && AngelSlide.isOn(context)
++        isLeaving = false
++        gone = 0f
++        goneAt = 0f
+ 
+         transaction.setAnimationTransaction()
+         isLetterboxed = closingTarget!!.taskInfo.appCompatTaskInfo.isTopActivityLetterboxed
+@@ -212,7 +287,7 @@ abstract class CrossActivityBackAnimation(
+             ) == NAV_BAR_MODE_GESTURAL
+         val isLargeScreen = SplitScreenUtils.isLargeScreen(context.resources)
+ 
+-        if (SysuiFlags.fixPredictiveBackClipping()) {
++        if (SysuiFlags.fixPredictiveBackClipping() && !slides) {
+             if (isGestureNav || isLargeScreen) {
+                 backAnimRect.inset(0, 0, 0, closingTarget!!.contentInsets.bottom)
+             }
+@@ -284,6 +359,10 @@ abstract class CrossActivityBackAnimation(
+     }
+ 
+     private fun onGestureProgress(backEvent: BackEvent) {
++        if (slides) {
++            followFinger(backEvent)
++            return
++        }
+         val progress = gestureInterpolator.getInterpolation(backEvent.progress)
+         gestureProgress = progress
+         currentClosingRect.setInterpolatedRectF(startClosingRect, targetClosingRect, progress)
+@@ -472,7 +551,10 @@ abstract class CrossActivityBackAnimation(
+         )
+         scrimLayer = scrimBuilder.build()
+         val colorComponents = floatArrayOf(0f, 0f, 0f)
+-        maxScrimAlpha = if (isDarkTheme) MAX_SCRIM_ALPHA_DARK else MAX_SCRIM_ALPHA_LIGHT
++        maxScrimAlpha =
++            if (slides) AngelSlide.DIM
++            else if (isDarkTheme) MAX_SCRIM_ALPHA_DARK
++            else MAX_SCRIM_ALPHA_LIGHT
+         val scrimCrop =
+             if (isLetterboxed) {
+                 closingTarget!!.windowConfiguration.bounds
+@@ -625,13 +707,15 @@ abstract class CrossActivityBackAnimation(
+ 
+         override fun onBackCancelled() {
+             triggerBack = false
++            isLeaving = true
+             progressAnimator.onBackCancelled { finishAnimation() }
+         }
+ 
+         override fun onBackInvoked() {
+             triggerBack = true
+             progressAnimator.reset()
+-            onGestureCommitted(velocityTracker.calculateVelocity())
++            val velocity = velocityTracker.calculateVelocity()
++            if (slides) slideAway(velocity) else onGestureCommitted(velocity)
+         }
+     }
+ 
+diff --git a/libs/WindowManager/Shell/src/com/android/wm/shell/back/DefaultCrossActivityBackAnimation.kt b/libs/WindowManager/Shell/src/com/android/wm/shell/back/DefaultCrossActivityBackAnimation.kt
+index 9e54deeb0a45..54850bca38d5 100644
+--- a/libs/WindowManager/Shell/src/com/android/wm/shell/back/DefaultCrossActivityBackAnimation.kt
++++ b/libs/WindowManager/Shell/src/com/android/wm/shell/back/DefaultCrossActivityBackAnimation.kt
+@@ -68,6 +68,7 @@ class DefaultCrossActivityBackAnimation(
+     private val enteringStartOffset =
+         context.resources.getDimension(R.dimen.cross_activity_back_entering_start_offset)
+     override val allowEnteringYShift = true
++    override val canSlide = true
+ 
+     override fun preparePreCommitClosingRectMovement(swipeEdge: Int) {
+         startClosingRect.set(backAnimRect)
+diff --git a/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashScreenExitAnimation.java b/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashScreenExitAnimation.java
+index 42b8b73cfb80..2a6fe17a80f6 100644
+--- a/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashScreenExitAnimation.java
++++ b/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashScreenExitAnimation.java
+@@ -92,10 +92,13 @@ public class SplashScreenExitAnimation implements Animator.AnimatorListener {
+                     R.integer.starting_window_app_reveal_anim_delay);
+             mIconStartAlpha = iconView.getAlpha();
+         }
+-        mAppRevealDuration = context.getResources().getInteger(
++        final boolean ios = android.provider.Settings.Secure.getInt(
++                context.getContentResolver(), "angel_home_ios", 0) == 1;
++        mAppRevealDuration = ios ? 120 : context.getResources().getInteger(
+                 R.integer.starting_window_app_reveal_anim_duration);
+-        mAnimationType = context.getResources().getInteger(
+-                R.integer.starting_window_exit_animation_type);
++        mAnimationType = ios ? SplashScreenExitAnimationUtils.TYPE_FADE_OUT
++                : context.getResources().getInteger(
++                        R.integer.starting_window_exit_animation_type);
+         mAnimationDuration = Math.max(mIconFadeOutDuration, mAppRevealDelay + mAppRevealDuration);
+         mMainWindowShiftLength = mainWindowShiftLength;
+         mFinishCallback = handleFinish;
 diff --git a/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashscreenContentDrawer.java b/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashscreenContentDrawer.java
-index e6ac5ca64c8f..f431576ad3a4 100644
+index e6ac5ca64c8f..6961a77aa76e 100644
 --- a/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashscreenContentDrawer.java
 +++ b/libs/WindowManager/Shell/src/com/android/wm/shell/startingsurface/SplashscreenContentDrawer.java
 @@ -475,6 +475,8 @@ public class SplashscreenContentDrawer {
@@ -570,6 +765,229 @@ index e6ac5ca64c8f..f431576ad3a4 100644
                  ? STARTING_WINDOW_TYPE_SOLID_COLOR_SPLASH_SCREEN : suggestType;
          final Drawable legacyDrawable = splashType == STARTING_WINDOW_TYPE_LEGACY_SPLASH_SCREEN
                  ? peekLegacySplashscreenContent(context, mTmpAttrs) : null;
+@@ -486,7 +488,7 @@ public class SplashscreenContentDrawer {
+                 : getBGColorFromCache(ai, () -> peekWindowBGColor(context, mTmpAttrs));
+ 
+         return new SplashViewBuilder(context, ai)
+-                .setWindowBGColor(themeBGColor)
++                .setWindowBGColor(angelGround(themeBGColor))
+                 .overlayDrawable(legacyDrawable)
+                 .chooseStyle(splashType)
+                 .setUiThreadInitConsumer(uiThreadInitConsumer)
+@@ -494,6 +496,18 @@ public class SplashscreenContentDrawer {
+                 .build();
+     }
+ 
++    /** The dark greys of Android are black in iOS, and so is the ground that comes after. */
++    private int angelGround(int color) {
++        final int red = android.graphics.Color.red(color);
++        final int green = android.graphics.Color.green(color);
++        final int blue = android.graphics.Color.blue(color);
++        final int most = Math.max(red, Math.max(green, blue));
++        final boolean isGrey = most < 0x40 && most - Math.min(red, Math.min(green, blue)) < 12;
++        return isGrey && android.provider.Settings.Secure.getInt(
++                mContext.getContentResolver(), "angel_home_ios", 0) == 1
++                ? android.graphics.Color.BLACK : color;
++    }
++
+     private boolean canUseIcon(StartingWindowInfo info) {
+         return mCanUseAppIconForSplashScreen || mTmpAttrs.mSplashScreenIcon != null
+              || (info.startingWindowTypeParameter & TYPE_PARAMETER_APP_PREFERS_ICON) != 0;
+diff --git a/libs/WindowManager/Shell/src/com/android/wm/shell/transition/AngelSlide.java b/libs/WindowManager/Shell/src/com/android/wm/shell/transition/AngelSlide.java
+new file mode 100644
+index 000000000000..43485f6abe6e
+--- /dev/null
++++ b/libs/WindowManager/Shell/src/com/android/wm/shell/transition/AngelSlide.java
+@@ -0,0 +1,177 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.wm.shell.transition;
++
++import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
++import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
++import static android.view.WindowManager.TRANSIT_CLOSE;
++import static android.view.WindowManager.TRANSIT_OPEN;
++import static android.view.WindowManager.TRANSIT_TO_FRONT;
++import static android.window.TransitionInfo.FLAGS_IS_NON_APP_WINDOW;
++import static android.window.TransitionInfo.FLAG_TRANSLUCENT;
++
++import android.app.ActivityManager;
++import android.content.Context;
++import android.graphics.Color;
++import android.provider.Settings;
++import android.view.animation.AlphaAnimation;
++import android.view.animation.Animation;
++import android.view.animation.AnimationSet;
++import android.view.animation.Interpolator;
++import android.view.animation.LinearInterpolator;
++import android.view.animation.Transformation;
++import android.view.animation.TranslateAnimation;
++import android.window.TransitionInfo;
++
++import com.android.wm.shell.shared.TransitionUtil;
++
++/**
++ * One page over another, as iOS has them: the new one comes whole from the right, and the one that
++ * was there goes a third of the way to the left and gets a little darker.
++ */
++public final class AngelSlide {
++    /** How much of its width the page underneath moves. */
++    public static final float BEHIND = 0.3f;
++
++    /** How much light the page underneath loses. */
++    public static final float DIM = 0.1f;
++
++    /** The spring, that does not bounce. As measured, half of the way is done in 75 ms. */
++    public static final float PACE = 22.5f;
++    public static final long LENGTH = 420;
++
++    private static final Interpolator SPRING = part -> {
++        final double at = PACE * part * LENGTH / 1000.0;
++        return part >= 1f ? 1f : (float) (1 - Math.exp(-at) * (1 + at));
++    };
++
++    private AngelSlide() {}
++
++    /** Whether the iOS theme is worn. */
++    public static boolean isOn(Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
++    }
++
++    /** What takes the place of [stock], which is what the page would do in Android. */
++    static Animation of(Context context, Animation stock, int type, TransitionInfo info,
++            TransitionInfo.Change change, boolean enter) {
++        if (stock != null && change.getTaskInfo() != null && areCards(info) && isOn(context)) {
++            return new Card(enter, type == TRANSIT_OPEN || type == TRANSIT_TO_FRONT);
++        }
++        if (stock == null || (type != TRANSIT_OPEN && type != TRANSIT_CLOSE)) return stock;
++        if (change.getTaskInfo() != null) return stock;
++        if ((change.getFlags() & (FLAG_TRANSLUCENT | FLAGS_IS_NON_APP_WINDOW)) != 0) return stock;
++        final TransitionInfo.AnimationOptions options = change.getAnimationOptions();
++        if (options != null && !isPlain(options.getPackageName())) return stock;
++        if (!isOn(context)) return stock;
++        final boolean open = type == TRANSIT_OPEN;
++        final Animation slide;
++        if (open == enter) {
++            slide = move(enter ? 1f : 0f, enter ? 0f : 1f);
++        } else {
++            final AnimationSet both = new AnimationSet(true /* shareInterpolator */);
++            both.addAnimation(move(enter ? -BEHIND : 0f, enter ? 0f : -BEHIND));
++            both.addAnimation(new AlphaAnimation(enter ? 1 - DIM : 1f, enter ? 1f : 1 - DIM));
++            both.setShowBackdrop(true);
++            both.setBackdropColor(Color.BLACK);
++            slide = both;
++        }
++        slide.setInterpolator(SPRING);
++        slide.setDuration(LENGTH);
++        slide.setFillEnabled(true);
++        slide.setFillBefore(true);
++        slide.setFillAfter(true);
++        return slide;
++    }
++
++    /** Whether an app gives way to another one, both of them over the whole screen. */
++    private static boolean areCards(TransitionInfo info) {
++        int comes = 0;
++        int goes = 0;
++        for (TransitionInfo.Change change : info.getChanges()) {
++            final ActivityManager.RunningTaskInfo task = change.getTaskInfo();
++            if (task == null) {
++                if ((change.getFlags() & TransitionInfo.FLAG_IS_WALLPAPER) != 0) return false;
++                continue;
++            }
++            if (task.getActivityType() != ACTIVITY_TYPE_STANDARD
++                    || task.getWindowingMode() != WINDOWING_MODE_FULLSCREEN
++                    || (change.getFlags() & FLAG_TRANSLUCENT) != 0) {
++                return false;
++            }
++            if (TransitionUtil.isOpeningType(change.getMode())) comes++;
++            else if (TransitionUtil.isClosingType(change.getMode())) goes++;
++        }
++        return comes == 1 && goes == 1;
++    }
++
++    /**
++     * From an app to another one. Both shrink a little, go to the side as two cards of a row, and
++     * grow until one of them fills the screen.
++     */
++    private static final class Card extends Animation {
++        /** Measured frame by frame, every 33 ms: how much of all they shrink they have shrunk. */
++        private static final float[] SMALLER = {
++            0f, 0.10f, 0.48f, 0.72f, 0.93f, 1f, 0.93f, 0.79f, 0.62f, 0.48f, 0.34f, 0.24f, 0.14f,
++            0.09f, 0.055f, 0.035f, 0.02f, 0.01f, 0.005f, 0f,
++        };
++        private static final float SHRINK = 0.145f;
++        private static final float STEP = 1f / 30;
++        private static final float SIDE = 1.07f;
++        private static final float FIRM = 12f;
++
++        private final boolean mEnter;
++        private final boolean mForward;
++        private int mWidth;
++        private int mHeight;
++
++        Card(boolean enter, boolean forward) {
++            mEnter = enter;
++            mForward = forward;
++            setDuration((long) (1000 * STEP * (SMALLER.length - 1)));
++            setInterpolator(new LinearInterpolator());
++            setFillEnabled(true);
++            setFillBefore(true);
++            setFillAfter(true);
++            setHasRoundedCorners(true);
++            setShowBackdrop(true);
++            setBackdropColor(Color.BLACK);
++        }
++
++        @Override
++        public void initialize(int width, int height, int parentWidth, int parentHeight) {
++            super.initialize(width, height, parentWidth, parentHeight);
++            mWidth = width;
++            mHeight = height;
++        }
++
++        @Override
++        protected void applyTransformation(float part, Transformation to) {
++            final float at = part * (SMALLER.length - 1);
++            final int step = Math.min((int) at, SMALLER.length - 2);
++            final float small = SMALLER[step] + (SMALLER[step + 1] - SMALLER[step]) * (at - step);
++            final float scale = 1 - SHRINK * small;
++            final float turn = FIRM * at * STEP;
++            final float left = part >= 1f ? 0f : (float) ((1 + turn) * Math.exp(-turn));
++            final float place = (mEnter ? left : left - 1) * (mForward ? 1 : -1);
++            to.getMatrix().setScale(scale, scale, mWidth / 2f, mHeight / 2f);
++            to.getMatrix().postTranslate(place * SIDE * mWidth * scale, 0f);
++        }
++    }
++
++    private static Animation move(float from, float to) {
++        return new TranslateAnimation(
++                Animation.RELATIVE_TO_SELF, from, Animation.RELATIVE_TO_SELF, to,
++                Animation.ABSOLUTE, 0f, Animation.ABSOLUTE, 0f);
++    }
++
++    /** Apps that bring a movement of their own keep it. */
++    private static boolean isPlain(String owner) {
++        return owner == null || owner.isEmpty() || owner.equals("android")
++                || owner.startsWith("com.android.") || owner.startsWith("org.lineageos.")
++                || owner.startsWith("org.theangelos.");
++    }
++}
+diff --git a/libs/WindowManager/Shell/src/com/android/wm/shell/transition/DefaultTransitionHandler.java b/libs/WindowManager/Shell/src/com/android/wm/shell/transition/DefaultTransitionHandler.java
+index 89810e0f43a1..b1a206444d93 100644
+--- a/libs/WindowManager/Shell/src/com/android/wm/shell/transition/DefaultTransitionHandler.java
++++ b/libs/WindowManager/Shell/src/com/android/wm/shell/transition/DefaultTransitionHandler.java
+@@ -1057,6 +1057,7 @@ public class DefaultTransitionHandler implements Transitions.TransitionHandler {
+         } else {
+             a = loadAttributeAnimation(
+                     type, info, change, wallpaperTransit, mTransitionAnimation, isDreamTransition);
++            if (!isDreamTransition) a = AngelSlide.of(mContext, a, type, info, change, enter);
+         }
+ 
+         if (a != null) {
 diff --git a/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/CollapsingToolbarDelegate.java b/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/CollapsingToolbarDelegate.java
 index a8d81840e8f0..40fd12b08695 100644
 --- a/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/CollapsingToolbarDelegate.java
@@ -604,10 +1022,10 @@ index 9d4c5c2735fc..55c6db8e7dd0 100644
          if (mSwitch.getVisibility() == VISIBLE) {
 diff --git a/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelBar.kt b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelBar.kt
 new file mode 100644
-index 000000000000..25ee42fa99d1
+index 000000000000..f39fbb712b20
 --- /dev/null
 +++ b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelBar.kt
-@@ -0,0 +1,140 @@
+@@ -0,0 +1,203 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -678,6 +1096,11 @@ index 000000000000..25ee42fa99d1
 +            }
 +        }
 +        for (i in 0 until toolbar.childCount) {
++            val menu = toolbar.getChildAt(i) as? ViewGroup ?: continue
++            if (menu.javaClass.simpleName != "ActionMenuView") continue
++            for (j in 0 until menu.childCount) (menu.getChildAt(j) as? TextView)?.let(::dressWord)
++        }
++        for (i in 0 until toolbar.childCount) {
 +            val child = toolbar.getChildAt(i) as? TextView ?: continue
 +            if (words.isNullOrEmpty() || child.text?.toString() != words.toString()) continue
 +            if (child.textSize != toolbar.points(17f)) {
@@ -690,6 +1113,64 @@ index 000000000000..25ee42fa99d1
 +            val isBackwards = toolbar.layoutDirection == View.LAYOUT_DIRECTION_RTL
 +            child.translationX = if (isBackwards) minOf(free, 0f) else maxOf(free, 0f)
 +        }
++    }
++
++    /** A word of the menu goes on a capsule as tall as the button to go back. */
++    private fun dressWord(word: TextView) {
++        if (word.text.isNullOrEmpty() || word.background is Capsule) return
++        val density = word.resources.displayMetrics.density
++        val side = (14 * density).toInt()
++        word.background = Capsule(word)
++        word.isAllCaps = false
++        word.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
++        word.typeface = Typeface.create(Typeface.create("angel-inter", Typeface.NORMAL), 500, false)
++        word.setTextColor(if (AngelRows.isDark(word.context)) Color.WHITE else Color.BLACK)
++        word.gravity = android.view.Gravity.CENTER
++        word.minWidth = 0
++        word.minHeight = (44 * density).toInt()
++        word.setPadding(side + (2 * density).toInt(), 0, side + (2 * density).toInt(), 0)
++        if (word.text.toString() == "+") {
++            word.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
++            word.typeface = Typeface.create(Typeface.create("angel-inter", Typeface.NORMAL), 300, false)
++            word.includeFontPadding = false
++            word.minWidth = (44 * density).toInt()
++            word.setPadding(0, 0, 0, (2 * density).toInt())
++        }
++        // The bar ends a little closer to the edge than its button should be.
++        (word.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
++            it.marginEnd = (12 * density).toInt()
++            word.layoutParams = it
++        }
++    }
++
++    private class Capsule(view: View) : Drawable() {
++        private val unit = view.resources.displayMetrics.density
++        private val dark = AngelRows.isDark(view.context)
++        private val plate =
++            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0xFF1C1C1E.toInt() else Color.WHITE }
++        private val rim =
++            Paint(Paint.ANTI_ALIAS_FLAG).apply {
++                style = Paint.Style.STROKE
++                strokeWidth = 0.8f * unit
++                color = if (dark) 0x33FFFFFF else 0x0F000000
++            }
++
++        override fun draw(canvas: Canvas) {
++            val half = minOf(21 * unit, bounds.height() / 2f - unit)
++            val y = bounds.exactCenterY()
++            for (paint in arrayOf(plate, rim)) {
++                canvas.drawRoundRect(
++                    bounds.left + unit, y - half, bounds.right - unit, y + half, half, half, paint,
++                )
++            }
++        }
++
++        override fun setAlpha(alpha: Int) {}
++
++        override fun setColorFilter(filter: ColorFilter?) {}
++
++        @Deprecated("Deprecated in Java")
++        override fun getOpacity() = PixelFormat.TRANSLUCENT
 +    }
 +
 +    private fun View.points(size: Float) =
@@ -750,10 +1231,10 @@ index 000000000000..25ee42fa99d1
 +}
 diff --git a/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelRows.kt b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelRows.kt
 new file mode 100644
-index 000000000000..3159d711988c
+index 000000000000..bd32f1b071f7
 --- /dev/null
 +++ b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/AngelRows.kt
-@@ -0,0 +1,545 @@
+@@ -0,0 +1,742 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -761,6 +1242,7 @@ index 000000000000..3159d711988c
 +
 +package com.android.settingslib.widget
 +
++import android.animation.ValueAnimator
 +import android.content.Context
 +import android.content.res.Configuration
 +import android.graphics.Canvas
@@ -778,13 +1260,16 @@ index 000000000000..3159d711988c
 +import android.util.TypedValue
 +import android.view.View
 +import android.view.ViewGroup
++import android.view.ViewTreeObserver
 +import android.widget.CompoundButton
 +import android.widget.ImageView
 +import android.widget.TextView
 +import androidx.appcompat.widget.SwitchCompat
++import androidx.core.graphics.ColorUtils
 +import androidx.preference.Preference
 +import androidx.preference.PreferenceCategory
 +import androidx.preference.PreferenceViewHolder
++import androidx.recyclerview.widget.RecyclerView
 +import com.google.android.material.materialswitch.MaterialSwitch
 +import kotlin.math.max
 +
@@ -814,8 +1299,22 @@ index 000000000000..3159d711988c
 +
 +    private fun grey(context: Context) = if (isDark(context)) 0x99EBEBF5.toInt() else 0x993C3C43.toInt()
 +
++    private val HOME_GROUPS =
++        setOf(
++            "angel_owner_group", "angel_radios", "top_level_personalize_category", "angel_notices",
++            "top_level_security_privacy_category", "top_level_system_info_category", "angel_apps",
++        )
++
 +    private fun font(weight: Int): Typeface =
 +        Typeface.create(Typeface.create("angel-inter", Typeface.NORMAL), weight, false)
++
++    /** Rows without their title. Some are written again by their owner, who empties their extras. */
++    private val hushed = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Preference, Boolean>())
++
++    @JvmStatic
++    fun hush(preference: Preference) {
++        hushed += preference
++    }
 +
 +    /** [state] is the place of the row in its group, or 0 for what is not a row. */
 +    fun dress(holder: PreferenceViewHolder, preference: Preference?, state: Int) {
@@ -825,8 +1324,17 @@ index 000000000000..3159d711988c
 +        if (preference is PreferenceCategory) {
 +            title?.apply {
 +                setTextColor(grey(context))
-+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-+                typeface = font(500)
++                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
++                typeface = font(600)
++            }
++            val room = preference.peekExtras()?.getFloat("angel_room", -1f) ?: -1f
++            if (room >= 0) row.layoutParams = row.layoutParams.apply { height = context.dp(room) }
++            else if (preference.title.isNullOrEmpty() && preference.key !in HOME_GROUPS) {
++                row.layoutParams = row.layoutParams.apply { height = context.dp(23f) }
++            }
++            // The groups of the first page have nothing over them but room.
++            if (preference.key in HOME_GROUPS) {
++                row.layoutParams = row.layoutParams.apply { height = context.dp(if (preference.key == "angel_owner_group") 1f else 23f) }
 +            }
 +            return
 +        }
@@ -841,10 +1349,23 @@ index 000000000000..3159d711988c
 +        val isFree = toggle == null && (end == null || end.visibility != View.VISIBLE || end.childCount == 0)
 +        // On the first page only some of the rows say what they are set to.
 +        val isTold = !isHome(preference) || preference.peekExtras()?.getBoolean("angel_value") == true
-+        val value = if (isFree && isTold) valueOf(holder, title, hasIcon) else null
++        val told = preference.peekExtras()?.getString("angel_says")
++        if (told != null || preference.peekExtras()?.getBoolean("angel_bare") == true) {
++            holder.findViewById(android.R.id.summary)?.visibility = View.GONE
++        }
++        val value = told?.let { fit(it, title) } ?: if (isFree && isTold && preference.peekExtras()?.getBoolean("angel_under") != true) valueOf(holder, title, hasIcon) else null
++        val inset = preference.peekExtras()?.getFloat("angel_inset") ?: 0f
++        if (inset > 0) {
++            icon?.visibility = View.GONE
++            holder.findViewById(androidx.preference.R.id.icon_frame)?.visibility = View.GONE
++            holder.findViewById(android.R.id.icon_frame)?.visibility = View.GONE
++        }
++        (title?.parent as? View)?.let { inset(it, inset) }
 +        if (toggle == null) row.stateDescription = value
 +        dressText(holder, preference, title, icon.takeIf { hasIcon })
 +        toggle?.let(::dress)
++        ((toggle as? SwitchCompat)?.trackDrawable as? Track)?.red =
++            preference.peekExtras()?.getBoolean("angel_red") == true
 +
 +        val ground = (row.background as? Ground) ?: Ground(context)
 +        ground.set(state, title)
@@ -853,8 +1374,14 @@ index 000000000000..3159d711988c
 +        if (row.background !== ground) row.background = ground
 +        row.setPadding(inside.left, 0, inside.right, 0)
 +
-+        val opens = preference.isSelectable && toggle == null && (preference.fragment != null || preference.intent != null)
-+        row.foreground = if (opens || value != null) End(context, value, opens) else null
++        val opens = preference.isSelectable && toggle == null && (preference.fragment != null || preference.intent != null || preference.key?.startsWith("dashboard_tile_pref_") == true || preference.peekExtras()?.getBoolean("angel_opens") == true) &&
++            preference.peekExtras()?.getBoolean("angel_plain") != true
++        ground.opens = opens
++        val isChosen = preference.peekExtras()?.getBoolean("angel_check") == true
++        row.foreground =
++            if (isChosen) Chosen(context)
++            else if (opens || value != null) End(context, value, opens)
++            else null
 +    }
 +
 +    /** The bars of the storage and the battery: flat, without the dot at the end. */
@@ -872,6 +1399,16 @@ index 000000000000..3159d711988c
 +        bar.trackCornerRadius = context.dp(5f)
 +        bar.trackStopIndicatorSize = 0
 +        bar.indicatorTrackGapSize = 0
++    }
++
++    /** Cuts what the row says at its end so that it doesn't step on the title. */
++    private fun fit(text: String, title: TextView?): String {
++        val context = title?.context ?: return text
++        val metrics = context.resources.displayMetrics
++        pen.typeface = font(400)
++        pen.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17f, metrics)
++        val free = metrics.widthPixels - context.dp(100f) - pen.measureText(title.text.toString())
++        return android.text.TextUtils.ellipsize(text, pen, free, android.text.TextUtils.TruncateAt.END).toString()
 +    }
 +
 +    /** What the row is set to, if it fits at its end next to the title. Else it stays underneath. */
@@ -892,26 +1429,37 @@ index 000000000000..3159d711988c
 +    }
 +
 +    private const val LONGEST = 24
-+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
++    private val pen = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG)
 +
 +    private fun dressText(holder: PreferenceViewHolder, preference: Preference, title: TextView?, icon: ImageView?) {
 +        val context = holder.itemView.context
 +        title?.apply {
 +            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
 +            typeface = font(400)
++            if (preference.peekExtras()?.getBoolean("angel_blue") == true) setTextColor(0xFF0A84FF.toInt())
++            // Some rows write their own title each time they are asked.
++            preference.peekExtras()?.getString("angel_title")?.let { text = it }
 +        }
++        if (preference in hushed) title?.visibility = View.GONE
 +        val summary = holder.findViewById(android.R.id.summary) as? TextView
 +        val isHome = isHome(preference)
 +        val isAlone = isHome || summary == null || summary.visibility != View.VISIBLE
 +        if (isHome) summary?.visibility = View.GONE
 +        summary?.apply {
 +            setTextColor(grey(context))
-+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
 +            typeface = font(400)
++        }
++        // The list that a row unfolds is taller than the row itself.
++        (holder.findViewById(androidx.preference.R.id.spinner))?.let {
++            if (it.layoutParams.height != 1) {
++                it.minimumHeight = 0
++                it.layoutParams = it.layoutParams.apply { height = 1 }
++            }
 +        }
 +        val frame = title?.parent as? ViewGroup
 +        if (frame != null) {
-+            val space = context.dp(if (isAlone) 14f else 9f)
++            val space = context.dp(if (isAlone) 15f else 9f)
 +            frame.setPaddingRelative(frame.paddingStart, space, frame.paddingEnd, space)
 +            // The layouts of the rows ask for 72 points, which is a line more than here.
 +            var parent: View? = frame
@@ -921,7 +1469,7 @@ index 000000000000..3159d711988c
 +            }
 +        }
 +        if (isHome && icon != null) {
-+            val size = context.dp(30f)
++            val size = context.dp(29f)
 +            if (icon.layoutParams.width != size) {
 +                icon.layoutParams = icon.layoutParams.apply { width = size; height = size }
 +                icon.scaleType = ImageView.ScaleType.FIT_CENTER
@@ -951,9 +1499,13 @@ index 000000000000..3159d711988c
 +            // Its layout leaves room of its own besides that of the row.
 +            (icon.parent as? View)?.setPaddingRelative(0, 0, 0, 0)
 +            (title?.parent as? View)?.let {
-+                it.setPaddingRelative(context.dp(16f), it.paddingTop, 0, it.paddingBottom)
++                it.setPaddingRelative(context.dp(14f), it.paddingTop, 0, it.paddingBottom)
 +            }
-+            icon.colorFilter = filterOf(context)
++            icon.colorFilter = null
++            icon.colorFilter = if (guest) null else filterOf(context, icon.drawable)
++        } else if (icon != null && icon.drawable is android.graphics.drawable.LayerDrawable) {
++            icon.colorFilter = null
++            icon.colorFilter = filterOf(context, icon.drawable)
 +        }
 +    }
 +
@@ -980,8 +1532,11 @@ index 000000000000..3159d711988c
 +    }
 +
 +    /** The signs follow the look of the icons of the home screen when it has no colors. */
-+    private fun filterOf(context: Context): ColorFilter? {
++    @JvmStatic
++    @JvmOverloads
++    fun filterOf(context: Context, sign: android.graphics.drawable.Drawable? = null): ColorFilter? {
 +        val look = Settings.Secure.getInt(context.contentResolver, "angel_icon_look", 0)
++        if (look == 1) return sign?.let(::dusk)
 +        if (look < 2) return null
 +        val tint =
 +            if (look == 3) Settings.Secure.getInt(context.contentResolver, "angel_icon_tint", Color.WHITE)
@@ -993,6 +1548,34 @@ index 000000000000..3159d711988c
 +        }
 +        return ColorMatrixColorFilter(
 +            row(Color.red(tint)) + row(Color.green(tint)) + row(Color.blue(tint)) + floatArrayOf(0f, 0f, 0f, 1f, 0f)
++        )
++    }
++
++    /** With the dark icons the plate goes black and its color goes to the sign. */
++    private fun dusk(icon: android.graphics.drawable.Drawable): ColorFilter {
++        // At its own size: the sign of some of them does not shrink with the plate.
++        val side = icon.intrinsicWidth.coerceIn(32, 512)
++        val seen = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
++        val before = Rect(icon.bounds)
++        icon.setBounds(0, 0, side, side)
++        icon.draw(Canvas(seen))
++        icon.bounds = before
++        // Over the sign there is only plate.
++        val plate = seen.getPixel(side / 2, side * 3 / 32)
++        seen.recycle()
++        val parts = floatArrayOf(Color.red(plate) / 255f, Color.green(plate) / 255f, Color.blue(plate) / 255f)
++        val mean = parts.sum() / 3
++        val isGrey = parts.max() - parts.min() < 0.08f
++        // How far each point is from the plate to white, and that much of its color.
++        val gain = 1 / (1 - mean).coerceAtLeast(0.2f)
++        val low = 0.07f
++        fun row(part: Float): FloatArray {
++            val full = (if (isGrey) (if (mean < 0.1f) 1f else 0.82f) else part) - low
++            val slope = full * gain / 3
++            return floatArrayOf(slope, slope, slope, 0f, 255 * (low - full * gain * mean))
++        }
++        return ColorMatrixColorFilter(
++            row(parts[0]) + row(parts[1]) + row(parts[2]) + floatArrayOf(0f, 0f, 0f, 1f, 0f)
 +        )
 +    }
 +
@@ -1030,6 +1613,23 @@ index 000000000000..3159d711988c
 +                button.switchMinWidth = context.dp(64f)
 +            }
 +        }
++    }
++
++    /** Where the words of a row began before they were moved, as the rows are used again. */
++    private val starts = java.util.WeakHashMap<View, Int>()
++
++    /** Moves the words of a row in by [dp], or back to where they were if it is 0. */
++    @JvmStatic
++    fun inset(words: View, dp: Float) {
++        val start =
++            if (dp > 0) {
++                if (words !in starts) starts[words] = words.paddingStart
++                words.context.dp(dp)
++            } else {
++                words.foreground = null
++                starts.remove(words) ?: return
++            }
++        words.setPaddingRelative(start, words.paddingTop, words.paddingEnd, words.paddingBottom)
 +    }
 +
 +    /** The switch that rules a page is one more row. */
@@ -1140,8 +1740,12 @@ index 000000000000..3159d711988c
 +
 +    /** The capsule that turns green. */
 +    private class Track(context: Context) : Painted() {
++        /** The one that silences the phone is not green. */
++        var red = false
 +        private val high = context.dp(28f)
-+        private val on = if (isDark(context)) GREEN_DARK else GREEN
++        private val green = if (isDark(context)) GREEN_DARK else GREEN
++        private val on
++            get() = if (red) 0xFFFF4245.toInt() else green
 +        private val off = if (isDark(context)) 0xFF39393D.toInt() else 0xFFE1E1E5.toInt()
 +        private var amount = -1f
 +        private var last = 0L
@@ -1210,6 +1814,49 @@ index 000000000000..3159d711988c
 +        private var words: View? = null
 +        private val dark = isDark(context)
 +
++        /** A row that opens a page stays lit under it, and fades when it is seen again. */
++        var opens = false
++        private var held = false
++        private var glow = 0f
++        private var fading: ValueAnimator? = null
++
++        private fun fade() {
++            fading?.cancel()
++            fading =
++                ValueAnimator.ofFloat(glow, 0f).apply {
++                    duration = 420
++                    addUpdateListener {
++                        glow = it.animatedValue as Float
++                        invalidateSelf()
++                    }
++                    start()
++                }
++        }
++
++        private fun letGo() {
++            val row = callback as? View
++            val isStill = (row?.parent as? RecyclerView)?.scrollState == RecyclerView.SCROLL_STATE_IDLE
++            if (row == null || !opens || !isStill) {
++                glow = 0f
++                return
++            }
++            row.postDelayed({ if (!held && glow > 0f) fadeWhenSeen(row) }, 700)
++        }
++
++        private fun fadeWhenSeen(row: View) {
++            if (row.hasWindowFocus() || !row.isAttachedToWindow) return fade()
++            val watcher = row.viewTreeObserver
++            watcher.addOnWindowFocusChangeListener(
++                object : ViewTreeObserver.OnWindowFocusChangeListener {
++                    override fun onWindowFocusChanged(has: Boolean) {
++                        if (!has) return
++                        if (watcher.isAlive) watcher.removeOnWindowFocusChangeListener(this)
++                        fade()
++                    }
++                }
++            )
++        }
++
 +        fun set(place: Int, words: View?) {
 +            this.place = place
 +            this.words = words
@@ -1224,6 +1871,14 @@ index 000000000000..3159d711988c
 +        override fun isStateful() = true
 +
 +        override fun onStateChange(state: IntArray): Boolean {
++            val now = android.R.attr.state_pressed in state
++            if (now && !held) {
++                fading?.cancel()
++                glow = 1f
++            }
++            val was = held
++            held = now
++            if (was && !now) letGo()
 +            invalidateSelf()
 +            return true
 +        }
@@ -1231,10 +1886,9 @@ index 000000000000..3159d711988c
 +        override fun draw(canvas: Canvas) {
 +            val top = place == android.R.attr.state_first || place == android.R.attr.state_single
 +            val bottom = place == android.R.attr.state_last || place == android.R.attr.state_single
-+            val held = android.R.attr.state_pressed in state
 +            paint.color =
-+                if (dark) (if (held) 0xFF3A3A3C else 0xFF1C1C1E).toInt()
-+                else (if (held) 0xFFD9D9DE else 0xFFFFFFFF).toInt()
++                if (dark) ColorUtils.blendARGB(0xFF1C1C1E.toInt(), 0xFF3A3A3C.toInt(), glow)
++                else ColorUtils.blendARGB(0xFFFFFFFF.toInt(), 0xFFD9D9DE.toInt(), glow)
 +            box.set(bounds.left + side.toFloat(), bounds.top.toFloat(), bounds.right - side.toFloat(), bounds.bottom.toFloat())
 +            val a = if (top) corner else 0f
 +            val b = if (bottom) corner else 0f
@@ -1254,6 +1908,30 @@ index 000000000000..3159d711988c
 +            }
 +            paint.color = if (dark) 0x99545458.toInt() else 0x4A3C3C43
 +            canvas.drawRect(from, box.bottom - 1f, box.right - side, box.bottom, paint)
++        }
++    }
++
++    /** The mark at the end of the one that is chosen among several. */
++    private class Chosen(context: Context) : Painted() {
++        private val unit = context.resources.displayMetrics.density
++        private val path = Path()
++
++        init {
++            paint.style = Paint.Style.STROKE
++            paint.strokeWidth = 2.3f * unit
++            paint.strokeCap = Paint.Cap.ROUND
++            paint.strokeJoin = Paint.Join.ROUND
++            paint.color = 0xFF0A84FF.toInt()
++        }
++
++        override fun draw(canvas: Canvas) {
++            val x = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) bounds.left + 38 * unit else bounds.right - 38 * unit
++            val y = bounds.exactCenterY()
++            path.reset()
++            path.moveTo(x - 6f * unit, y + 0.6f * unit)
++            path.lineTo(x - 1.8f * unit, y + 5.4f * unit)
++            path.lineTo(x + 6.2f * unit, y - 6f * unit)
++            canvas.drawPath(path, paint)
 +        }
 +    }
 +
@@ -1929,6 +2607,18 @@ index 9382f88c38ef..e56425c13870 100644
          "//frameworks/libs/systemui:compilelib",
          "com.android.systemui.bundle.phone_api",
          "SystemUI-res",
+diff --git a/packages/SystemUI/AndroidManifest.xml b/packages/SystemUI/AndroidManifest.xml
+index a83e306e053c..4fb10812c1e0 100644
+--- a/packages/SystemUI/AndroidManifest.xml
++++ b/packages/SystemUI/AndroidManifest.xml
+@@ -243,6 +243,7 @@
+ 
+     <!-- notifications & DND access -->
+     <uses-permission android:name="android.permission.MANAGE_NOTIFICATIONS" />
++    <uses-permission android:name="android.permission.MANAGE_NOTIFICATION_LISTENERS" />
+     <uses-permission android:name="android.permission.GET_RUNTIME_PERMISSIONS" />
+     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+     <uses-permission android:name="android.permission.RECEIVE_SENSITIVE_NOTIFICATIONS" />
 diff --git a/packages/SystemUI/compose/core/src/com/android/compose/dialog/AlertDialogContent.kt b/packages/SystemUI/compose/core/src/com/android/compose/dialog/AlertDialogContent.kt
 index d1ae2dcf68f4..74301839a2d9 100644
 --- a/packages/SystemUI/compose/core/src/com/android/compose/dialog/AlertDialogContent.kt
@@ -2591,6 +3281,26 @@ index 22d119a2cb28..81029a14e678 100644
      }
  
      /**
+diff --git a/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java b/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java
+index 3ea5bb0ee46d..f6e423d0bea1 100644
+--- a/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java
++++ b/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java
+@@ -429,6 +429,7 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
+ 
+         @Override
+         public void onOverviewShown(int displayId) {
++            com.android.systemui.angel.AngelPanel.recents(true);
+             if (!betterDeskDeactivationInRecentsTransition()) return;
+             verifyCallerAndClearCallingIdentityPostMain("onOverviewShown", () -> {
+                 for (int i = mConnectionCallbacks.size() - 1; i >= 0; --i) {
+@@ -440,6 +441,7 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
+ 
+         @Override
+         public void onOverviewHidden(int displayId) {
++            com.android.systemui.angel.AngelPanel.recents(false);
+             if (!betterDeskDeactivationInRecentsTransition()) return;
+             verifyCallerAndClearCallingIdentityPostMain("onOverviewHidden", () -> {
+                 mShellInterface.onOverviewHidden(displayId);
 diff --git a/packages/SystemUI/src/com/android/systemui/back/domain/interactor/BackActionInteractor.kt b/packages/SystemUI/src/com/android/systemui/back/domain/interactor/BackActionInteractor.kt
 index b8135343b243..6979285e02ad 100644
 --- a/packages/SystemUI/src/com/android/systemui/back/domain/interactor/BackActionInteractor.kt
@@ -2674,7 +3384,7 @@ index cdcec2c9762b..d93adf583e95 100644
          mStateController.setShouldShowComplications(shouldShowComplications());
  
 diff --git a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
-index 47fba2553467..5145dce28642 100644
+index 47fba2553467..8778f2389ed7 100644
 --- a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
 +++ b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
 @@ -130,6 +130,7 @@ import com.android.keyguard.KeyguardUpdateMonitor;
@@ -2689,7 +3399,7 @@ index 47fba2553467..5145dce28642 100644
       */
      public void showOrHideDialog(boolean keyguardShowing, boolean isDeviceProvisioned,
              @Nullable Expandable expandable, int displayId) {
-+        if (AngelPower.toggle(mContext, mWindowManagerFuncs, true /* orHide */)) return;
++        if (AngelPower.toggleFromPanel(mContext, mWindowManagerFuncs)) return;
          mKeyguardShowing = keyguardShowing;
          mDeviceProvisioned = isDeviceProvisioned;
          if (mDelegate != null && mDelegate.isShowing()) {
@@ -2925,6 +3635,70 @@ index e794506f7928..798732b0fd8d 100644
              )
          }
  
+diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/BackPanel.kt b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/BackPanel.kt
+index 76f7b994e4b7..5ef62230ae88 100644
+--- a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/BackPanel.kt
++++ b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/BackPanel.kt
+@@ -457,7 +457,11 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) :
+ 
+     override fun hasOverlappingRendering() = false
+ 
++    /** In iOS nothing is drawn: it is the page that moves. */
++    internal var isAngel = false
++
+     override fun onDraw(canvas: Canvas) {
++        if (isAngel) return
+         val edgeCorner = backgroundEdgeCornerRadius.pos
+         val farCorner = backgroundFarCornerRadius.pos
+         val halfHeight = backgroundHeight.pos / 2
+diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/BackPanelController.kt b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/BackPanelController.kt
+index 642f43546b96..32865ee13ca9 100644
+--- a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/BackPanelController.kt
++++ b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/BackPanelController.kt
+@@ -275,6 +275,9 @@ constructor(
+         velocityTracker!!.addMovement(event)
+         when (event.actionMasked) {
+             MotionEvent.ACTION_DOWN -> {
++                mView.isAngel =
++                    android.provider.Settings.Secure.getInt(
++                        mView.context.contentResolver, "angel_home_ios", 0) == 1
+                 cancelAllPendingAnimations()
+                 startX = event.x
+                 startY = event.y
+@@ -296,6 +299,17 @@ constructor(
+             }
+             MotionEvent.ACTION_UP -> {
+                 mView.triggerLongSwipe = triggerLongSwipe
++                // As in iOS it goes back if the page would come to rest beyond the half.
++                if (mView.isAngel && currentState != GestureState.GONE) {
++                    velocityTracker!!.computeCurrentVelocity(1000)
++                    val way = if (mView.isLeftPanel) 1 else -1
++                    val rest = way * (event.x - startX + 0.3f * velocityTracker!!.xVelocity)
++                    val goes = rest > displaySize.x * 0.5f
++                    backCallback.setTriggerBack(goes)
++                    updateArrowState(if (goes) GestureState.FLUNG else GestureState.CANCELLED)
++                    velocityTracker = null
++                    return
++                }
+                 when (currentState) {
+                     GestureState.ENTRY -> {
+                         if (
+@@ -1018,6 +1032,7 @@ constructor(
+     }
+ 
+     private fun performDeactivatedHapticFeedback() {
++        if (mView.isAngel) return
+         vibratorHelper.performHapticFeedback(
+             mView,
+             HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE,
+@@ -1025,6 +1040,7 @@ constructor(
+     }
+ 
+     private fun performActivatedHapticFeedback() {
++        if (mView.isAngel) return
+         vibratorHelper.performHapticFeedback(
+             mView,
+             HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE,
 diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/EdgeBackGestureHandler.java b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/EdgeBackGestureHandler.java
 index 8a083c19ad3a..9a0a6499c6d9 100644
 --- a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/EdgeBackGestureHandler.java
@@ -3068,15 +3842,30 @@ index 75a441c0de2d..fed134282f9c 100644
          boolean nbModeChanged = false;
          if (mAppearance != appearance) {
              mAppearance = appearance;
+diff --git a/packages/SystemUI/src/com/android/systemui/power/PowerNotificationWarnings.java b/packages/SystemUI/src/com/android/systemui/power/PowerNotificationWarnings.java
+index 378e4f1a80ec..29f3aa27bc66 100644
+--- a/packages/SystemUI/src/com/android/systemui/power/PowerNotificationWarnings.java
++++ b/packages/SystemUI/src/com/android/systemui/power/PowerNotificationWarnings.java
+@@ -311,7 +311,8 @@ public class PowerNotificationWarnings implements PowerUI.WarningsUI {
+     }
+ 
+     protected void showWarningNotification() {
+-        if (isScheduledByPercentage()) {
++        if (isScheduledByPercentage()
++                || com.android.systemui.angel.AngelPanel.hidesPlayer(mContext)) {
+             return;
+         }
+ 
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
-index 7e5adc5b30bf..0cb0faac4f55 100644
+index 7e5adc5b30bf..3d9f67b0bd43 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 +++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
-@@ -112,6 +112,12 @@ import com.android.compose.modifiers.height
+@@ -112,6 +112,13 @@ import com.android.compose.modifiers.height
  import com.android.compose.modifiers.padding
  import com.android.compose.modifiers.thenIf
  import com.android.compose.theme.PlatformTheme
 +import com.android.systemui.angel.AngelCompactControls
++import com.android.systemui.angel.AngelAdding
 +import com.android.systemui.angel.AngelControlCenter
 +import com.android.systemui.angel.AngelFooter
 +import com.android.systemui.angel.AngelPanel
@@ -3085,7 +3874,7 @@ index 7e5adc5b30bf..0cb0faac4f55 100644
  import com.android.systemui.Dumpable
  import com.android.systemui.Flags
  import com.android.systemui.Flags.notificationShadeBlur
-@@ -244,6 +250,7 @@ constructor(
+@@ -244,6 +251,7 @@ constructor(
              object : CanScrollQs {
                  override fun forward(): Boolean {
                      return (scrollState.canScrollForward && viewModel.isQsFullyExpanded) ||
@@ -3093,7 +3882,28 @@ index 7e5adc5b30bf..0cb0faac4f55 100644
                          isCustomizing
                  }
  
-@@ -567,7 +574,8 @@ constructor(
+@@ -358,7 +366,10 @@ constructor(
+             launch {
+                 synchronizeQsState(
+                     sceneState,
+-                    viewModel.containerViewModel.editModeViewModel.isEditing,
++                    // The grid shows its sheet over itself.
++                    viewModel.containerViewModel.editModeViewModel.isEditing.map {
++                        it && !AngelPanel.hidesPlayer(checkNotNull(context))
++                    },
+                     snapshotFlow { viewModel.expansionState }.map { it.progress },
+                 )
+             }
+@@ -390,6 +401,8 @@ constructor(
+             scene(QuickSettings, alwaysCompose = true) {
+                 LaunchedEffect(Unit) { viewModel.onQSOpen() }
+                 Element(QuickSettings.rootElementKey, Modifier) { QuickSettingsElement() }
++                // Outside of what scrolls, which is cut before the end of the screen.
++                if (isAngelGrid()) AngelAdding(viewModel)
+             }
+ 
+             scene(QuickQuickSettings, alwaysCompose = true) {
+@@ -567,7 +580,8 @@ constructor(
          fullWidth: Boolean,
      ) {
          containerView?.clipData =
@@ -3103,7 +3913,7 @@ index 7e5adc5b30bf..0cb0faac4f55 100644
                  NotificationScrimClipParams(
                      top,
                      bottom,
-@@ -778,12 +786,17 @@ constructor(
+@@ -778,12 +792,17 @@ constructor(
                                  )
                                  .padding(horizontal = qsHorizontalMargin())
                      ) {
@@ -3127,7 +3937,7 @@ index 7e5adc5b30bf..0cb0faac4f55 100644
                      }
                  }
              }
-@@ -841,8 +854,14 @@ constructor(
+@@ -841,8 +860,14 @@ constructor(
                                  .sysuiResTag(ResIdTags.qsScroll)
                      ) {
                          val containerViewModel = viewModel.containerViewModel
@@ -3143,7 +3953,7 @@ index 7e5adc5b30bf..0cb0faac4f55 100644
                          )
                          val BrightnessSlider: @Composable () -> Unit = {
                              Element(Elements.BrightnessSlider, modifier = modifier) {
-@@ -901,17 +920,22 @@ constructor(
+@@ -901,17 +926,22 @@ constructor(
                                          end = qsHorizontalMargin(),
                                      )
                          ) {
@@ -3177,7 +3987,7 @@ index 7e5adc5b30bf..0cb0faac4f55 100644
                          }
                      }
                  }
-@@ -920,7 +944,11 @@ constructor(
+@@ -920,7 +950,11 @@ constructor(
                          Elements.FooterActions,
                          Modifier.sysuiResTag(ResIdTags.qsFooterActions),
                      ) {
@@ -3190,7 +4000,7 @@ index 7e5adc5b30bf..0cb0faac4f55 100644
                      }
                  }
              }
-@@ -1519,7 +1547,9 @@ private object ResIdTags {
+@@ -1519,7 +1553,9 @@ private object ResIdTags {
      const val qsFooterActions = "qs_footer_actions"
  }
  
@@ -3226,6 +4036,43 @@ index e990d9d110d5..e9712cb82a58 100644
      Column(modifier) {
          gridLayout.EditTileGrid(
              tiles,
+diff --git a/packages/SystemUI/src/com/android/systemui/screenshot/ActionIntentCreator.kt b/packages/SystemUI/src/com/android/systemui/screenshot/ActionIntentCreator.kt
+index 83ac9b48e99a..b7824a220056 100644
+--- a/packages/SystemUI/src/com/android/systemui/screenshot/ActionIntentCreator.kt
++++ b/packages/SystemUI/src/com/android/systemui/screenshot/ActionIntentCreator.kt
+@@ -110,7 +110,9 @@ constructor(
+      *   available.
+      */
+     suspend fun createView(rawUri: Uri): Intent {
+-        return createEditOrView(rawUri, Intent(Intent.ACTION_VIEW))
++        val own = com.android.systemui.angel.AngelShot.editor(context)
++        val intent = createEditOrView(rawUri, Intent(Intent.ACTION_VIEW))
++        return if (own == null) intent else intent.setComponent(own)
+     }
+ 
+     suspend fun createEditOrView(rawUri: Uri, intent: Intent): Intent {
+diff --git a/packages/SystemUI/src/com/android/systemui/screenshot/ScreenshotController.kt b/packages/SystemUI/src/com/android/systemui/screenshot/ScreenshotController.kt
+index 61c29ed30b37..31696c1cfae4 100644
+--- a/packages/SystemUI/src/com/android/systemui/screenshot/ScreenshotController.kt
++++ b/packages/SystemUI/src/com/android/systemui/screenshot/ScreenshotController.kt
+@@ -201,6 +201,17 @@ internal constructor(
+             requestCallback.onFinish()
+             return
+         }
++        com.android.systemui.angel.AngelShot.open(context, currentBitmap, screenshot.userHandle)?.let {
++            screenshotSoundController.playScreenshotSoundAsync()
++            // This process is only needed until it is written.
++            val left = Consumer<Uri?> { uri ->
++                it.leftAt(uri)
++                finisher.accept(uri)
++                requestCallback.onFinish()
++            }
++            saveScreenshotInBackground(screenshot, UUID.randomUUID(), left) {}
++            return
++        }
+         currentRequestCallbacks.add(requestCallback)
+ 
+         broadcastSender.sendBroadcast(
 diff --git a/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ScreenshotShelfViewBinder.kt b/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ScreenshotShelfViewBinder.kt
 index 8499653bf93e..8cc473a1ee58 100644
 --- a/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ScreenshotShelfViewBinder.kt
@@ -3278,7 +4125,7 @@ index 8499653bf93e..8cc473a1ee58 100644
          val visibleActions =
              actions.filter {
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
-index 90f9eeb1868e..36ededc182a9 100644
+index 90f9eeb1868e..7064224b7ed2 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 +++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 @@ -99,6 +99,7 @@ import com.android.keyguard.KeyguardUnfoldTransition;
@@ -3289,16 +4136,19 @@ index 90f9eeb1868e..36ededc182a9 100644
  import com.android.systemui.Dumpable;
  import com.android.systemui.Flags;
  import com.android.systemui.Gefingerpoken;
-@@ -1480,6 +1481,8 @@ public final class NotificationPanelViewController implements
+@@ -1480,6 +1481,11 @@ public final class NotificationPanelViewController implements
              }
              if (mFixedDuration != NO_FIXED_DURATION) {
                  animator.setDuration(mFixedDuration);
 +            } else if (AngelPanel.hidesNotices) {
-+                animator.setDuration(230);
++                animator.setDuration(expand ? 270 : AngelPanel.LEAVE);
++                animator.setInterpolator(expand
++                        ? new android.view.animation.DecelerateInterpolator(0.7f)
++                        : new android.view.animation.LinearInterpolator());
              }
  
              // Reset Predictive Back animation's transform after Shade is completely hidden.
-@@ -1594,6 +1597,10 @@ public final class NotificationPanelViewController implements
+@@ -1594,6 +1600,10 @@ public final class NotificationPanelViewController implements
      }
  
      private boolean shouldExpandWhenNotFlinging() {
@@ -3309,7 +4159,7 @@ index 90f9eeb1868e..36ededc182a9 100644
          if (getExpandedFraction() > 0.5f) {
              return true;
          }
-@@ -1832,6 +1839,9 @@ public final class NotificationPanelViewController implements
+@@ -1832,6 +1842,9 @@ public final class NotificationPanelViewController implements
  
      @VisibleForTesting
      boolean canCollapsePanelOnTouch() {
@@ -3319,7 +4169,7 @@ index 90f9eeb1868e..36ededc182a9 100644
          if (!mQsController.getExpanded() && mBarState == KEYGUARD) {
              return true;
          }
-@@ -1844,6 +1854,11 @@ public final class NotificationPanelViewController implements
+@@ -1844,6 +1857,11 @@ public final class NotificationPanelViewController implements
      }
  
      int getMaxPanelHeight() {
@@ -3331,7 +4181,7 @@ index 90f9eeb1868e..36ededc182a9 100644
          int min = mStatusBarMinHeight;
          if (!(mBarState == KEYGUARD)
                  && mNotificationStackScrollLayoutController.getNotGoneChildCount() == 0) {
-@@ -1913,6 +1928,10 @@ public final class NotificationPanelViewController implements
+@@ -1913,6 +1931,10 @@ public final class NotificationPanelViewController implements
              } else if (isKeyguardShowing()) {
                  // On Keyguard, interpolate the QS expansion linearly to the panel expansion
                  qsExpansionFraction = expandedHeight / (getMaxPanelHeight());
@@ -3342,7 +4192,7 @@ index 90f9eeb1868e..36ededc182a9 100644
              } else {
                  // In Shade, interpolate linearly such that QS is closed whenever panel height is
                  // minimum QS expansion + minStackHeight
-@@ -2137,6 +2156,7 @@ public final class NotificationPanelViewController implements
+@@ -2137,6 +2159,7 @@ public final class NotificationPanelViewController implements
  
      private void onTrackingStopped(boolean expand) {
          mShadeRepository.setLegacyShadeTracking(false);
@@ -3350,6 +4200,22 @@ index 90f9eeb1868e..36ededc182a9 100644
  
          updateExpansionAndVisibility();
          if (expand) {
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowControllerImpl.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowControllerImpl.java
+index 25f87803e40a..b4c32387c1b8 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowControllerImpl.java
++++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowControllerImpl.java
+@@ -527,7 +527,10 @@ public class NotificationShadeWindowControllerImpl
+         if (state.bouncerShowing
+                 || (state.isKeyguardShowingAndNotOccluded() && !dreamShowingAndRotationAllowed)
+                 || state.dozing) {
+-            if (shouldEnableKeyguardScreenRotation()) {
++            if (android.provider.Settings.Secure.getInt(
++                    mContext.getContentResolver(), "angel_home_ios", 0) == 1) {
++                mLpChanged.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
++            } else if (shouldEnableKeyguardScreenRotation()) {
+                 mLpChanged.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_USER;
+             } else {
+                 mLpChanged.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_NOSENSOR;
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowViewController.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowViewController.java
 index 0bdb74495ac6..0a85e0a9e4f9 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowViewController.java
@@ -3578,6 +4444,19 @@ index 65c933463bfc..ac1e89b2aaeb 100644
          return (state == StatusBarState.SHADE || state == StatusBarState.SHADE_LOCKED) &&
              !keyguardStateController.isKeyguardFadingAway
      }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/StatusBarIconView.java b/packages/SystemUI/src/com/android/systemui/statusbar/StatusBarIconView.java
+index cbf26cf75422..f4ee09a65bf4 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/StatusBarIconView.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/StatusBarIconView.java
+@@ -985,7 +985,7 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
+ 
+     @Override
+     public boolean isIconBlocked() {
+-        return mBlocked;
++        return mBlocked || com.android.systemui.angel.AngelPanel.hidesIcon(getContext(), mSlot);
+     }
+ 
+     public void setIncreasedSize(boolean increasedSize) {
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/chips/ui/compose/OngoingActivityChips.kt b/packages/SystemUI/src/com/android/systemui/statusbar/chips/ui/compose/OngoingActivityChips.kt
 index ddbb47938059..ae9947611729 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/chips/ui/compose/OngoingActivityChips.kt
@@ -3630,6 +4509,63 @@ index d051ec1bd400..a97237574646 100644
      override fun shouldInterceptTouch(): Boolean =
          Flags.statusBarScreenDecorTouchHandlingFix() && isVisible
  
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/domain/interactor/HeadsUpNotificationInteractor.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/domain/interactor/HeadsUpNotificationInteractor.kt
+index 4d2a1699028c..977ed7df1928 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/domain/interactor/HeadsUpNotificationInteractor.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/domain/interactor/HeadsUpNotificationInteractor.kt
+@@ -164,7 +164,8 @@ constructor(
+      */
+     val statusBarHeadsUpState: Flow<TopPinnedState> =
+         combine(topPinnedState, canShowHeadsUp) { topPinnedState, canShowHeadsUp ->
+-                if (canShowHeadsUp) {
++                // With the look of iOS the hour stays over the banner.
++                if (canShowHeadsUp && !com.android.systemui.angel.AngelPanel.isWorn()) {
+                     topPinnedState
+                 } else {
+                     TopPinnedState.NothingPinned
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/interruption/CommonVisualInterruptionSuppressors.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/interruption/CommonVisualInterruptionSuppressors.kt
+index 7313a4cfd6ae..25a4631a95b6 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/interruption/CommonVisualInterruptionSuppressors.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/interruption/CommonVisualInterruptionSuppressors.kt
+@@ -182,6 +182,29 @@ class PeekOldWhenSuppressor(private val systemClock: SystemClock) :
+         reason = "has old `when`",
+         uiEventId = HUN_SUPPRESSED_OLD_WHEN,
+     ) {
++    private val angelSeen = HashMap<String, LongArray>()
++
++    /**
++     * An app that has a new message posts again all of its conversations, and with the look of iOS
++     * the banner is only for the one that has something new.
++     */
++    private fun angelRepeats(entry: NotificationEntry): Boolean {
++        val notification = entry.sbn.notification
++        if (!com.android.systemui.angel.AngelPanel.isWorn()) return false
++        if (!entry.sbn.isGroup || notification.isGroupSummary) return false
++        val time = notification.getWhen()
++        val now = systemClock.currentTimeMillis()
++        val last = angelSeen[entry.key]
++        if (last == null || last[0] != time) {
++            if (angelSeen.size > 200) angelSeen.clear()
++            angelSeen[entry.key] = longArrayOf(time, now)
++        }
++        // What was already there when the phone started is not news either. This is asked more than
++        // once for each notification, so the answer has to be the same for a while.
++        return time < now - android.os.SystemClock.elapsedRealtime() ||
++            now - (angelSeen[entry.key]?.get(1) ?: now) > 3000
++    }
++
+     private fun whenAge(entry: NotificationEntry) =
+         systemClock.currentTimeMillis() - entry.sbn.notification.getWhen()
+ 
+@@ -196,6 +219,8 @@ class PeekOldWhenSuppressor(private val systemClock: SystemClock) :
+                 entry.sbn.notification.isForegroundService ||
+                 entry.sbn.notification.isUserInitiatedJob -> false
+ 
++            angelRepeats(entry) -> true
++
+             // Otherwise, check if the HUN's "when" is too old.
+             else -> whenAge(entry) >= MAX_HUN_WHEN_AGE_MS
+         }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayoutController.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayoutController.java
 index f65c4fdebb24..ad844bf8cde2 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayoutController.java
@@ -3681,7 +4617,7 @@ index bbe51fca6665..c0640f6ea20b 100644
  
          boolean hideForBypass =
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
-index 433bccf4c010..472d512004bb 100644
+index 433bccf4c010..db88e1cb4e40 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 @@ -57,6 +57,7 @@ import com.android.keyguard.KeyguardUpdateMonitor;
@@ -3704,7 +4640,15 @@ index 433bccf4c010..472d512004bb 100644
                  mInFrontAlpha = alphas.getFrontAlpha();
                  mScrimInFront.setViewAlpha(mInFrontAlpha);
  
-@@ -661,6 +665,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -461,6 +465,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+         updateThemeColors();
+         mNotificationsScrim.setScrimName(getScrimName(mNotificationsScrim));
+         mScrimBehind.setScrimName(getScrimName(mScrimBehind));
++        AngelPanel.onDark = this::applyAndDispatchState;
+         mScrimInFront.setScrimName(getScrimName(mScrimInFront));
+ 
+         behindScrim.enableBottomEdgeConcave(mClipsQsScrim);
+@@ -661,6 +666,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
          }
          mCallback = callback;
  
@@ -3713,14 +4657,14 @@ index 433bccf4c010..472d512004bb 100644
          state.prepare(oldState);
          mScreenBlankingCallbackCalled = false;
          mAnimationDelay = 0;
-@@ -1086,6 +1092,20 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -1086,6 +1093,20 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                                          mPanelExpansionFraction);
                      }
                  }
 +                if (AngelPanel.hidesNotices) {
 +                    mNotificationsAlpha = 0;
 +                    // It gets dark with the grid and not with the finger.
-+                    float reach = AngelPanel.getReach();
++                    float reach = AngelPanel.getDark();
 +                    mBehindAlpha = Math.min(1, AngelPanel.getVeil()
 +                            * (Flags.notificationShadeBlur() && isBlurCurrentlySupported()
 +                                    ? mState.getBehindAlpha() * reach
@@ -3734,7 +4678,7 @@ index 433bccf4c010..472d512004bb 100644
                  mBehindTint = mState.getBehindTint();
                  mInFrontAlpha = 0;
              }
-@@ -1342,8 +1362,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -1342,8 +1363,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
          }
  
          setScrimAlpha(mScrimInFront, mInFrontAlpha);
@@ -3745,7 +4689,7 @@ index 433bccf4c010..472d512004bb 100644
  
          // The animation could have all already finished, let's call onFinished just in case
          onFinished(mState);
-@@ -1480,6 +1500,15 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -1480,6 +1501,15 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
      }
  
      private float getCurrentScrimAlpha(View scrim) {
@@ -3782,11 +4726,32 @@ index 7366cbce9081..d1d0ce95969c 100644
          }
  
          /**
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/domain/interactor/StatusBarVisibilityInteractor.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/domain/interactor/StatusBarVisibilityInteractor.kt
+index 396476ca5459..8e6edcc739b2 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/domain/interactor/StatusBarVisibilityInteractor.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/domain/interactor/StatusBarVisibilityInteractor.kt
+@@ -101,7 +101,7 @@ constructor(
+         // being dragged on (b/412820391), but otherwise hide it so that the status bar doesn't draw
+         // while it can't be seen. See b/394257529#comment24.
+         shadeInteractor.anyExpansion
+-            .map { it >= 0.4 }
++            .map { it >= 0.4 && !com.android.systemui.angel.AngelPanel.isGoing }
+             .distinctUntilChanged()
+             .logDiffsForTable(
+                 tableLogBuffer = tableLogger,
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/binder/HomeStatusBarViewBinder.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/binder/HomeStatusBarViewBinder.kt
-index dc70408bf5b6..3773cbf651c0 100644
+index dc70408bf5b6..28e690bee63c 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/binder/HomeStatusBarViewBinder.kt
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/binder/HomeStatusBarViewBinder.kt
-@@ -352,7 +352,14 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
+@@ -31,6 +31,7 @@ import androidx.core.view.isVisible
+ import androidx.lifecycle.Lifecycle
+ import androidx.lifecycle.repeatOnLifecycle
+ import com.android.app.animation.Interpolators
++import com.android.systemui.angel.AngelPanel
+ import com.android.systemui.clock.ClockModernization
+ import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.PerDisplaySingleton
+ import com.android.systemui.lifecycle.repeatWhenAttached
+@@ -352,7 +353,14 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
  
                  launch {
                      viewModel.isNotificationIconContainerVisible.collect {
@@ -3802,8 +4767,20 @@ index dc70408bf5b6..3773cbf651c0 100644
                      }
                  }
  
+@@ -515,9 +523,9 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
+         }
+         animate()
+             .alpha(1f)
+-            .setDuration(FADE_IN_DURATION.toLong())
++            .setDuration(if (AngelPanel.hidesPlayer(context)) 110L else FADE_IN_DURATION.toLong())
+             .setInterpolator(Interpolators.ALPHA_IN)
+-            .setStartDelay(FADE_IN_DELAY.toLong())
++            .setStartDelay(if (AngelPanel.hidesPlayer(context)) 0L else FADE_IN_DELAY.toLong())
+             // We need to clean up any pending end action from animateHide if we call both hide and
+             // show in the same frame before the animation actually gets started.
+             // cancel() doesn't really remove the end action.
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java b/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
-index 0922292e6fe5..9bd339aa72f3 100644
+index 0922292e6fe5..72eb46b58514 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
 @@ -26,6 +26,7 @@ import android.content.res.Configuration;
@@ -3843,20 +4820,21 @@ index 0922292e6fe5..9bd339aa72f3 100644
      private final UserTracker.Callback mUserChangedCallback =
              new UserTracker.Callback() {
                  @Override
-@@ -158,6 +167,12 @@ public class Clock extends TextView implements
-         setIncludeFontPadding(false);
-     }
+@@ -156,6 +165,13 @@ public class Clock extends TextView implements
+                 ActivityInfo.CONFIG_FONT_SCALE | ActivityInfo.CONFIG_DENSITY);
  
+         setIncludeFontPadding(false);
++        com.android.systemui.angel.AngelMoon.follow(this);
++    }
++
 +    @Override
 +    public void setTypeface(Typeface typeface) {
 +        mStockTypeface = typeface;
 +        super.setTypeface(AngelLook.clockTypeface(getContext(), typeface));
-+    }
-+
+     }
+ 
      @Override
-     public Parcelable onSaveInstanceState() {
-         Bundle bundle = new Bundle();
-@@ -212,6 +227,8 @@ public class Clock extends TextView implements
+@@ -212,6 +228,8 @@ public class Clock extends TextView implements
                      false, mContentObserver);
              mUserTracker.addCallback(mUserChangedCallback, mContext.getMainExecutor());
              mCurrentUserId = mUserTracker.getUserId();
@@ -3865,7 +4843,7 @@ index 0922292e6fe5..9bd339aa72f3 100644
          }
  
          // The time zone may have changed while the receiver wasn't registered, so update the Time
-@@ -241,6 +258,7 @@ public class Clock extends TextView implements
+@@ -241,6 +259,7 @@ public class Clock extends TextView implements
              mContext.getContentResolver().unregisterContentObserver(mContentObserver);
              Dependency.get(TunerService.class).removeTunable(this);
              mUserTracker.removeCallback(mUserChangedCallback);
@@ -4004,6 +4982,29 @@ index 79c43ad4094d..1407c77129c8 100644
          else emptyList()
  
      private val glanceableHubBlurRadiusFlows =
+diff --git a/services/core/java/com/android/server/audio/AudioService.java b/services/core/java/com/android/server/audio/AudioService.java
+index 6a5b5c12d5db..e33091d3c69c 100644
+--- a/services/core/java/com/android/server/audio/AudioService.java
++++ b/services/core/java/com/android/server/audio/AudioService.java
+@@ -8724,6 +8724,18 @@ public class AudioService extends IAudioService.Stub
+     }
+ 
+     private int getActiveStreamType(int suggestedStreamType) {
++        final int stream = getActiveStreamTypeInner(suggestedStreamType);
++        if (stream == DEFAULT_VOL_STREAM_NO_PLAYBACK
++                && suggestedStreamType == AudioManager.USE_DEFAULT_STREAM_TYPE
++                && !mAudioSystem.isStreamActive(AudioSystem.STREAM_MUSIC, 0)
++                && android.provider.Settings.Secure.getInt(
++                        mContentResolver, "angel_ring_buttons", 0) == 1) {
++            return AudioSystem.STREAM_RING;
++        }
++        return stream;
++    }
++
++    private int getActiveStreamTypeInner(int suggestedStreamType) {
+         if (mIsSingleVolume
+                 && suggestedStreamType == AudioManager.USE_DEFAULT_STREAM_TYPE) {
+             return AudioSystem.STREAM_MUSIC;
 diff --git a/services/core/java/com/android/server/graphics/fonts/AngelSystemFont.java b/services/core/java/com/android/server/graphics/fonts/AngelSystemFont.java
 new file mode 100644
 index 000000000000..fb4dbef47f4b

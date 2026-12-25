@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0
+     Written by icons/generate.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="18">
+        <path android:pathData="M22,12 L42,12 L54,24 L54,56 C54,58.6 52.6,60 50,60 L22,60 C19.4,60 18,58.6 18,56 L18,16 C18,13.4 19.4,12 22,12 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="36" android:startY="12" android:endX="36" android:endY="60">
+                    <item android:offset="0" android:color="#FFFFFFFF" />
+                    <item android:offset="1" android:color="#FFE2EDFF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M29.4,30.4 L42.6,30.4 C45.03,30.4 47,32.37 47,34.8 L47,47.2 C47,49.63 45.03,51.6 42.6,51.6 L29.4,51.6 C26.97,51.6 25,49.63 25,47.2 L25,34.8 C25,32.37 26.97,30.4 29.4,30.4 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="36" android:startY="30" android:endX="36" android:endY="52">
+                    <item android:offset="0" android:color="#FFFFE08A" />
+                    <item android:offset="1" android:color="#FFE9B44A" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#FF9A6B12" android:fillAlpha="0.55" android:pathData="M35.4,30.4 L36.6,30.4 L36.6,51.6 L35.4,51.6 Z M25,37 L47,37 L47,38.2 L25,38.2 Z M25,43.8 L47,43.8 L47,45 L25,45 Z" />
+    </group>
+</vector>

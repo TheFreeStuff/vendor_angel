@@ -1,9 +1,73 @@
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index c2d1927fe..562fb2a71 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -94,8 +94,14 @@
+             android:excludeFromRecents="true"
+             android:label="@string/settings"
+             android:parentActivityName=".DeskClock"
++            android:exported="true"
+             android:taskAffinity=""
+-            android:theme="@style/Theme.DeskClock.Settings" />
++            android:theme="@style/Theme.DeskClock.Settings">
++            <intent-filter>
++                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
++                <category android:name="android.intent.category.DEFAULT" />
++            </intent-filter>
++        </activity>
+ 
+         <activity
+             android:name=".HandleShortcuts"
+diff --git a/res/drawable/angel_tab_alarm.xml b/res/drawable/angel_tab_alarm.xml
+new file mode 100644
+index 000000000..7c48a1485
+--- /dev/null
++++ b/res/drawable/angel_tab_alarm.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M3.30,12.8a8.7,8.7 0 1,0 17.40,0a8.7,8.7 0 1,0 -17.40,0zM11.2,7.4a0.8,0.8 0 0,1 1.6,0V13.6H7.9a0.8,0.8 0 0,1 0,-1.6H11.2z"/><path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M2.2,7.9a3.6,3.6 0 0,1 5.4,-4.7z"/><path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M21.8,7.9a3.6,3.6 0 0,0 -5.4,-4.7z"/><path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M6.3,19.6L4.6,21.5M17.7,19.6L19.4,21.5"/>
++</vector>
+diff --git a/res/drawable/angel_tab_timer.xml b/res/drawable/angel_tab_timer.xml
+new file mode 100644
+index 000000000..d367cd7ee
+--- /dev/null
++++ b/res/drawable/angel_tab_timer.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,3.4a8.9,8.9 0 1,1 -7.6,4.3"/><path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,3.4V6.6"/><path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M7.2,7.4L12.4,12.6"/><path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M10.90,12.5a1.4,1.4 0 1,0 2.80,0a1.4,1.4 0 1,0 -2.80,0z"/>
++</vector>
+diff --git a/res/drawable/angel_tab_watch.xml b/res/drawable/angel_tab_watch.xml
+new file mode 100644
+index 000000000..4396f311e
+--- /dev/null
++++ b/res/drawable/angel_tab_watch.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M3.40,13.4a8.6,8.6 0 1,0 17.20,0a8.6,8.6 0 1,0 -17.20,0zM11.2,8.2a0.8,0.8 0 0,1 1.6,0V12.1a1.5,1.5 0 1,1 -1.6,0z"/><path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M10.3,2.5H13.7M12,2.9V4.6M18.7,5.4L20.2,6.9"/>
++</vector>
+diff --git a/res/drawable/angel_tab_world.xml b/res/drawable/angel_tab_world.xml
+new file mode 100644
+index 000000000..d8658142d
+--- /dev/null
++++ b/res/drawable/angel_tab_world.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M2.60,12a9.4,9.4 0 1,0 18.80,0a9.4,9.4 0 1,0 -18.80,0z"/><path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,2.6C7,7 7,17 12,21.4C17,17 17,7 12,2.6zM12,2.6V21.4M2.6,12H21.4M4.4,6.9C8.6,9 15.4,9 19.6,6.9M4.4,17.1C8.6,15 15.4,15 19.6,17.1"/>
++</vector>
 diff --git a/res/values-es/angel_strings.xml b/res/values-es/angel_strings.xml
 new file mode 100644
-index 000000000..2a2d5670a
+index 000000000..e86b8b3ad
 --- /dev/null
 +++ b/res/values-es/angel_strings.xml
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,56 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
 +<resources>
@@ -45,13 +109,27 @@ index 000000000..2a2d5670a
 +    <string name="angel_yesterday">Ayer</string>
 +    <string name="angel_hours_apart">%s H</string>
 +    <string name="angel_no_cities">No hay relojes</string>
++    <string name="angel_edit">Editar</string>
++    <string name="angel_sleep_wake">Sueño | Despertar</string>
++    <string name="angel_other">Otras</string>
++    <string name="angel_change">Cambiar</string>
++    <string name="angel_no_alarm">Sin alarma</string>
++    <string name="angel_tomorrow_morning">Mañana por la mañana</string>
++    <string name="angel_change_wake">Cambiar despertar</string>
++    <string name="angel_bedtime">Hora de dormir</string>
++    <string name="angel_wake_up">Despertar</string>
++    <string name="angel_wake_no_alarm">Despertar - Sin alarma</string>
++    <string name="angel_tonight">Esta noche</string>
++    <string name="angel_goal_met">Este horario cumple tu objetivo de sueño.</string>
++    <string name="angel_goal_missed">Este horario no cumple tu objetivo de sueño.</string>
++    <string name="angel_alarm_options">Opciones de la alarma</string>
 +</resources>
 diff --git a/res/values/angel_strings.xml b/res/values/angel_strings.xml
 new file mode 100644
-index 000000000..ab21d8bee
+index 000000000..dac0db146
 --- /dev/null
 +++ b/res/values/angel_strings.xml
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,56 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
 +<resources>
@@ -93,12 +171,32 @@ index 000000000..ab21d8bee
 +    <string name="angel_yesterday">Yesterday</string>
 +    <string name="angel_hours_apart">%sHRS</string>
 +    <string name="angel_no_cities">No World Clocks</string>
++    <string name="angel_edit">Edit</string>
++    <string name="angel_sleep_wake">Sleep | Wake Up</string>
++    <string name="angel_other">Other</string>
++    <string name="angel_change">Change</string>
++    <string name="angel_no_alarm">No Alarm</string>
++    <string name="angel_tomorrow_morning">Tomorrow Morning</string>
++    <string name="angel_change_wake">Change Wake Up</string>
++    <string name="angel_bedtime">Bedtime</string>
++    <string name="angel_wake_up">Wake Up</string>
++    <string name="angel_wake_no_alarm">Wake Up - No Alarm</string>
++    <string name="angel_tonight">Tonight</string>
++    <string name="angel_goal_met">This schedule meets your sleep goal.</string>
++    <string name="angel_goal_missed">This schedule does not meet your sleep goal.</string>
++    <string name="angel_alarm_options">Alarm Options</string>
 +</resources>
 diff --git a/src/com/android/deskclock/AlarmClockFragment.java b/src/com/android/deskclock/AlarmClockFragment.java
-index fcb74854e..f533b5ead 100644
+index fcb74854e..91c048152 100644
 --- a/src/com/android/deskclock/AlarmClockFragment.java
 +++ b/src/com/android/deskclock/AlarmClockFragment.java
-@@ -181,6 +181,12 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -176,11 +176,17 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+         final ScrollPositionWatcher scrollPositionWatcher = new ScrollPositionWatcher();
+         mRecyclerView.addOnLayoutChangeListener(scrollPositionWatcher);
+         mRecyclerView.addOnScrollListener(scrollPositionWatcher);
+-        mRecyclerView.setAdapter(mItemAdapter);
++        mRecyclerView.setAdapter(AngelSleep.before(getActivity(), mItemAdapter, mAlarmUpdateHandler));
+         final ItemAnimator itemAnimator = new ItemAnimator();
          itemAnimator.setChangeDuration(150L);
          itemAnimator.setMoveDuration(150L);
          mRecyclerView.setItemAnimator(itemAnimator);
@@ -111,18 +209,51 @@ index fcb74854e..f533b5ead 100644
          return v;
      }
  
-@@ -365,7 +371,9 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -285,15 +291,19 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+ 
+     @Override
+     public void onLoadFinished(@NonNull Loader<Cursor> cursorLoader, Cursor data) {
++        if (getActivity() == null) return;
+         final List<AlarmItemHolder> itemHolders = new ArrayList<>(data.getCount());
++        AngelSleep.forget();
+         for (data.moveToFirst(); !data.isAfterLast(); data.moveToNext()) {
+             final Alarm alarm = new Alarm(data);
++            if (AngelSleep.takes(getActivity(), alarm)) continue;
+             final AlarmInstance alarmInstance = alarm.canPreemptivelyDismiss()
+                     ? new AlarmInstance(data, true /* joinedTable */) : null;
+             final AlarmItemHolder itemHolder =
+                     new AlarmItemHolder(alarm, alarmInstance, mAlarmTimeClickHandler);
+             itemHolders.add(itemHolder);
+         }
++        AngelSleep.tell();
+         setAdapterItems(itemHolders, SystemClock.elapsedRealtime());
+     }
+ 
+@@ -324,7 +334,9 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+ 
+             // Show or hide the empty view as appropriate.
+             final boolean noAlarms = items.isEmpty();
+-            mEmptyViewController.setEmpty(noAlarms);
++            // With the hours of sleep the list is never empty.
++            mEmptyViewController.setEmpty(
++                    noAlarms && !AngelTabs.isOn(mRecyclerView.getContext()));
+             if (noAlarms) {
+                 // Ensure the drop shadow is hidden when no alarms exist.
+                 setTabScrolledToTop(true);
+@@ -365,8 +377,10 @@ public final class AlarmClockFragment extends DeskClockFragment implements
          }
  
          if (alarmPosition >= 0) {
 -            mItemAdapter.findItemById(alarmId).expand();
+-            smoothScrollTo(alarmPosition);
 +            if (!AngelTabs.isOn(mRecyclerView.getContext())) {
 +                mItemAdapter.findItemById(alarmId).expand();
 +            }
-             smoothScrollTo(alarmPosition);
++            smoothScrollTo(alarmPosition + (AngelTabs.isOn(mRecyclerView.getContext()) ? 1 : 0));
          } else {
              // Trying to display a deleted alarm should only happen from a missed notification for
-@@ -411,6 +419,7 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+             // an alarm that has been marked deleted after use.
+@@ -411,6 +425,7 @@ public final class AlarmClockFragment extends DeskClockFragment implements
      private void startCreatingAlarm() {
          // Clear the currently selected alarm.
          mAlarmTimeClickHandler.setSelectedAlarm(null);
@@ -132,10 +263,10 @@ index fcb74854e..f533b5ead 100644
  
 diff --git a/src/com/android/deskclock/AngelAlarm.java b/src/com/android/deskclock/AngelAlarm.java
 new file mode 100644
-index 000000000..adc939aa5
+index 000000000..7673fe6a8
 --- /dev/null
 +++ b/src/com/android/deskclock/AngelAlarm.java
-@@ -0,0 +1,558 @@
+@@ -0,0 +1,575 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -234,6 +365,10 @@ index 000000000..adc939aa5
 +        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
 +        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
 +        window.setNavigationBarContrastEnforced(false);
++        window.setDecorFitsSystemWindows(false);
++        window.setNavigationBarColor(Color.TRANSPARENT);
++        window.setStatusBarColor(Color.TRANSPARENT);
++        window.getAttributes().setFitInsetsTypes(0);
 +
 +        mSheet = new LinearLayout(context);
 +        mSheet.setOrientation(LinearLayout.VERTICAL);
@@ -308,6 +443,7 @@ index 000000000..adc939aa5
 +            last.addView(delete, AngelParts.across(dp(context, 52)));
 +            page.addView(last);
 +        }
++        page.setPadding(0, 0, 0, dp(context, 48));
 +        final ScrollView scroll = new ScrollView(context);
 +        scroll.setVerticalScrollBarEnabled(false);
 +        scroll.addView(page);
@@ -316,7 +452,7 @@ index 000000000..adc939aa5
 +        final FrameLayout all = new FrameLayout(context);
 +        all.setOnClickListener(v -> leave());
 +        final FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-1, -1);
-+        at.topMargin = dp(context, 62);
++        at.topMargin = dp(context, 51);
 +        all.addView(mSheet, at);
 +        setContentView(all);
 +
@@ -600,16 +736,27 @@ index 000000000..adc939aa5
 +    }
 +
 +    /** The round buttons of the bar: a cross or an arrow, and a tick on orange. */
-+    private static final class Mark extends View {
++    static final class Mark extends View {
 +        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 +        private final Path mPath = new Path();
 +        private final boolean mTick;
 +        private boolean mBack;
++        private boolean mReady = true;
 +
 +        Mark(Context context, boolean tick) {
 +            super(context);
 +            mTick = tick;
 +            setClickable(true);
++        }
++
++        /** While nothing has changed the tick is grey. */
++        void setReady(boolean ready) {
++            mReady = ready;
++            invalidate();
++        }
++
++        boolean isReady() {
++            return mReady;
 +        }
 +
 +        void setBack(boolean back) {
@@ -631,7 +778,8 @@ index 000000000..adc939aa5
 +            final float x = getWidth() / 2f;
 +            final float y = getHeight() / 2f;
 +            mPaint.setStyle(Paint.Style.FILL);
-+            mPaint.setColor(mTick ? ORANGE : dark ? 0xFF323235 : Color.WHITE);
++            mPaint.setColor(mTick ? mReady ? ORANGE : dark ? 0xFF48484A : 0xFFC7C7CC
++                    : dark ? 0xFF323235 : Color.WHITE);
 +            canvas.drawCircle(x, y, x, mPaint);
 +            mPaint.setStyle(Paint.Style.STROKE);
 +            mPaint.setStrokeCap(Paint.Cap.ROUND);
@@ -696,10 +844,10 @@ index 000000000..adc939aa5
 +}
 diff --git a/src/com/android/deskclock/AngelClock.java b/src/com/android/deskclock/AngelClock.java
 new file mode 100644
-index 000000000..90d1f7910
+index 000000000..4d958c4f2
 --- /dev/null
 +++ b/src/com/android/deskclock/AngelClock.java
-@@ -0,0 +1,288 @@
+@@ -0,0 +1,389 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -759,10 +907,10 @@ index 000000000..90d1f7910
 +        final int[] order = {R.id.page_clock, R.id.page_alarm, R.id.page_stopwatch,
 +                R.id.page_timer};
 +        final CharSequence[] words = new CharSequence[order.length];
-+        final Drawable[] icons = new Drawable[order.length];
++        final int[] icons = {R.drawable.angel_tab_world, R.drawable.angel_tab_alarm,
++                R.drawable.angel_tab_watch, R.drawable.angel_tab_timer};
 +        for (int i = 0; i < order.length; i++) {
 +            words[i] = menu.findItem(order[i]).getTitle();
-+            icons[i] = menu.findItem(order[i]).getIcon();
 +        }
 +        menu.clear();
 +        for (int i = 0; i < order.length; i++) {
@@ -804,8 +952,44 @@ index 000000000..90d1f7910
 +        final int side = dp(activity, 44);
 +        final Toolbar.LayoutParams at =
 +                new Toolbar.LayoutParams(side, side, Gravity.END | Gravity.CENTER_VERTICAL);
-+        at.setMarginEnd(dp(activity, 16));
++        at.setMarginEnd(dp(activity, 20));
 +        toolbar.addView(plus, at);
++
++        // The name of the page is under the buttons, as big as before.
++        final ViewGroup column = (ViewGroup) toolbar.getParent();
++        ((ViewGroup) title.getParent()).removeView(title);
++        title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
++        title.setPaddingRelative(dp(activity, 20), 0, dp(activity, 20), 0);
++        final com.google.android.material.appbar.AppBarLayout.LayoutParams under =
++                new com.google.android.material.appbar.AppBarLayout.LayoutParams(
++                        ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 52));
++        under.setScrollFlags(0);
++        column.addView(title, column.indexOfChild(toolbar) + 1, under);
++
++        final android.widget.FrameLayout edit = new android.widget.FrameLayout(activity);
++        final TextView word = new TextView(activity);
++        word.setText(R.string.angel_edit);
++        word.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
++        word.setTypeface(Typeface.create(Typeface.DEFAULT, 500, false));
++        word.setTextColor(ink(activity));
++        word.setGravity(Gravity.CENTER);
++        word.setPadding(dp(activity, 16), 0, dp(activity, 16), 0);
++        edit.addView(word, new android.widget.FrameLayout.LayoutParams(-2, -1));
++        final ImageView done = new ImageView(activity);
++        done.setImageDrawable(new Tick(dp(activity, 2.4f)));
++        done.setVisibility(View.GONE);
++        edit.addView(done, new android.widget.FrameLayout.LayoutParams(side, side));
++        final GradientDrawable capsule = new GradientDrawable();
++        capsule.setCornerRadius(side / 2f);
++        edit.setBackground(capsule);
++        edit.setOnClickListener(v -> AngelErase.edit(!AngelErase.isEditing()));
++        // Next to the other one, before it.
++        final Toolbar.LayoutParams start =
++                new Toolbar.LayoutParams(-2, side, Gravity.END | Gravity.CENTER_VERTICAL);
++        start.setMarginEnd(dp(activity, 12));
++        toolbar.addView(edit, start);
++        final int[] last = {-1};
++        final UiDataModel.Tab[] where = {null};
 +
 +        // It adds from above, and the pages that have more buttons bring their own.
 +        fab.getViewTreeObserver().addOnPreDrawListener(() -> {
@@ -815,7 +999,30 @@ index 000000000..90d1f7910
 +                    || timers != null && timers.adds();
 +            show((View) fab.getParent(), false);
 +            show(plus, adds);
-+            show(title, tab != UiDataModel.Tab.STOPWATCH);
++            final int named = tab != UiDataModel.Tab.STOPWATCH ? View.VISIBLE : View.GONE;
++            if (title.getVisibility() != named) title.setVisibility(named);
++            if (where[0] != tab) {
++                where[0] = tab;
++                AngelErase.edit(false);
++            }
++            final boolean edits = (tab == UiDataModel.Tab.ALARMS || tab == UiDataModel.Tab.CLOCKS)
++                    && AngelErase.has(toolbar)
++                    || tab == UiDataModel.Tab.TIMERS && timers != null && timers.edits();
++            if (!edits) AngelErase.edit(false);
++            show(edit, edits);
++            final int now = AngelErase.isEditing() ? 1 : 0;
++            if (last[0] != now) {
++                last[0] = now;
++                if (timers != null) timers.edit(now == 1);
++                word.setVisibility(now == 1 ? View.GONE : View.VISIBLE);
++                done.setVisibility(now == 1 ? View.VISIBLE : View.GONE);
++                edit.setContentDescription(activity.getText(
++                        now == 1 ? android.R.string.ok : R.string.angel_edit));
++                capsule.setColor(now == 1 ? dark ? ORANGE_DARK : ORANGE
++                        : dark ? 0xFF1F1F22 : 0xFFF7F7F9);
++                capsule.setStroke(Math.max(1, dp(activity, 0.7f)),
++                        dark ? 0x30FFFFFF : 0x14000000);
++            }
 +            final CharSequence what = tab == UiDataModel.Tab.TIMERS
 +                    ? activity.getText(R.string.timer_add_timer) : fab.getContentDescription();
 +            if (!android.text.TextUtils.equals(plus.getContentDescription(), what)) {
@@ -846,8 +1053,44 @@ index 000000000..90d1f7910
 +        activity.getWindow().setNavigationBarContrastEnforced(false);
 +    }
 +
++    /** The sign of what is finished. */
++    private static final class Tick extends android.graphics.drawable.Drawable {
++        private final android.graphics.Paint mPaint =
++                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
++
++        Tick(float thick) {
++            mPaint.setColor(Color.WHITE);
++            mPaint.setStyle(android.graphics.Paint.Style.STROKE);
++            mPaint.setStrokeWidth(thick);
++            mPaint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
++            mPaint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
++        }
++
++        @Override
++        public void draw(android.graphics.Canvas canvas) {
++            final float side = getBounds().width();
++            final android.graphics.Path path = new android.graphics.Path();
++            path.moveTo(side * 0.33f, side * 0.52f);
++            path.lineTo(side * 0.45f, side * 0.65f);
++            path.lineTo(side * 0.67f, side * 0.36f);
++            canvas.drawPath(path, mPaint);
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(android.graphics.ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return android.graphics.PixelFormat.TRANSLUCENT;
++        }
++    }
++
 +    private static void show(View view, boolean shown) {
-+        final int seen = shown ? View.VISIBLE : View.INVISIBLE;
++        final int seen = shown ? View.VISIBLE
++                : view.getParent() instanceof Toolbar ? View.GONE : View.INVISIBLE;
 +        if (view.getVisibility() != seen) view.setVisibility(seen);
 +    }
 +
@@ -913,7 +1156,13 @@ index 000000000..90d1f7910
 +        arrow.setAlpha(0f);
 +        arrow.getLayoutParams().width = 1;
 +
-+        clock.setTypeface(Typeface.create(Typeface.DEFAULT, 300, false));
++        clock.setTypeface(Typeface.create(Typeface.DEFAULT, 400, false));
++        clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 45);
++        if (clock instanceof com.android.deskclock.widget.TextTime) {
++            // The half of the day is as tall as the hour, and has no air before it.
++            final android.text.SpannableString hour = new android.text.SpannableString("h:mma");
++            ((com.android.deskclock.widget.TextTime) clock).setFormat12Hour(hour);
++        }
 +        clock.setIncludeFontPadding(false);
 +        final ConstraintLayout.LayoutParams top =
 +                (ConstraintLayout.LayoutParams) clock.getLayoutParams();
@@ -921,7 +1170,7 @@ index 000000000..90d1f7910
 +        top.topToTop = ConstraintLayout.LayoutParams.PARENT_ID;
 +        start(top);
 +
-+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
++        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
 +        label.setTextColor(ink(context));
 +        label.setPadding(0, 0, 0, 0);
 +        final ConstraintLayout.LayoutParams under =
@@ -939,7 +1188,7 @@ index 000000000..90d1f7910
 +        start(last);
 +        final View words = ((ViewGroup) days).getChildAt(0);
 +        words.setPadding(0, 0, 0, 0);
-+        ((TextView) words).setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
++        ((TextView) words).setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
 +        ((TextView) words).setTextColor(ink(context));
 +
 +        final ConstraintLayout.LayoutParams middle =
@@ -988,12 +1237,250 @@ index 000000000..90d1f7910
 +        }
 +    }
 +}
+diff --git a/src/com/android/deskclock/AngelErase.java b/src/com/android/deskclock/AngelErase.java
+new file mode 100644
+index 000000000..713c0e06f
+--- /dev/null
++++ b/src/com/android/deskclock/AngelErase.java
+@@ -0,0 +1,232 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.deskclock;
++
++import android.animation.ValueAnimator;
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Typeface;
++import android.view.MotionEvent;
++import android.view.View;
++
++import androidx.annotation.NonNull;
++import androidx.recyclerview.widget.RecyclerView;
++
++import java.lang.ref.WeakReference;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.function.IntConsumer;
++
++/**
++ * What "Edit" does to a list: the rows make room for a red disc each, and touching it uncovers the
++ * word that deletes the row.
++ */
++final class AngelErase extends RecyclerView.ItemDecoration
++        implements RecyclerView.OnItemTouchListener {
++    private static final List<WeakReference<AngelErase>> ALL = new ArrayList<>();
++    private static boolean sEditing;
++
++    private final RecyclerView mList;
++    private final IntConsumer mDelete;
++    private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final float mRoom;
++    private final float mGap;
++    private final float mWide;
++    private final String mWord;
++    private ValueAnimator mGoing;
++    /** How far the discs are in, and how far the word of {@link #mOpenRow}. */
++    private float mIn;
++    private float mOut;
++    private View mOpenRow;
++    private boolean mMine;
++
++    static void on(RecyclerView list, IntConsumer delete) {
++        final AngelErase erase = new AngelErase(list, delete);
++        list.addItemDecoration(erase);
++        list.addOnItemTouchListener(erase);
++        ALL.removeIf(it -> it.get() == null);
++        ALL.add(new WeakReference<>(erase));
++    }
++
++    static boolean isEditing() {
++        return sEditing;
++    }
++
++    static void edit(boolean editing) {
++        if (sEditing == editing) return;
++        sEditing = editing;
++        for (WeakReference<AngelErase> it : ALL) {
++            if (it.get() != null) it.get().turn(editing);
++        }
++    }
++
++    /** Whether any of the lists has something to delete. */
++    static boolean has(View page) {
++        for (WeakReference<AngelErase> it : ALL) {
++            final AngelErase erase = it.get();
++            if (erase == null || !erase.mList.isShown()
++                    || erase.mList.getRootView() != page.getRootView()) {
++                continue;
++            }
++            for (int i = 0; i < erase.mList.getChildCount(); i++) {
++                if (!AngelSleep.isFixed(erase.mList.getChildAt(i))) return true;
++            }
++        }
++        return false;
++    }
++
++    private AngelErase(RecyclerView list, IntConsumer delete) {
++        mList = list;
++        mDelete = delete;
++        final Context context = list.getContext();
++        mRoom = AngelParts.dp(context, 38);
++        mGap = AngelParts.dp(context, 8);
++        mWide = AngelParts.dp(context, 92);
++        mWord = context.getString(R.string.angel_delete);
++        mPaint.setTypeface(Typeface.create(Typeface.DEFAULT, 500, false));
++        mPaint.setTextSize(AngelParts.dp(context, 16));
++        mPaint.setTextAlign(Paint.Align.CENTER);
++        if (sEditing) mIn = 1;
++    }
++
++    private void turn(boolean editing) {
++        if (mGoing != null) mGoing.cancel();
++        final float in = mIn;
++        final float out = mOut;
++        mGoing = ValueAnimator.ofFloat(0, 1);
++        mGoing.setDuration(320);
++        mGoing.setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0.9f, 0.2f, 1));
++        mGoing.addUpdateListener(it -> {
++            final float at = (float) it.getAnimatedValue();
++            mIn = in + ((editing ? 1 : 0) - in) * at;
++            mOut = out * (1 - at);
++            place();
++        });
++        mGoing.start();
++    }
++
++    private void open(View row) {
++        if (mGoing != null) mGoing.cancel();
++        final float from = row == null ? mOut : 0;
++        final float to = row == null ? 0 : 1;
++        if (row != null) mOpenRow = row;
++        mGoing = ValueAnimator.ofFloat(from, to);
++        mGoing.setDuration(300);
++        mGoing.setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0.9f, 0.2f, 1));
++        mGoing.addUpdateListener(it -> {
++            mOut = (float) it.getAnimatedValue();
++            if (mOut == 0) {
++                place();
++                mOpenRow = null;
++            }
++            place();
++        });
++        mGoing.start();
++    }
++
++    private float away(View row) {
++        if (AngelSleep.isFixed(row)) return 0;
++        return mIn * mRoom - (row == mOpenRow ? mOut * (mWide + mGap) : 0);
++    }
++
++    private void place() {
++        for (int i = 0; i < mList.getChildCount(); i++) {
++            final View row = mList.getChildAt(i);
++            row.setTranslationX(away(row));
++        }
++        mList.invalidate();
++    }
++
++    @Override
++    public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView list,
++            @NonNull RecyclerView.State state) {
++        if (mIn > 0 && (mGoing == null || !mGoing.isRunning())) {
++            // The rows that have just come have not moved yet.
++            for (int i = 0; i < list.getChildCount(); i++) {
++                final View row = list.getChildAt(i);
++                if (row.getTranslationX() == 0) row.setTranslationX(away(row));
++            }
++        }
++        if (mOpenRow == null || mOut == 0) return;
++        final float right = mOpenRow.getRight() - mGap;
++        final float left = right - mWide * mOut + mGap;
++        final float top = mOpenRow.getTop() + mGap;
++        final float bottom = mOpenRow.getBottom() - mGap;
++        if (right <= left) return;
++        final float round = Math.min((right - left) / 2, (bottom - top) / 2);
++        mPaint.setColor(AngelParts.RED);
++        canvas.drawRoundRect(left, top, right, bottom, round, round, mPaint);
++        mPaint.setColor(Color.WHITE);
++        mPaint.setAlpha(Math.round(255 * Math.max(0, mOut * 2 - 1)));
++        canvas.drawText(mWord, (left + right) / 2,
++                (top + bottom - mPaint.ascent() - mPaint.descent()) / 2, mPaint);
++    }
++
++    @Override
++    public void onDrawOver(@NonNull Canvas canvas, @NonNull RecyclerView list,
++            @NonNull RecyclerView.State state) {
++        if (mIn <= 0) return;
++        final Context context = list.getContext();
++        final float radius = AngelParts.dp(context, 11);
++        for (int i = 0; i < list.getChildCount(); i++) {
++            final View row = list.getChildAt(i);
++            if (AngelSleep.isFixed(row)) continue;
++            final float x = AngelParts.dp(context, 29) + row.getTranslationX() - mRoom;
++            final float y = (row.getTop() + row.getBottom()) / 2f + row.getTranslationY();
++            mPaint.setColor(AngelParts.RED);
++            mPaint.setAlpha(Math.round(255 * mIn * row.getAlpha()));
++            canvas.drawCircle(x, y, radius, mPaint);
++            mPaint.setColor(Color.WHITE);
++            mPaint.setAlpha(Math.round(255 * mIn * row.getAlpha()));
++            final float half = AngelParts.dp(context, 5.5f);
++            final float thick = AngelParts.dp(context, 1);
++            canvas.drawRoundRect(x - half, y - thick, x + half, y + thick, thick, thick, mPaint);
++        }
++    }
++
++    @Override
++    public boolean onInterceptTouchEvent(@NonNull RecyclerView list, @NonNull MotionEvent event) {
++        if (event.getActionMasked() != MotionEvent.ACTION_DOWN) return mMine;
++        mMine = false;
++        if (!sEditing) return false;
++        if (mOpenRow != null) {
++            final boolean onIt = event.getY() >= mOpenRow.getTop()
++                    && event.getY() <= mOpenRow.getBottom()
++                    && event.getX() > mOpenRow.getRight() - mWide - mGap;
++            final int at = list.getChildViewHolder(mOpenRow).getBindingAdapterPosition();
++            if (onIt && at != RecyclerView.NO_POSITION) {
++                final View row = mOpenRow;
++                mOpenRow = null;
++                mOut = 0;
++                row.setTranslationX(0);
++                mDelete.accept(at);
++            } else {
++                open(null);
++            }
++            mMine = true;
++            return true;
++        }
++        if (event.getX() > mRoom + mGap * 2) return false;
++        for (int i = 0; i < list.getChildCount(); i++) {
++            final View row = list.getChildAt(i);
++            if (event.getY() < row.getTop() || event.getY() > row.getBottom()
++                    || AngelSleep.isFixed(row)) {
++                continue;
++            }
++            open(row);
++            mMine = true;
++            return true;
++        }
++        return false;
++    }
++
++    @Override
++    public void onTouchEvent(@NonNull RecyclerView list, @NonNull MotionEvent event) {}
++
++    @Override
++    public void onRequestDisallowInterceptTouchEvent(boolean disallow) {}
++}
 diff --git a/src/com/android/deskclock/AngelParts.java b/src/com/android/deskclock/AngelParts.java
 new file mode 100644
-index 000000000..78a26ab1e
+index 000000000..dccbb402b
 --- /dev/null
 +++ b/src/com/android/deskclock/AngelParts.java
-@@ -0,0 +1,137 @@
+@@ -0,0 +1,172 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1068,6 +1555,7 @@ index 000000000..78a26ab1e
 +        private final float mDensity;
 +        private String mText = "";
 +        private int mColor;
++        private int mSign;
 +
 +        Round(Context context) {
 +            super(context);
@@ -1075,6 +1563,14 @@ index 000000000..78a26ab1e
 +            mWord.setTextAlign(Paint.Align.CENTER);
 +            mWord.setTypeface(Typeface.create(Typeface.DEFAULT, 400, false));
 +            setClickable(true);
++        }
++
++        /** In place of the word: 1 is a cross, 2 plays and 3 pauses. */
++        void sign(int sign) {
++            if (mSign == sign) return;
++            mSign = sign;
++            requestLayout();
++            invalidate();
 +        }
 +
 +        void set(int word, int color, boolean enabled) {
@@ -1087,7 +1583,7 @@ index 000000000..78a26ab1e
 +
 +        @Override
 +        protected void onMeasure(int width, int height) {
-+            final int side = Math.round(84 * mDensity);
++            final int side = Math.round((mSign == 0 ? 85 : 68) * mDensity);
 +            setMeasuredDimension(side, side);
 +        }
 +
@@ -1101,23 +1597,49 @@ index 000000000..78a26ab1e
 +        protected void onDraw(Canvas canvas) {
 +            final boolean dark = AngelTabs.isDark(getContext());
 +            final float middle = getWidth() / 2f;
-+            final int fill = mColor == GREY ? (dark ? 0xFF333336 : 0xFFE5E5EA)
-+                    : mColor & 0xFFFFFF | (dark ? 0x38 : 0x30) << 24;
++            final int fill = mColor == GREY ? (dark ? 0xFF1A1A1C : 0xFFEDEDF0)
++                    : mColor & 0xFFFFFF | (dark ? 0x36 : 0x30) << 24;
 +            final float dim = isPressed() ? 0.55f : isEnabled() ? 1 : 0.5f;
 +            mFill.setColor(fill);
 +            mFill.setAlpha(Math.round(Color.alpha(fill) * dim));
 +            mFill.setStyle(Paint.Style.FILL);
-+            canvas.drawCircle(middle, middle, middle - 4 * mDensity, mFill);
-+            mFill.setStyle(Paint.Style.STROKE);
-+            mFill.setStrokeWidth(2 * mDensity);
-+            canvas.drawCircle(middle, middle, middle - mDensity, mFill);
++            canvas.drawCircle(middle, middle, middle, mFill);
 +            mWord.setColor(mColor == GREY ? ink(getContext()) : mColor);
 +            mWord.setAlpha(isEnabled() ? 255 : 110);
++            if (mSign != 0) {
++                sign(canvas, middle);
++                return;
++            }
 +            mWord.setTextSize(17 * mDensity);
 +            final float room = getWidth() - 18 * mDensity;
 +            final float wide = mWord.measureText(mText);
 +            if (wide > room) mWord.setTextSize(17 * mDensity * room / wide);
 +            canvas.drawText(mText, middle, middle - (mWord.ascent() + mWord.descent()) / 2, mWord);
++        }
++
++        private void sign(Canvas canvas, float middle) {
++            final float d = mDensity;
++            if (mSign == 1) {
++                mWord.setStrokeWidth(2.2f * d);
++                mWord.setStrokeCap(Paint.Cap.ROUND);
++                final float arm = 9 * d;
++                canvas.drawLine(middle - arm, middle - arm, middle + arm, middle + arm, mWord);
++                canvas.drawLine(middle - arm, middle + arm, middle + arm, middle - arm, mWord);
++            } else if (mSign == 3) {
++                canvas.drawRoundRect(middle - 9 * d, middle - 11 * d, middle - 3 * d,
++                        middle + 11 * d, 1.5f * d, 1.5f * d, mWord);
++                canvas.drawRoundRect(middle + 3 * d, middle - 11 * d, middle + 9 * d,
++                        middle + 11 * d, 1.5f * d, 1.5f * d, mWord);
++            } else {
++                final android.graphics.Path play = new android.graphics.Path();
++                play.moveTo(middle - 7.5f * d, middle - 11 * d);
++                play.lineTo(middle + 11.5f * d, middle);
++                play.lineTo(middle - 7.5f * d, middle + 11 * d);
++                play.close();
++                mWord.setPathEffect(new android.graphics.CornerPathEffect(2.5f * d));
++                canvas.drawPath(play, mWord);
++                mWord.setPathEffect(null);
++            }
 +        }
 +
 +        @Override
@@ -1638,12 +2160,780 @@ index 000000000..a12f258be
 +    @Override
 +    public void onActivityDestroyed(Activity activity) {}
 +}
+diff --git a/src/com/android/deskclock/AngelSleep.java b/src/com/android/deskclock/AngelSleep.java
+new file mode 100644
+index 000000000..8b7232202
+--- /dev/null
++++ b/src/com/android/deskclock/AngelSleep.java
+@@ -0,0 +1,762 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.deskclock;
++
++import static com.android.deskclock.AngelParts.ORANGE;
++import static com.android.deskclock.AngelParts.dp;
++
++import android.animation.Animator;
++import android.animation.AnimatorListenerAdapter;
++import android.animation.ValueAnimator;
++import android.app.Activity;
++import android.app.Dialog;
++import android.content.Context;
++import android.content.SharedPreferences;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Outline;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.RectF;
++import android.graphics.Typeface;
++import android.graphics.drawable.ColorDrawable;
++import android.graphics.drawable.GradientDrawable;
++import android.text.format.DateFormat;
++import android.view.Gravity;
++import android.view.HapticFeedbackConstants;
++import android.view.MotionEvent;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.ViewOutlineProvider;
++import android.view.Window;
++import android.view.WindowManager;
++import android.view.animation.PathInterpolator;
++import android.widget.FrameLayout;
++import android.widget.LinearLayout;
++import android.widget.ScrollView;
++import android.widget.TextView;
++
++import androidx.annotation.NonNull;
++import androidx.recyclerview.widget.ConcatAdapter;
++import androidx.recyclerview.widget.RecyclerView;
++
++import com.android.deskclock.alarms.AlarmUpdateHandler;
++import com.android.deskclock.data.Weekdays;
++import com.android.deskclock.provider.Alarm;
++
++import com.google.android.material.materialswitch.MaterialSwitch;
++
++import java.util.Calendar;
++
++/**
++ * The first thing in the list of alarms: when to go to sleep and to wake up, chosen on a ring with
++ * the hours of the day. The alarm is one more of the clock, that the list does not show again.
++ */
++public final class AngelSleep {
++    /** What tells its alarm from the others. It is not seen when it rings. */
++    private static final String SIGN = "\u2060";
++    private static final String BED = "angel_sleep_bed";
++    private static final String WAKE = "angel_sleep_wake";
++    private static final int INDIGO = 0xFF5E5CE6;
++    private static final int GOAL = 8 * 60;
++    private static final int DAY = 24 * 60;
++
++    private static Alarm sAlarm;
++    private static Head sHead;
++
++    private AngelSleep() {}
++
++    /** Whether the first row of the list is this, which is neither moved nor deleted. */
++    static boolean isFixed(View row) {
++        return row.getTag() == SIGN;
++    }
++
++    /** Puts it before the alarms of {@code list}. */
++    public static RecyclerView.Adapter<?> before(Activity activity, RecyclerView.Adapter<?> list,
++            AlarmUpdateHandler keeper) {
++        if (!AngelTabs.isOn(activity)) return list;
++        final ConcatAdapter.Config config = new ConcatAdapter.Config.Builder()
++                .setStableIdMode(ConcatAdapter.Config.StableIdMode.SHARED_STABLE_IDS).build();
++        sHead = new Head(activity, keeper);
++        return new ConcatAdapter(config, sHead, list);
++    }
++
++    /** The alarms are about to be read again. */
++    public static void forget() {
++        sAlarm = null;
++    }
++
++    /** Whether {@code alarm} is the one of here. */
++    public static boolean takes(Context context, Alarm alarm) {
++        if (!AngelTabs.isOn(context) || alarm.label == null || !alarm.label.startsWith(SIGN)) {
++            return false;
++        }
++        sAlarm = alarm;
++        return true;
++    }
++
++    /** They have been read. */
++    public static void tell() {
++        if (sHead != null) sHead.tell();
++    }
++
++    private static SharedPreferences memory(Context context) {
++        return context.createDeviceProtectedStorageContext()
++                .getSharedPreferences("angel_sleep", Context.MODE_PRIVATE);
++    }
++
++    /** "Mon, Tue, and Fri", or the name that those days have together. */
++    public static String words(Context context, Alarm alarm,
++            com.android.deskclock.data.Weekdays.Order order, String usual) {
++        if (!AngelTabs.isOn(context)) return usual;
++        final boolean named = alarm.label != null && !alarm.label.isEmpty();
++        final String name = named ? alarm.label : context.getString(R.string.default_label);
++        if (!alarm.daysOfWeek.isRepeating()) return name;
++        final String days = days(context, alarm.daysOfWeek, order);
++        return named ? name + ", " + days : days;
++    }
++
++    private static String days(Context context, com.android.deskclock.data.Weekdays days,
++            com.android.deskclock.data.Weekdays.Order order) {
++        final int bits = days.getBits();
++        final int rest = Weekdays.fromCalendarDays(Calendar.SATURDAY, Calendar.SUNDAY).getBits();
++        final int every = 0x7F;
++        if (bits == every) return context.getString(R.string.angel_every_day);
++        if (bits == rest) return context.getString(R.string.angel_weekends);
++        if (bits == (every & ~rest)) return context.getString(R.string.angel_weekdays);
++        final String[] names = new java.text.DateFormatSymbols().getShortWeekdays();
++        final java.util.List<String> on = new java.util.ArrayList<>();
++        for (int day : order.getCalendarDays()) {
++            if (days.isBitOn(day)) on.add(names[day]);
++        }
++        return android.icu.text.ListFormatter.getInstance().format(on);
++    }
++
++    private static CharSequence hour(Context context, int minutes, boolean space) {
++        final Calendar at = Calendar.getInstance();
++        at.set(Calendar.HOUR_OF_DAY, minutes / 60);
++        at.set(Calendar.MINUTE, minutes % 60);
++        if (DateFormat.is24HourFormat(context)) return DateFormat.format("HH:mm", at);
++        if (space) return DateFormat.format("h:mm a", at);
++        return DateFormat.format("h:mma", at);
++    }
++
++    /** Whether that minute of the day is still to come today. */
++    private static boolean isToday(int minutes) {
++        final Calendar now = Calendar.getInstance();
++        return minutes > now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
++    }
++
++    private static final class Head extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
++        private final Activity mActivity;
++        private final AlarmUpdateHandler mKeeper;
++        private TextView mTime;
++        private TextView mWhen;
++
++        Head(Activity activity, AlarmUpdateHandler keeper) {
++            mActivity = activity;
++            mKeeper = keeper;
++            setHasStableIds(true);
++        }
++
++        @Override
++        public int getItemCount() {
++            return 1;
++        }
++
++        @Override
++        public long getItemId(int position) {
++            return Long.MIN_VALUE + 27;
++        }
++
++        @NonNull
++        @Override
++        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
++            final Context context = mActivity;
++            final FrameLayout page = new FrameLayout(context);
++            page.setTag(SIGN);
++            page.setLayoutParams(new RecyclerView.LayoutParams(-1, dp(context, 268)));
++
++            final LinearLayout title = new LinearLayout(context);
++            title.setGravity(Gravity.CENTER_VERTICAL);
++            final Sign bed = new Sign(context, true, AngelParts.ink(context));
++            title.addView(bed, new LinearLayout.LayoutParams(dp(context, 24), dp(context, 24)));
++            final TextView name = AngelParts.text(context, 20, 700, AngelParts.ink(context));
++            name.setText(R.string.angel_sleep_wake);
++            name.setPaddingRelative(dp(context, 3), 0, 0, 0);
++            title.addView(name);
++            put(page, title, 49, 28, -2, Gravity.START);
++            put(page, AngelParts.line(context), 75, 0.5f, -1, Gravity.START);
++
++            mTime = AngelParts.text(context, 45, 400, AngelParts.faint(context));
++            put(page, mTime, 109, 56, -2, Gravity.START);
++            mWhen = AngelParts.text(context, 16, 400, AngelParts.faint(context));
++            put(page, mWhen, 147, 22, -2, Gravity.START);
++            put(page, AngelParts.line(context), 167, 0.5f, -1, Gravity.START);
++
++            final TextView change = AngelParts.text(context, 15, 600, ORANGE);
++            change.setText(R.string.angel_change);
++            change.setAllCaps(true);
++            change.setGravity(Gravity.CENTER);
++            change.setPadding(dp(context, 11), 0, dp(context, 11), 0);
++            final GradientDrawable plate = new GradientDrawable();
++            plate.setCornerRadius(dp(context, 17));
++            plate.setColor(AngelTabs.isDark(context) ? 0xFF1C1C1E : 0xFFEEEEF0);
++            change.setBackground(plate);
++            put(page, change, 122, 34, -2, Gravity.END);
++            final View.OnClickListener open = v -> new Sheet(mActivity, mKeeper).show();
++            change.setOnClickListener(open);
++            mTime.setOnClickListener(open);
++
++            final TextView other = AngelParts.text(context, 20, 700, AngelParts.ink(context));
++            other.setText(R.string.angel_other);
++            put(page, other, 242, 28, -2, Gravity.START);
++            tell();
++            return new RecyclerView.ViewHolder(page) {};
++        }
++
++        private void put(FrameLayout page, View view, float middle, float high, int wide, int side) {
++            final Context context = page.getContext();
++            final int tall = Math.max(1, dp(context, high));
++            final FrameLayout.LayoutParams at =
++                    new FrameLayout.LayoutParams(wide, tall, Gravity.TOP | side);
++            at.topMargin = dp(context, middle) - tall / 2;
++            at.setMarginStart(dp(context, 20));
++            at.setMarginEnd(wide == -1 ? 0 : dp(context, 20));
++            if (view instanceof TextView) {
++                ((TextView) view).setGravity(((TextView) view).getGravity()
++                        | Gravity.CENTER_VERTICAL);
++            }
++            page.addView(view, at);
++        }
++
++        @Override
++        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
++            tell();
++        }
++
++        void tell() {
++            if (mTime == null) return;
++            final boolean on = sAlarm != null && sAlarm.enabled;
++            final int at = on ? sAlarm.hour * 60 + sAlarm.minutes
++                    : memory(mActivity).getInt(WAKE, 7 * 60);
++            mTime.setText(on ? hour(mActivity, at, false)
++                    : mActivity.getText(R.string.angel_no_alarm));
++            mTime.setTextColor(on ? AngelParts.ink(mActivity) : AngelParts.faint(mActivity));
++            mWhen.setText(isToday(at) ? R.string.angel_today : R.string.angel_tomorrow_morning);
++        }
++    }
++
++    /** "Change Wake Up". */
++    private static final class Sheet extends Dialog {
++        private final AlarmUpdateHandler mKeeper;
++        private final LinearLayout mSheet;
++        private final AngelAlarm.Mark mKeep;
++        private final TextView[] mHours = new TextView[2];
++        private final TextView[] mDays = new TextView[2];
++        private final TextView mWakeName;
++        private final TextView mLong;
++        private final TextView mGoal;
++        private int mBed;
++        private int mWake;
++        private boolean mOn;
++        private boolean mLeaving;
++
++        Sheet(Activity context, AlarmUpdateHandler keeper) {
++            super(context, android.R.style.Theme_DeviceDefault_NoActionBar);
++            mKeeper = keeper;
++            mOn = sAlarm != null && sAlarm.enabled;
++            mBed = memory(context).getInt(BED, 23 * 60);
++            mWake = sAlarm != null ? sAlarm.hour * 60 + sAlarm.minutes
++                    : memory(context).getInt(WAKE, 7 * 60);
++            final boolean dark = AngelTabs.isDark(context);
++            final int side = dp(context, 16);
++
++            final Window window = getWindow();
++            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
++            window.setWindowAnimations(0);
++            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
++            window.setDimAmount(0);
++            window.setLayout(-1, -1);
++            window.setNavigationBarContrastEnforced(false);
++            window.setDecorFitsSystemWindows(false);
++            window.setNavigationBarColor(Color.TRANSPARENT);
++            window.setStatusBarColor(Color.TRANSPARENT);
++            window.getAttributes().setFitInsetsTypes(0);
++
++            mSheet = new LinearLayout(context);
++            mSheet.setOrientation(LinearLayout.VERTICAL);
++            mSheet.setBackgroundColor(dark ? 0xFF1C1C1E : 0xFFF2F2F7);
++            mSheet.setClickable(true);
++            mSheet.setClipToOutline(true);
++            final float corner = dp(context, 38);
++            mSheet.setOutlineProvider(new ViewOutlineProvider() {
++                @Override
++                public void getOutline(View view, Outline outline) {
++                    outline.setRoundRect(0, 0, view.getWidth(),
++                            view.getHeight() + Math.round(corner), corner);
++                }
++            });
++
++            final FrameLayout bar = new FrameLayout(context);
++            final AngelAlarm.Mark close = new AngelAlarm.Mark(context, false);
++            mKeep = new AngelAlarm.Mark(context, true);
++            mKeep.setReady(false);
++            final int round = dp(context, 44);
++            bar.addView(close, new FrameLayout.LayoutParams(round, round, Gravity.START));
++            bar.addView(mKeep, new FrameLayout.LayoutParams(round, round, Gravity.END));
++            final TextView title = AngelParts.text(context, 17, 600, AngelParts.ink(context));
++            title.setText(R.string.angel_change_wake);
++            bar.addView(title, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
++            final LinearLayout.LayoutParams top = AngelParts.across(round);
++            top.setMargins(side, side, side, dp(context, 8));
++            mSheet.addView(bar, top);
++
++            final LinearLayout page = new LinearLayout(context);
++            page.setOrientation(LinearLayout.VERTICAL);
++            final LinearLayout card = card(context, 12);
++            final LinearLayout heads = new LinearLayout(context);
++            TextView wakeName = null;
++            for (int i = 0; i < 2; i++) {
++                final LinearLayout column = new LinearLayout(context);
++                column.setOrientation(LinearLayout.VERTICAL);
++                column.setGravity(Gravity.CENTER_HORIZONTAL);
++                final LinearLayout name = new LinearLayout(context);
++                name.setGravity(Gravity.CENTER_VERTICAL);
++                final Sign sign = new Sign(context, i == 0,
++                        i == 0 ? INDIGO : AngelParts.faint(context));
++                name.addView(sign,
++                        new LinearLayout.LayoutParams(dp(context, 15), dp(context, 15)));
++                final TextView word = AngelParts.text(context, 13, 500, AngelParts.faint(context));
++                word.setAllCaps(true);
++                word.setPaddingRelative(dp(context, 2), 0, 0, 0);
++                if (i == 0) word.setText(R.string.angel_bedtime);
++                else wakeName = word;
++                name.addView(word);
++                column.addView(name, new LinearLayout.LayoutParams(-2, dp(context, 18)));
++                mHours[i] = AngelParts.text(context, 21, 600, AngelParts.ink(context));
++                mHours[i].setGravity(Gravity.CENTER);
++                final LinearLayout.LayoutParams hour =
++                        new LinearLayout.LayoutParams(-2, dp(context, 28));
++                hour.topMargin = dp(context, 5);
++                column.addView(mHours[i], hour);
++                mDays[i] = AngelParts.text(context, 15, 400, AngelParts.faint(context));
++                mDays[i].setGravity(Gravity.CENTER);
++                final LinearLayout.LayoutParams day =
++                        new LinearLayout.LayoutParams(-2, dp(context, 20));
++                day.topMargin = dp(context, 3);
++                column.addView(mDays[i], day);
++                heads.addView(column, new LinearLayout.LayoutParams(0, -2, 1));
++            }
++            mWakeName = wakeName;
++            final LinearLayout.LayoutParams up = AngelParts.across(-2);
++            up.topMargin = dp(context, 21);
++            card.addView(heads, up);
++            final Ring ring = new Ring(context);
++            final LinearLayout.LayoutParams whole = AngelParts.across(dp(context, 310));
++            whole.topMargin = dp(context, 9);
++            card.addView(ring, whole);
++            mLong = AngelParts.text(context, 20, 600, AngelParts.ink(context));
++            mLong.setGravity(Gravity.CENTER);
++            final LinearLayout.LayoutParams span = AngelParts.across(dp(context, 26));
++            span.topMargin = dp(context, 12);
++            card.addView(mLong, span);
++            mGoal = AngelParts.text(context, 15, 400, AngelParts.faint(context));
++            mGoal.setGravity(Gravity.CENTER);
++            final LinearLayout.LayoutParams goal = AngelParts.across(dp(context, 22));
++            goal.setMargins(dp(context, 10), dp(context, 5), dp(context, 10), dp(context, 26));
++            card.addView(mGoal, goal);
++            page.addView(card);
++
++            final TextView options = AngelParts.text(context, 17, 600, AngelParts.faint(context));
++            options.setText(R.string.angel_alarm_options);
++            final LinearLayout.LayoutParams above = AngelParts.across(-2);
++            above.setMargins(dp(context, 32), dp(context, 26), side, 0);
++            page.addView(options, above);
++            final LinearLayout last = card(context, 9);
++            final LinearLayout row = new LinearLayout(context);
++            row.setGravity(Gravity.CENTER_VERTICAL);
++            row.setPadding(side, 0, side, 0);
++            final TextView alarm = AngelParts.text(context, 17, 400, AngelParts.ink(context));
++            alarm.setText(R.string.angel_alarm);
++            row.addView(alarm, new LinearLayout.LayoutParams(0, -2, 1));
++            final MaterialSwitch on = new MaterialSwitch(context);
++            on.setChecked(mOn);
++            on.setContentDescription(context.getString(R.string.angel_alarm));
++            AngelClock.dressSwitch(on);
++            on.setOnCheckedChangeListener((v, now) -> {
++                mOn = now;
++                changed();
++            });
++            row.addView(on);
++            last.addView(row, AngelParts.across(dp(context, 52)));
++            page.addView(last);
++            page.setPadding(0, 0, 0, dp(context, 40));
++
++            final ScrollView scroll = new ScrollView(context);
++            scroll.setVerticalScrollBarEnabled(false);
++            scroll.addView(page);
++            mSheet.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
++            final FrameLayout all = new FrameLayout(context);
++            all.setOnClickListener(v -> leave());
++            final FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-1, -1);
++            at.topMargin = dp(context, 51);
++            all.addView(mSheet, at);
++            setContentView(all);
++
++            close.setContentDescription(context.getString(R.string.angel_cancel));
++            close.setOnClickListener(v -> leave());
++            mKeep.setContentDescription(context.getString(android.R.string.ok));
++            mKeep.setOnClickListener(v -> keep());
++            words();
++        }
++
++        private static LinearLayout card(Context context, float above) {
++            final LinearLayout card = new LinearLayout(context);
++            card.setOrientation(LinearLayout.VERTICAL);
++            final GradientDrawable ground = new GradientDrawable();
++            ground.setColor(AngelTabs.isDark(context) ? 0xFF2C2C2E : Color.WHITE);
++            ground.setCornerRadius(dp(context, 26));
++            card.setBackground(ground);
++            final LinearLayout.LayoutParams lp = AngelParts.across(-2);
++            lp.setMargins(dp(context, 16), dp(context, above), dp(context, 16), 0);
++            card.setLayoutParams(lp);
++            return card;
++        }
++
++        private void changed() {
++            mKeep.setReady(true);
++            words();
++        }
++
++        private void words() {
++            final Context context = getContext();
++            mWakeName.setText(mOn ? R.string.angel_wake_up : R.string.angel_wake_no_alarm);
++            mHours[0].setText(hour(context, mBed, true));
++            mHours[1].setText(hour(context, mWake, true));
++            mHours[1].setTextColor(mOn ? AngelParts.ink(context) : AngelParts.faint(context));
++            // One goes to bed the evening before.
++            mDays[0].setText(isToday(mBed) || mBed > mWake && !isToday(mWake)
++                    ? R.string.angel_tonight : R.string.angel_tomorrow);
++            mDays[1].setText(isToday(mWake) ? R.string.angel_today : R.string.angel_tomorrow);
++            final int time = Math.floorMod(mWake - mBed, DAY);
++            final String hours = time / 60 + " " + context.getString(R.string.angel_hours_short);
++            final String rest = time % 60 + " " + context.getString(R.string.angel_minutes);
++            mLong.setText(time % 60 == 0 ? hours : time < 60 ? rest : hours + " " + rest);
++            final boolean meets = time >= GOAL;
++            final android.text.SpannableString words = new android.text.SpannableString(
++                    (meets ? "\u2713 " : "\u25CF ") + context.getString(
++                            meets ? R.string.angel_goal_met : R.string.angel_goal_missed));
++            words.setSpan(new android.text.style.ForegroundColorSpan(
++                    meets ? AngelParts.GREEN : ORANGE), 0, 1, 0);
++            mGoal.setText(words);
++        }
++
++        private void keep() {
++            if (!mKeep.isReady()) return;
++            final Context context = getContext();
++            memory(context).edit().putInt(BED, mBed).putInt(WAKE, mWake).apply();
++            final Alarm before = sAlarm;
++            if (before != null) {
++                before.hour = mWake / 60;
++                before.minutes = mWake % 60;
++                before.enabled = mOn;
++                mKeeper.asyncUpdateAlarm(before, false, false);
++            } else if (mOn) {
++                final Alarm alarm = new Alarm(mWake / 60, mWake % 60);
++                alarm.enabled = true;
++                alarm.daysOfWeek = Weekdays.NONE;
++                alarm.label = SIGN + context.getString(R.string.angel_wake_up);
++                mKeeper.asyncAddAlarm(alarm);
++            }
++            tell();
++            leave();
++        }
++
++        @Override
++        protected void onStart() {
++            super.onStart();
++            mSheet.setTranslationY(getContext().getResources().getDisplayMetrics().heightPixels);
++            mSheet.post(() -> move(0, 0.45f, 460, null));
++        }
++
++        private void move(float to, float dim, int time, Runnable after) {
++            final float before = getWindow().getAttributes().dimAmount;
++            final float from = mSheet.getTranslationY();
++            final ValueAnimator go = ValueAnimator.ofFloat(0, 1).setDuration(time);
++            go.setInterpolator(new PathInterpolator(0.2f, 0.9f, 0.25f, 1f));
++            go.addUpdateListener(a -> {
++                final float run = (float) a.getAnimatedValue();
++                mSheet.setTranslationY(from + (to - from) * run);
++                getWindow().setDimAmount(before + (dim - before) * run);
++            });
++            go.addListener(new AnimatorListenerAdapter() {
++                @Override
++                public void onAnimationEnd(Animator animation) {
++                    if (after != null) after.run();
++                }
++            });
++            go.start();
++        }
++
++        private void leave() {
++            if (mLeaving) return;
++            mLeaving = true;
++            move(mSheet.getHeight(), 0, 320, () -> {
++                if (mSheet.isAttachedToWindow()) dismiss();
++            });
++        }
++
++        @Override
++        public void onBackPressed() {
++            leave();
++        }
++
++        /** The hours of the day in a circle, midnight above, and the sleep around them. */
++        private final class Ring extends View {
++            private static final int NONE = 0;
++            private static final int START = 1;
++            private static final int END = 2;
++            private static final int ALL = 3;
++
++            private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++            private final RectF mBox = new RectF();
++            private final float mDensity = getResources().getDisplayMetrics().density;
++            private int mHeld;
++            private float mLast;
++            private float mLeft;
++
++            Ring(Context context) {
++                super(context);
++                mPaint.setTextAlign(Paint.Align.CENTER);
++            }
++
++            private float angle(int minutes) {
++                return minutes * 360f / DAY - 90;
++            }
++
++            private float x(float angle, float away) {
++                return getWidth() / 2f + (float) Math.cos(Math.toRadians(angle)) * away * mDensity;
++            }
++
++            private float y(float angle, float away) {
++                return getHeight() / 2f + (float) Math.sin(Math.toRadians(angle)) * away * mDensity;
++            }
++
++            @Override
++            protected void onDraw(Canvas canvas) {
++                final boolean dark = AngelTabs.isDark(getContext());
++                final float cx = getWidth() / 2f;
++                final float cy = getHeight() / 2f;
++                mPaint.setStyle(Paint.Style.FILL);
++                mPaint.setColor(dark ? 0xFF0A0A0B : 0xFFE5E5EA);
++                canvas.drawCircle(cx, cy, 150 * mDensity, mPaint);
++                mPaint.setColor(dark ? 0xFF2C2C2E : Color.WHITE);
++                canvas.drawCircle(cx, cy, 103 * mDensity, mPaint);
++
++                mPaint.setStyle(Paint.Style.STROKE);
++                mPaint.setStrokeCap(Paint.Cap.BUTT);
++                mPaint.setStrokeWidth(mDensity);
++                for (int i = 0; i < 96; i++) {
++                    final float at = i * 3.75f - 90;
++                    mPaint.setColor(i % 4 == 0 ? 0x90909096 : 0x50909096);
++                    canvas.drawLine(x(at, i % 4 == 0 ? 95 : 97), y(at, i % 4 == 0 ? 95 : 97),
++                            x(at, 100), y(at, 100), mPaint);
++                }
++                figures(canvas);
++                moon(canvas, cx, cy - 53 * mDensity);
++                sun(canvas, cx, cy + 52 * mDensity);
++
++                final float from = angle(mBed);
++                final float sweep = Math.floorMod(mWake - mBed, DAY) * 360f / DAY;
++                mPaint.setStyle(Paint.Style.STROKE);
++                mPaint.setStrokeCap(Paint.Cap.ROUND);
++                mPaint.setStrokeWidth(38 * mDensity);
++                mPaint.setColor(ORANGE);
++                final float middle = 128 * mDensity;
++                mBox.set(cx - middle, cy - middle, cx + middle, cy + middle);
++                canvas.drawArc(mBox, from, Math.max(0.1f, sweep), false, mPaint);
++                mPaint.setStrokeCap(Paint.Cap.BUTT);
++                mPaint.setStrokeWidth(1.6f * mDensity);
++                mPaint.setColor(0x48702800);
++                for (float at = 9; at < sweep - 8; at += 2.25f) {
++                    canvas.drawLine(x(from + at, 120), y(from + at, 120),
++                            x(from + at, 136), y(from + at, 136), mPaint);
++                }
++                Sign.bed(canvas, x(from, 128), y(from, 128), 17 * mDensity, 0xFF8A3300, mPaint);
++                Sign.alarm(canvas, x(from + sweep, 128), y(from + sweep, 128), 17 * mDensity,
++                        0xFF8A3300, mPaint);
++            }
++
++            private void figures(Canvas canvas) {
++                final boolean whole = DateFormat.is24HourFormat(getContext());
++                final String[] halves = new java.text.DateFormatSymbols().getAmPmStrings();
++                mPaint.setStyle(Paint.Style.FILL);
++                for (int hour = 0; hour < 24; hour += 2) {
++                    final boolean main = hour % 6 == 0;
++                    final float at = hour * 15 - 90;
++                    final float away = main ? 75 : 78;
++                    mPaint.setTypeface(Typeface.create(Typeface.DEFAULT, main ? 700 : 500, false));
++                    mPaint.setColor(main ? AngelParts.ink(getContext())
++                            : AngelParts.faint(getContext()));
++                    mPaint.setTextSize(14.5f * mDensity);
++                    final String figure =
++                            String.valueOf(whole ? hour : hour % 12 == 0 ? 12 : hour % 12);
++                    final float base = y(at, away) - (mPaint.ascent() + mPaint.descent()) / 2;
++                    if (!main || whole) {
++                        canvas.drawText(figure, x(at, away), base, mPaint);
++                        continue;
++                    }
++                    final String half = halves[hour / 12].toUpperCase(java.util.Locale.getDefault());
++                    final float first = mPaint.measureText(figure);
++                    mPaint.setTextSize(11 * mDensity);
++                    final float second = mPaint.measureText(half);
++                    final float left = x(at, away) - (first + second) / 2;
++                    canvas.drawText(half, left + first + second / 2, base, mPaint);
++                    mPaint.setTextSize(14.5f * mDensity);
++                    canvas.drawText(figure, left + first / 2, base, mPaint);
++                }
++            }
++
++            private void moon(Canvas canvas, float x, float y) {
++                final float r = 7.5f * mDensity;
++                final Path whole = new Path();
++                whole.addCircle(x, y, r, Path.Direction.CW);
++                final Path bite = new Path();
++                bite.addCircle(x + r * 0.55f, y - r * 0.45f, r * 0.88f, Path.Direction.CW);
++                whole.op(bite, Path.Op.DIFFERENCE);
++                mPaint.setColor(INDIGO);
++                canvas.drawPath(whole, mPaint);
++            }
++
++            private void sun(Canvas canvas, float x, float y) {
++                mPaint.setStyle(Paint.Style.FILL);
++                mPaint.setColor(0xFFFFD60A);
++                canvas.drawCircle(x, y, 4.2f * mDensity, mPaint);
++                mPaint.setStyle(Paint.Style.STROKE);
++                mPaint.setStrokeCap(Paint.Cap.ROUND);
++                mPaint.setStrokeWidth(1.5f * mDensity);
++                for (int i = 0; i < 8; i++) {
++                    final double at = Math.PI / 4 * i;
++                    final float dx = (float) Math.cos(at) * mDensity;
++                    final float dy = (float) Math.sin(at) * mDensity;
++                    canvas.drawLine(x + dx * 6.6f, y + dy * 6.6f, x + dx * 8.6f, y + dy * 8.6f,
++                            mPaint);
++                }
++                mPaint.setStyle(Paint.Style.FILL);
++            }
++
++            @Override
++            public boolean onTouchEvent(MotionEvent event) {
++                final float dx = event.getX() - getWidth() / 2f;
++                final float dy = event.getY() - getHeight() / 2f;
++                final float at = (float) ((Math.toDegrees(Math.atan2(dy, dx)) + 450) % 360 / 360 * DAY);
++                switch (event.getActionMasked()) {
++                    case MotionEvent.ACTION_DOWN: {
++                        final float away = (float) Math.hypot(dx, dy) / mDensity;
++                        mHeld = NONE;
++                        if (away < 96 || away > 164) return false;
++                        final int time = Math.floorMod(mWake - mBed, DAY);
++                        final float in = Math.floorMod(Math.round(at) - mBed, DAY);
++                        final float toBed = Math.min(in, DAY - in);
++                        final float fromWake = Math.abs(in - time);
++                        final float toWake = Math.min(fromWake, DAY - fromWake);
++                        final float near = 50;
++                        if (toBed < near && toBed <= toWake) mHeld = START;
++                        else if (toWake < near) mHeld = END;
++                        else if (in < time) mHeld = ALL;
++                        else return false;
++                        getParent().requestDisallowInterceptTouchEvent(true);
++                        mLast = at;
++                        mLeft = 0;
++                        return true;
++                    }
++                    case MotionEvent.ACTION_MOVE: {
++                        if (mHeld == NONE) return false;
++                        float by = at - mLast;
++                        if (by > DAY / 2f) by -= DAY;
++                        if (by < -DAY / 2f) by += DAY;
++                        mLast = at;
++                        mLeft += by;
++                        // In steps of five minutes.
++                        final int steps = (int) (mLeft / 5);
++                        if (steps == 0) return true;
++                        mLeft -= steps * 5;
++                        if (mHeld != END) mBed = Math.floorMod(mBed + steps * 5, DAY);
++                        if (mHeld != START) mWake = Math.floorMod(mWake + steps * 5, DAY);
++                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
++                        changed();
++                        invalidate();
++                        return true;
++                    }
++                    default:
++                        mHeld = NONE;
++                        return true;
++                }
++            }
++        }
++    }
++
++    /** A bed, or an alarm clock. */
++    private static final class Sign extends View {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final boolean mBed;
++        private final int mInk;
++
++        Sign(Context context, boolean bed, int ink) {
++            super(context);
++            mBed = bed;
++            mInk = ink;
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float x = getWidth() / 2f;
++            final float y = getHeight() / 2f;
++            if (mBed) bed(canvas, x, y, getWidth(), mInk, mPaint);
++            else alarm(canvas, x, y, getWidth(), mInk, mPaint);
++        }
++
++        static void bed(Canvas canvas, float x, float y, float size, int ink, Paint paint) {
++            final float u = size / 24;
++            final Path path = new Path();
++            path.addRoundRect(x - 9 * u, y - 7 * u, x + 9 * u, y + 2 * u, 3 * u, 3 * u,
++                    Path.Direction.CW);
++            final Path pillows = new Path();
++            pillows.addRoundRect(x - 6.6f * u, y - 3.6f * u, x - 0.7f * u, y + 1 * u, 1.4f * u,
++                    1.4f * u, Path.Direction.CW);
++            pillows.addRoundRect(x + 0.7f * u, y - 3.6f * u, x + 6.6f * u, y + 1 * u, 1.4f * u,
++                    1.4f * u, Path.Direction.CW);
++            path.op(pillows, Path.Op.DIFFERENCE);
++            final Path base = new Path();
++            base.addRoundRect(x - 11 * u, y - 0.4f * u, x + 11 * u, y + 6 * u, 2.4f * u, 2.4f * u,
++                    Path.Direction.CW);
++            base.addRoundRect(x - 11 * u, y + 3 * u, x - 8.8f * u, y + 8 * u, 1 * u, 1 * u,
++                    Path.Direction.CW);
++            base.addRoundRect(x + 8.8f * u, y + 3 * u, x + 11 * u, y + 8 * u, 1 * u, 1 * u,
++                    Path.Direction.CW);
++            path.op(base, Path.Op.UNION);
++            paint.setStyle(Paint.Style.FILL);
++            paint.setColor(ink);
++            canvas.drawPath(path, paint);
++        }
++
++        static void alarm(Canvas canvas, float x, float y, float size, int ink, Paint paint) {
++            final float u = size / 24;
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setStrokeCap(Paint.Cap.ROUND);
++            paint.setStrokeWidth(1.9f * u);
++            paint.setColor(ink);
++            final float middle = y + u;
++            canvas.drawCircle(x, middle, 7.6f * u, paint);
++            canvas.drawLine(x, middle - 4.4f * u, x, middle, paint);
++            canvas.drawLine(x, middle, x - 3.2f * u, middle, paint);
++            canvas.drawLine(x - 5.4f * u, middle + 7 * u, x - 7 * u, middle + 8.8f * u, paint);
++            canvas.drawLine(x + 5.4f * u, middle + 7 * u, x + 7 * u, middle + 8.8f * u, paint);
++            canvas.drawLine(x - 9.6f * u, middle - 6.4f * u, x - 6 * u, middle - 9.6f * u, paint);
++            canvas.drawLine(x + 9.6f * u, middle - 6.4f * u, x + 6 * u, middle - 9.6f * u, paint);
++        }
++    }
++}
 diff --git a/src/com/android/deskclock/AngelTabs.java b/src/com/android/deskclock/AngelTabs.java
 new file mode 100644
-index 000000000..17c2c8d55
+index 000000000..05c1c1e58
 --- /dev/null
 +++ b/src/com/android/deskclock/AngelTabs.java
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,224 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1673,7 +2963,7 @@ index 000000000..17c2c8d55
 + */
 +public final class AngelTabs extends Drawable {
 +    /** Height of the plate, and what is left free at its sides, in dp. */
-+    public static final int HEIGHT = 62;
++    public static final int HEIGHT = 63;
 +    private static final int SIDE = 21;
 +    private static final int GAP = 4;
 +
@@ -1691,8 +2981,12 @@ index 000000000..17c2c8d55
 +    private float mFrom = -1;
 +    private float mTo = -1;
 +    private float mRun = 1;
++    private float mBeside;
 +    private View mChosen;
 +    private ValueAnimator mGo;
++    private boolean mAlone;
++    private boolean mClear;
++    private boolean mFree;
 +
 +    public static boolean isOn(Context context) {
 +        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
@@ -1705,15 +2999,39 @@ index 000000000..17c2c8d55
 +
 +    /** Dresses {@code bar}, whose tabs are the children of {@code items}. */
 +    public static void dress(View bar, ViewGroup items) {
++        dress(bar, items, sBeside);
++        if (sBeside == 0) return;
++        // Nothing else takes that room.
++        bar.setPadding(bar.getPaddingLeft(), 0, bar.getPaddingLeft()
++                + Math.round(sBeside * bar.getResources().getDisplayMetrics().density), 0);
++    }
++
++    private static int sBeside;
++
++    /** Those dressed from now on leave this free, in dp. */
++    public static void setBeside(int beside) {
++        sBeside = beside;
++    }
++
++    /** Leaves {@code beside}, in dp, free at the end, for a button that is not a tab. */
++    public static void dress(View bar, ViewGroup items, int beside) {
 +        final AngelTabs tabs = new AngelTabs(bar, items);
++        tabs.mBeside = beside * tabs.mDensity;
 +        final int side = Math.round((SIDE + GAP) * tabs.mDensity);
-+        bar.setPadding(side, 0, side, 0);
++        bar.setPadding(side, 0, beside == 0 ? side : Math.round(SIDE * tabs.mDensity), 0);
++        bar.setTranslationY(3.5f * tabs.mDensity);
 +        bar.setElevation(0);
 +        bar.setBackground(tabs);
 +        bar.getViewTreeObserver().addOnPreDrawListener(() -> {
++            tabs.free();
 +            tabs.look();
 +            return true;
 +        });
++    }
++
++    /** The plate is left to whoever puts real glass under it. */
++    public static void clear(View bar) {
++        ((AngelTabs) bar.getBackground()).mClear = true;
 +    }
 +
 +    private AngelTabs(View bar, ViewGroup items) {
@@ -1723,6 +3041,33 @@ index 000000000..17c2c8d55
 +        mDark = isDark(bar.getContext());
 +        mRim.setStyle(Paint.Style.STROKE);
 +        mRim.setStrokeWidth(Math.max(1, 0.8f * mDensity));
++    }
++
++    /** It is a little lower than its place, and none of those that hold it may cut it. */
++    private void free() {
++        if (mFree) return;
++        mFree = true;
++        for (android.view.ViewParent it = mBar.getParent(); it instanceof ViewGroup;
++                it = it.getParent()) {
++            ((ViewGroup) it).setClipChildren(false);
++            ((ViewGroup) it).setClipToPadding(false);
++        }
++        // The ground of the home bar is over everything, and hides the edge of the plate.
++        final View under = mBar.getRootView().findViewById(android.R.id.navigationBarBackground);
++        if (under != null) under.setAlpha(0);
++        words(mItems);
++    }
++
++    /** The names are as small and as close as they are there. */
++    private static void words(ViewGroup in) {
++        for (int i = 0; i < in.getChildCount(); i++) {
++            final View one = in.getChildAt(i);
++            if (one instanceof ViewGroup) words((ViewGroup) one);
++            if (!(one instanceof android.widget.TextView)) continue;
++            final android.widget.TextView name = (android.widget.TextView) one;
++            name.setLetterSpacing(0);
++            name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10);
++        }
 +    }
 +
 +    private void look() {
@@ -1764,7 +3109,9 @@ index 000000000..17c2c8d55
 +
 +    @Override
 +    protected void onBoundsChange(Rect box) {
-+        mPlate.set(box.left + SIDE * mDensity, box.top, box.right - SIDE * mDensity, box.bottom);
++        if (mAlone) mPlate.set(box);
++        else mPlate.set(box.left + SIDE * mDensity, box.top, box.right - SIDE * mDensity - mBeside,
++                box.bottom);
 +        mRim.setShader(new LinearGradient(mPlate.left, mPlate.top, mPlate.right, mPlate.bottom,
 +                mDark ? new int[] {0x59FFFFFF, 0x1AFFFFFF, 0x1AFFFFFF, 0x40FFFFFF}
 +                        : new int[] {0x14000000, 0x0F000000, 0x0F000000, 0x1F000000},
@@ -1774,8 +3121,8 @@ index 000000000..17c2c8d55
 +    @Override
 +    public void draw(Canvas canvas) {
 +        final float round = mPlate.height() / 2;
-+        mPaint.setColor(mDark ? 0xFF1B1B1E : 0xFFFBFBFD);
-+        canvas.drawRoundRect(mPlate, round, round, mPaint);
++        mPaint.setColor(mDark ? 0xFF1A1A1C : 0xFFFBFBFC);
++        if (!mClear) canvas.drawRoundRect(mPlate, round, round, mPaint);
 +        final float half = mRim.getStrokeWidth() / 2;
 +        mDrop.set(mPlate);
 +        mDrop.inset(half, half);
@@ -1788,8 +3135,16 @@ index 000000000..17c2c8d55
 +        final float gap = GAP * mDensity;
 +        mDrop.set(Math.min(ahead, behind) - wide, mPlate.top + gap,
 +                Math.max(ahead, behind) + wide, mPlate.bottom - gap);
-+        mPaint.setColor(mDark ? 0xFF38383C : 0xFFE6E6EA);
++        if (mClear) mPaint.setColor(mDark ? 0x66000000 : 0x1F000000);
++        else mPaint.setColor(mDark ? 0xFF070808 : 0xFFE4E5E8);
 +        canvas.drawRoundRect(mDrop, mDrop.height() / 2, mDrop.height() / 2, mPaint);
++    }
++
++    /** A round button like the plate, to go beside it. */
++    public static Drawable round(View view) {
++        final AngelTabs plate = new AngelTabs(view, null);
++        plate.mAlone = true;
++        return plate;
 +    }
 +
 +    @Override
@@ -1805,10 +3160,10 @@ index 000000000..17c2c8d55
 +}
 diff --git a/src/com/android/deskclock/AngelTimers.java b/src/com/android/deskclock/AngelTimers.java
 new file mode 100644
-index 000000000..7b098b614
+index 000000000..e640e37bf
 --- /dev/null
 +++ b/src/com/android/deskclock/AngelTimers.java
-@@ -0,0 +1,626 @@
+@@ -0,0 +1,700 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1928,13 +3283,17 @@ index 000000000..7b098b614
 +                context.getString(R.string.angel_hours), context.getString(R.string.angel_minutes),
 +                context.getString(R.string.angel_seconds)}, new boolean[] {false, true, true});
 +        mWheel.setValues(0, 15, 0);
-+        mSetup.addView(mWheel);
++        final LinearLayout.LayoutParams lower = AngelParts.across(wrap);
++        lower.topMargin = dp(context, 34);
++        mSetup.addView(mWheel, lower);
 +        mCancel = new AngelParts.Round(context);
 +        mStart = new AngelParts.Round(context);
++        mCancel.sign(1);
++        mStart.sign(2);
 +        mStart.set(R.string.angel_start, GREEN, true);
 +        mWheel.setListener(v -> mStart.set(R.string.angel_start, GREEN, length() > 0));
 +        final LinearLayout.LayoutParams under = AngelParts.across(wrap);
-+        under.topMargin = dp(context, 20);
++        under.topMargin = dp(context, 8);
 +        mSetup.addView(pair(mCancel, mStart), under);
 +
 +        final LinearLayout card = new LinearLayout(context);
@@ -1957,12 +3316,17 @@ index 000000000..7b098b614
 +        mTone = AngelParts.text(context, 17, 400, AngelParts.faint(context));
 +        mTone.setEllipsize(TextUtils.TruncateAt.END);
 +        mTone.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-+        final View tone = setting(R.string.angel_when_ends, mTone);
++        final LinearLayout tone = setting(R.string.angel_sound, mTone);
++        final TextView arrow = AngelParts.text(context, 22, 500, AngelParts.faint(context));
++        arrow.setText("\u203a");
++        arrow.setAlpha(0.6f);
++        arrow.setPadding(dp(context, 9), 0, 0, dp(context, 2));
++        tone.addView(arrow);
 +        tone.setOnClickListener(v -> context.startActivity(
 +                RingtonePickerActivity.createTimerRingtonePickerIntent(context)));
 +        card.addView(tone);
 +        final LinearLayout.LayoutParams at = AngelParts.across(wrap);
-+        at.setMargins(side, dp(context, 26), side, dp(context, 10));
++        at.setMargins(side, dp(context, 23), side, dp(context, 22));
 +        mSetup.addView(card, at);
 +        mSetupRecents = new LinearLayout(context);
 +        mSetupRecents.setOrientation(LinearLayout.VERTICAL);
@@ -1992,6 +3356,7 @@ index 000000000..7b098b614
 +        mAlone.addView(face, middle);
 +        mAloneCancel = new AngelParts.Round(context);
 +        mAlonePause = new AngelParts.Round(context);
++        mAloneCancel.sign(1);
 +        final LinearLayout.LayoutParams below = AngelParts.across(wrap);
 +        below.topMargin = dp(context, 18);
 +        mAlone.addView(pair(mAloneCancel, mAlonePause), below);
@@ -2158,6 +3523,20 @@ index 000000000..7b098b614
 +        turn(SETUP);
 +    }
 +
++    /** Whether there is something to take away. */
++    boolean edits() {
++        return mPage != ALONE && !DataModel.getDataModel().getTimers().isEmpty();
++    }
++
++    /** Uncovers a red disc in each row, or hides them. */
++    void edit(boolean on) {
++        for (LinearLayout page : new LinearLayout[] {mList, mSetupRecents}) {
++            for (int i = 0; i < page.getChildCount(); i++) {
++                if (page.getChildAt(i) instanceof Row) ((Row) page.getChildAt(i)).edit(on);
++            }
++        }
++    }
++
 +    /** Goes back a page, if there is one before. */
 +    boolean back() {
 +        if (mPage == ALONE || mPage == SETUP && running() > 0) {
@@ -2202,7 +3581,17 @@ index 000000000..7b098b614
 +        final List<Timer> now = new ArrayList<>();
 +        final List<Timer> before = new ArrayList<>();
 +        for (Timer timer : DataModel.getDataModel().getTimers()) {
-+            (timer.isReset() ? before : now).add(timer);
++            final boolean over = timer.isPaused() && timer.getRemainingTime() <= 0;
++            (timer.isReset() || timer.isMissed() || over ? before : now).add(timer);
++            if (over) {
++                post(() -> DataModel.getDataModel().resetOrDeleteTimer(timer,
++                        R.string.label_deskclock));
++            }
++            // One that ended with nobody there is one of the recent ones.
++            if (timer.isMissed()) {
++                post(() -> DataModel.getDataModel().resetMissedTimers(
++                        R.string.label_deskclock));
++            }
 +        }
 +        mRunning.clear();
 +        mList.removeAllViews();
@@ -2245,6 +3634,7 @@ index 000000000..7b098b614
 +                + DateFormat.getTimeFormat(getContext()).format(new Date(at)));
 +        mAloneEnd.setAlpha(timer.isRunning() ? 1 : 0.5f);
 +        mAloneCancel.set(R.string.angel_cancel, GREY, true);
++        mAlonePause.sign(timer.isRunning() ? 3 : 2);
 +        if (timer.isRunning()) mAlonePause.set(R.string.angel_pause, ORANGE, true);
 +        else mAlonePause.set(R.string.angel_resume, GREEN, true);
 +    }
@@ -2275,6 +3665,15 @@ index 000000000..7b098b614
 +            });
 +            addView(delete, new LayoutParams(mOpen, -1, Gravity.END));
 +
++            final Less less = new Less(context);
++            less.setContentDescription(context.getString(R.string.angel_delete));
++            less.setOnClickListener(v -> slide(-mOpen));
++            final int disc = dp(context, 44);
++            final LayoutParams first =
++                    new LayoutParams(disc, disc, Gravity.START | Gravity.CENTER_VERTICAL);
++            first.setMarginStart(dp(context, 9));
++            addView(less, first);
++
 +            mFace = new LinearLayout(context);
 +            mFace.setGravity(Gravity.CENTER_VERTICAL);
 +            mFace.setBackgroundColor(AngelTabs.isDark(context) ? Color.BLACK : Color.WHITE);
@@ -2282,7 +3681,7 @@ index 000000000..7b098b614
 +            final LinearLayout words = new LinearLayout(context);
 +            words.setOrientation(LinearLayout.VERTICAL);
 +            final int ink = AngelParts.ink(context);
-+            time = AngelParts.text(context, 48, 300, ink);
++            time = AngelParts.text(context, 46, 400, fresh ? AngelParts.faint(context) : ink);
 +            time.setText(clock(fresh ? timer.getLength() : timer.getRemainingTime()));
 +            words.addView(time);
 +            final TextView name = AngelParts.text(context, 15, 400,
@@ -2300,13 +3699,23 @@ index 000000000..7b098b614
 +                toggle(timer(id));
 +                if (mPage == SETUP) turn(LIST);
 +            });
-+            final int size = dp(context, 52);
++            final int size = dp(context, 48);
 +            mFace.addView(button, new LinearLayout.LayoutParams(size, size));
-+            addView(mFace, new LayoutParams(-1, dp(context, 92)));
++            addView(mFace, new LayoutParams(-1, dp(context, 86)));
 +            final LayoutParams line =
 +                    new LayoutParams(-1, Math.max(1, dp(context, 0.5f)), Gravity.BOTTOM);
 +            line.setMarginStart(dp(context, 20));
 +            addView(AngelParts.line(context), line);
++            if (AngelErase.isEditing()) mFace.setTranslationX(dp(context, 38));
++        }
++
++        void edit(boolean on) {
++            slide(on ? dp(getContext(), 38) : 0);
++        }
++
++        private void slide(float to) {
++            mFace.animate().translationX(to).setDuration(320)
++                    .setInterpolator(new PathInterpolator(0.2f, 0.9f, 0.25f, 1f));
 +        }
 +
 +        @Override
@@ -2344,8 +3753,8 @@ index 000000000..7b098b614
 +                    // fall through
 +                case MotionEvent.ACTION_CANCEL:
 +                    final boolean open = mDragged && mFace.getTranslationX() < -mOpen / 2f;
-+                    mFace.animate().translationX(open ? -mOpen : 0).setDuration(280)
-+                            .setInterpolator(new PathInterpolator(0.2f, 0.9f, 0.25f, 1f));
++                    slide(open ? -mOpen
++                            : AngelErase.isEditing() ? dp(getContext(), 38) : 0);
 +                    return true;
 +                default:
 +                    return true;
@@ -2358,6 +3767,26 @@ index 000000000..7b098b614
 +            mAloneId = id;
 +            alone(timer);
 +            turn(ALONE);
++        }
++    }
++
++    /** The red disc of what can be taken away. */
++    private static final class Less extends View {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++
++        Less(Context context) {
++            super(context);
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float x = getWidth() / 2f;
++            final float y = getHeight() / 2f;
++            final float d = getResources().getDisplayMetrics().density;
++            mPaint.setColor(AngelParts.RED);
++            canvas.drawCircle(x, y, 11 * d, mPaint);
++            mPaint.setColor(Color.WHITE);
++            canvas.drawRoundRect(x - 6 * d, y - d, x + 6 * d, y + d, d, d, mPaint);
 +        }
 +    }
 +
@@ -2437,10 +3866,10 @@ index 000000000..7b098b614
 +}
 diff --git a/src/com/android/deskclock/AngelWatch.java b/src/com/android/deskclock/AngelWatch.java
 new file mode 100644
-index 000000000..ee76f71e8
+index 000000000..d1d0cec34
 --- /dev/null
 +++ b/src/com/android/deskclock/AngelWatch.java
-@@ -0,0 +1,420 @@
+@@ -0,0 +1,426 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -2523,10 +3952,16 @@ index 000000000..ee76f71e8
 +        super(context);
 +        setOrientation(VERTICAL);
 +        mFigures = AngelParts.text(context, 84, 200, AngelParts.ink(context));
++        mFigures.setTypeface(Typeface.create(
++                Typeface.create("angel-inter-display", Typeface.NORMAL), 200, false));
++        // Narrower than those of the font, and a bit more apart.
++        mFigures.setTextScaleX(0.891f);
++        mFigures.setLetterSpacing(0.0165f);
++        mFigures.setTranslationY(dp(context, -38));
 +        mFigures.setGravity(Gravity.CENTER);
 +        mDial = new Dial(context);
 +        mFaces = new Faces(context, mFigures, mDial);
-+        addView(mFaces, AngelParts.across(dp(context, 330)));
++        addView(mFaces, AngelParts.across(dp(context, 302)));
 +
 +        final FrameLayout buttons = new FrameLayout(context);
 +        final int side = dp(context, 16);
@@ -2614,7 +4049,7 @@ index 000000000..ee76f71e8
 +        final String words = say(total);
 +        // As large as the eight figures let it be, and smaller once there are hours.
 +        final float size = getWidth() / getResources().getDisplayMetrics().density
-+                * (words.length() > 8 ? 0.155f : 0.193f);
++                * (words.length() > 8 ? 0.205f : 0.257f);
 +        if (size > 0 && size != mSize) {
 +            mSize = size;
 +            mFigures.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, size);
@@ -2863,7 +4298,7 @@ index 000000000..ee76f71e8
 +}
 diff --git a/src/com/android/deskclock/AngelWheel.java b/src/com/android/deskclock/AngelWheel.java
 new file mode 100644
-index 000000000..8c3f460a5
+index 000000000..9cde2cdd8
 --- /dev/null
 +++ b/src/com/android/deskclock/AngelWheel.java
 @@ -0,0 +1,249 @@
@@ -2983,7 +4418,7 @@ index 000000000..8c3f460a5
 +        if (mDrums.length == 0) return;
 +        final float middle = getHeight() / 2f;
 +        final float half = ROW / 2 * mDensity;
-+        final float side = 16 * mDensity;
++        final float side = (mDrums[0].unit.isEmpty() ? 16 : 56) * mDensity;
 +        canvas.drawRoundRect(side, middle - half, getWidth() - side, middle + half,
 +                9 * mDensity, 9 * mDensity, mBand);
 +        final float wide = (getWidth() - 2 * side) / mDrums.length;
@@ -3118,10 +4553,10 @@ index 000000000..8c3f460a5
 +}
 diff --git a/src/com/android/deskclock/AngelWorld.java b/src/com/android/deskclock/AngelWorld.java
 new file mode 100644
-index 000000000..faf76ca15
+index 000000000..18ba00186
 --- /dev/null
 +++ b/src/com/android/deskclock/AngelWorld.java
-@@ -0,0 +1,240 @@
+@@ -0,0 +1,248 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -3318,12 +4753,20 @@ index 000000000..faf76ca15
 +
 +    /** A row that goes to the left uncovers a red pill, and far enough it is deleted. */
 +    static void swipe(RecyclerView list, IntConsumer delete) {
++        AngelErase.on(list, delete);
 +        final Context context = list.getContext();
 +        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 +        final String word = context.getString(R.string.angel_delete);
 +        final float gap = dp(context, 8);
 +        final float wide = dp(context, 84);
 +        new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT) {
++            @Override
++            public int getSwipeDirs(@NonNull RecyclerView in,
++                    @NonNull RecyclerView.ViewHolder holder) {
++                return AngelErase.isEditing() || AngelSleep.isFixed(holder.itemView) ? 0
++                        : super.getSwipeDirs(in, holder);
++            }
++
 +            @Override
 +            public boolean onMove(@NonNull RecyclerView in,
 +                    @NonNull RecyclerView.ViewHolder from, @NonNull RecyclerView.ViewHolder to) {
@@ -3376,10 +4819,22 @@ index bb271b756..c697db823 100644
  
      @Override
 diff --git a/src/com/android/deskclock/DeskClock.java b/src/com/android/deskclock/DeskClock.java
-index d1e95ad6a..e364f2461 100644
+index d1e95ad6a..9611f8c03 100644
 --- a/src/com/android/deskclock/DeskClock.java
 +++ b/src/com/android/deskclock/DeskClock.java
-@@ -231,12 +231,14 @@ public class DeskClock extends BaseActivity
+@@ -159,7 +159,10 @@ public class DeskClock extends BaseActivity
+         }
+ 
+         // Configure the menu item controllers add behavior to the toolbar.
+-        mOptionsMenuManager.addMenuItemController(new SettingsMenuItemController(this, true));
++        // In iOS they are in Settings.
++        if (!AngelTabs.isOn(this)) {
++            mOptionsMenuManager.addMenuItemController(new SettingsMenuItemController(this, true));
++        }
+ 
+         // Inflate the menu during creation to avoid a double layout pass. Otherwise, the menu
+         // inflation occurs *after* the initial draw and a second layout pass adds in the menu.
+@@ -231,12 +234,14 @@ public class DeskClock extends BaseActivity
          mFragmentUtils = new FragmentUtils(this);
          // Mirror changes made to the selected tab into UiDataModel.
          mBottomNavigation = findViewById(R.id.bottom_view);
@@ -3394,7 +4849,7 @@ index d1e95ad6a..e364f2461 100644
      }
  
      private final NavigationBarView.OnItemSelectedListener mNavigationListener
-@@ -542,7 +544,7 @@ public class DeskClock extends BaseActivity
+@@ -542,7 +547,7 @@ public class DeskClock extends BaseActivity
          // Update the selected tab in the mBottomNavigation if it does not agree with UiDataModel.
          mBottomNavigation.setSelectedItemId(selectedTab.getPageResId());
          mFragmentUtils.showFragment(selectedTab);
@@ -3435,8 +4890,32 @@ index f74974b2c..d37b50443 100644
          TimePickerDialogFragment.show(mFragment, alarm.hour, alarm.minutes);
      }
  
+diff --git a/src/com/android/deskclock/alarms/dataadapter/AlarmItemViewHolder.java b/src/com/android/deskclock/alarms/dataadapter/AlarmItemViewHolder.java
+index e7a4fc85f..22030dc0e 100644
+--- a/src/com/android/deskclock/alarms/dataadapter/AlarmItemViewHolder.java
++++ b/src/com/android/deskclock/alarms/dataadapter/AlarmItemViewHolder.java
+@@ -128,7 +128,8 @@ public abstract class AlarmItemViewHolder extends ItemAdapter.ItemViewHolder<Ala
+         if (alarm.daysOfWeek.isRepeating()) {
+             final Weekdays.Order weekdayOrder = DataModel.getDataModel().getWeekdayOrder();
+             final String daysOfWeekText = alarm.daysOfWeek.toString(context, weekdayOrder);
+-            daysOfWeek.setText(daysOfWeekText);
++            daysOfWeek.setText(com.android.deskclock.AngelSleep.words(
++                    context, alarm, weekdayOrder, daysOfWeekText));
+ 
+             final String string = alarm.daysOfWeek.toAccessibilityString(context, weekdayOrder);
+             daysOfWeek.setContentDescription(string);
+@@ -136,7 +137,8 @@ public abstract class AlarmItemViewHolder extends ItemAdapter.ItemViewHolder<Ala
+             final String labelText = Alarm.isTomorrow(alarm, Calendar.getInstance()) ?
+                     context.getString(R.string.alarm_tomorrow) :
+                     context.getString(R.string.alarm_today);
+-            daysOfWeek.setText(labelText);
++            daysOfWeek.setText(com.android.deskclock.AngelSleep.words(
++                    context, alarm, null, labelText));
+         }
+     }
+ 
 diff --git a/src/com/android/deskclock/alarms/dataadapter/CollapsedAlarmViewHolder.java b/src/com/android/deskclock/alarms/dataadapter/CollapsedAlarmViewHolder.java
-index 02e47ffa5..41954f919 100644
+index 02e47ffa5..b49982ce2 100644
 --- a/src/com/android/deskclock/alarms/dataadapter/CollapsedAlarmViewHolder.java
 +++ b/src/com/android/deskclock/alarms/dataadapter/CollapsedAlarmViewHolder.java
 @@ -28,6 +28,7 @@ import android.widget.TextView;
@@ -3493,6 +4972,17 @@ index 02e47ffa5..41954f919 100644
      @Override
      protected void onBindItemView(AlarmItemHolder itemHolder) {
          super.onBindItemView(itemHolder);
+@@ -95,7 +107,9 @@ public final class CollapsedAlarmViewHolder extends AlarmItemViewHolder {
+     }
+ 
+     private void bindReadOnlyLabel(Context context, Alarm alarm) {
+-        if (alarm.label != null && alarm.label.length() != 0) {
++        // In the iOS theme it goes in one line with the days.
++        if (alarm.label != null && alarm.label.length() != 0
++                && !com.android.deskclock.AngelTabs.isOn(context)) {
+             alarmLabel.setText(alarm.label);
+             alarmLabel.setVisibility(View.VISIBLE);
+             alarmLabel.setContentDescription(context.getString(R.string.label_description)
 diff --git a/src/com/android/deskclock/stopwatch/StopwatchFragment.java b/src/com/android/deskclock/stopwatch/StopwatchFragment.java
 index 8de47f226..c63f920e2 100644
 --- a/src/com/android/deskclock/stopwatch/StopwatchFragment.java
@@ -3535,3 +5025,16 @@ index d3e8a9c23..ce25e467b 100644
      }
  
      @Override
+diff --git a/src/com/android/deskclock/widget/toast/SnackbarManager.java b/src/com/android/deskclock/widget/toast/SnackbarManager.java
+index 5514ca9d1..32dabf340 100644
+--- a/src/com/android/deskclock/widget/toast/SnackbarManager.java
++++ b/src/com/android/deskclock/widget/toast/SnackbarManager.java
+@@ -30,6 +30,8 @@ public final class SnackbarManager {
+     private SnackbarManager() {}
+ 
+     public static void show(Snackbar snackbar) {
++        // Nothing is told like this in the iOS theme.
++        if (com.android.deskclock.AngelTabs.isOn(snackbar.getContext())) return;
+         sSnackbar = new WeakReference<>(snackbar);
+         snackbar.show();
+     }

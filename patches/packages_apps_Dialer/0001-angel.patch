@@ -1,41 +1,1627 @@
+diff --git a/java/com/android/dialer/app/calllog/AngelCallMenu.java b/java/com/android/dialer/app/calllog/AngelCallMenu.java
+new file mode 100644
+index 000000000..51a50248b
+--- /dev/null
++++ b/java/com/android/dialer/app/calllog/AngelCallMenu.java
+@@ -0,0 +1,280 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.app.calllog;
++
++import android.app.Dialog;
++import android.content.Context;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.Rect;
++import android.graphics.RectF;
++import android.graphics.Typeface;
++import android.graphics.drawable.ColorDrawable;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.Window;
++import android.view.WindowManager;
++import android.view.animation.PathInterpolator;
++import android.widget.FrameLayout;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import com.android.dialer.R;
++import com.android.incallui.AngelCall;
++
++/** The list that a button of the calls turns into. */
++public final class AngelCallMenu {
++  private static final PathInterpolator SPRING = new PathInterpolator(0.2f, 1.2f, 0.4f, 1f);
++  private static final PathInterpolator AWAY = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
++  private static final int BLUE = 0xFF0A84FF;
++
++  private final Context context;
++  private final View anchor;
++  private final boolean dark;
++  private final int ink;
++  private final LinearLayout list;
++  private final boolean checks;
++  private Dialog dialog;
++  private boolean leaving;
++
++  /** With {@code checks} there is room for a tick before each sign. */
++  public AngelCallMenu(View anchor, boolean checks) {
++    this.anchor = anchor;
++    this.checks = checks;
++    context = anchor.getContext();
++    dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
++        == Configuration.UI_MODE_NIGHT_YES;
++    ink = dark ? Color.WHITE : Color.BLACK;
++    list = new LinearLayout(context);
++    list.setOrientation(LinearLayout.VERTICAL);
++    list.setPadding(0, dp(10), 0, dp(10));
++    GradientDrawable glass = new GradientDrawable();
++    glass.setColor(dark ? 0xEB252528 : 0xF0F6F8FA);
++    glass.setCornerRadius(dp(32));
++    glass.setStroke(Math.max(1, dp(0.6f)), dark ? 0x33FFFFFF : 0x1F000000);
++    list.setBackground(glass);
++    list.setClickable(true);
++  }
++
++  private int dp(float value) {
++    return AngelCall.dp(context, value);
++  }
++
++  public AngelCallMenu add(int name, int sign, boolean checked, boolean red, Runnable run) {
++    int color = red ? 0xFFFF453A : ink;
++    LinearLayout row = new LinearLayout(context);
++    row.setGravity(Gravity.CENTER_VERTICAL);
++    int start = checks ? 38 : 18;
++    if (checks) {
++      ImageView tick = new ImageView(context);
++      if (checked) {
++        tick.setImageResource(R.drawable.angel_recent_tick);
++        tick.setColorFilter(ink);
++      }
++      LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(dp(14), dp(14));
++      at.setMarginStart(dp(19));
++      row.addView(tick, at);
++      start -= 33;
++    }
++    if (sign != 0) {
++      ImageView image = new ImageView(context);
++      image.setImageResource(sign);
++      image.setColorFilter(color);
++      LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(dp(24), dp(24));
++      at.setMarginStart(dp(start + 3));
++      row.addView(image, at);
++    }
++    TextView words = new TextView(context);
++    words.setText(name);
++    words.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++    words.setTextColor(color);
++    words.setSingleLine();
++    LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-2, -2);
++    at.setMarginStart(dp(sign != 0 ? 12 : start + 5));
++    row.addView(words, at);
++    row.setContentDescription(words.getText());
++    row.setSelected(checked);
++    row.setOnClickListener(v -> leave(run));
++    list.addView(row, new LinearLayout.LayoutParams(-1, dp(checks ? 40 : 44)));
++    return this;
++  }
++
++  public AngelCallMenu line() {
++    View line = new View(context);
++    line.setBackgroundColor(dark ? 0x26FFFFFF : 0x1F000000);
++    LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-1, Math.max(1, dp(0.5f)));
++    at.setMargins(dp(24), dp(10.5f), dp(24), dp(10.5f));
++    list.addView(line, at);
++    return this;
++  }
++
++  /** The two ways of seeing the app, drawn. */
++  public AngelCallMenu looks(boolean classic, Runnable toClassic, Runnable toUnified) {
++    LinearLayout both = new LinearLayout(context);
++    both.setPadding(dp(27), dp(11), dp(27), 0);
++    both.addView(look(true, classic, R.string.angel_recent_classic, toClassic),
++        new LinearLayout.LayoutParams(0, -2, 1));
++    both.addView(look(false, !classic, R.string.angel_recent_unified, toUnified),
++        new LinearLayout.LayoutParams(0, -2, 1));
++    list.addView(both, new LinearLayout.LayoutParams(-1, -2));
++    line();
++    return this;
++  }
++
++  private View look(boolean classic, boolean on, int name, Runnable run) {
++    LinearLayout one = new LinearLayout(context);
++    one.setOrientation(LinearLayout.VERTICAL);
++    one.setGravity(Gravity.CENTER_HORIZONTAL);
++    one.addView(new Phone(context, classic, on, dark),
++        new LinearLayout.LayoutParams(dp(42), dp(86)));
++    TextView words = new TextView(context);
++    words.setText(name);
++    words.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
++    words.setTextColor(ink);
++    words.setPadding(0, dp(6), 0, dp(8));
++    one.addView(words, new LinearLayout.LayoutParams(-2, -2));
++    ImageView mark = new ImageView(context);
++    if (on) {
++      mark.setBackground(AngelCall.circle(BLUE));
++      mark.setImageResource(R.drawable.angel_recent_tick);
++      mark.setColorFilter(Color.WHITE);
++      mark.setPadding(dp(5), dp(5), dp(5), dp(5));
++    } else {
++      GradientDrawable ring = AngelCall.circle(Color.TRANSPARENT);
++      ring.setStroke(dp(1.2f), dark ? 0xFFAEAEB2 : 0xFF3C3C43);
++      mark.setBackground(ring);
++    }
++    one.addView(mark, new LinearLayout.LayoutParams(dp(20.5f), dp(20.5f)));
++    one.setSelected(on);
++    one.setOnClickListener(v -> leave(on ? null : run));
++    return one;
++  }
++
++  /** Opens it over the button, that is at its corner. */
++  public void show() {
++    show(false);
++  }
++
++  /** Opens it under a row. */
++  public void showUnder() {
++    show(true);
++  }
++
++  private void show(boolean under) {
++    Rect screen =
++        context.getSystemService(WindowManager.class).getCurrentWindowMetrics().getBounds();
++    int[] at = new int[2];
++    anchor.getLocationOnScreen(at);
++    boolean end = !under && at[0] + anchor.getWidth() / 2 > screen.width() / 2;
++    int wide = dp(252);
++    list.measure(View.MeasureSpec.makeMeasureSpec(wide, View.MeasureSpec.EXACTLY),
++        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
++    int high = list.getMeasuredHeight();
++    int top = under ? at[1] + anchor.getHeight() + dp(4) : at[1];
++    boolean over = top + high > screen.height() - dp(30);
++    if (over) top = under ? at[1] - high - dp(4) : screen.height() - high - dp(30);
++
++    FrameLayout all = new FrameLayout(context);
++    all.setOnClickListener(v -> leave(null));
++    FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(wide, high);
++    place.topMargin = Math.max(dp(40), top);
++    place.leftMargin =
++        under ? dp(16) : end ? at[0] + anchor.getWidth() - wide : Math.max(dp(8), at[0]);
++    all.addView(list, place);
++    dialog = new Dialog(context, android.R.style.Theme_Translucent_NoTitleBar) {
++      @Override
++      public void onBackPressed() {
++        leave(null);
++      }
++    };
++    dialog.setContentView(all);
++    Window window = dialog.getWindow();
++    window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
++    window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
++        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
++    WindowManager.LayoutParams shape = window.getAttributes();
++    shape.width = screen.width();
++    shape.height = screen.height();
++    shape.gravity = Gravity.TOP | Gravity.START;
++    shape.setFitInsetsTypes(0);
++    shape.layoutInDisplayCutoutMode =
++        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
++    shape.windowAnimations = 0;
++    window.setAttributes(shape);
++    list.setPivotX(under ? dp(60) : end ? wide - dp(22) : dp(30));
++    list.setPivotY(under ? (over ? high : 0) : dp(22));
++    list.setScaleX(0.2f);
++    list.setScaleY(0.2f);
++    list.setAlpha(0);
++    dialog.show();
++    list.animate().scaleX(1).scaleY(1).setDuration(400).setInterpolator(SPRING);
++    list.animate().alpha(1);
++  }
++
++  private void leave(Runnable then) {
++    if (leaving) return;
++    leaving = true;
++    list.animate().alpha(0).scaleX(0.3f).scaleY(0.3f).setDuration(190).setInterpolator(AWAY)
++        .withEndAction(() -> {
++          dialog.dismiss();
++          if (then != null) then.run();
++        });
++  }
++
++  /** A little phone with its rows, or with the faces and its search. */
++  private static final class Phone extends View {
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final RectF box = new RectF();
++    private final boolean classic;
++    private final int strong;
++    private final int faint;
++
++    Phone(Context context, boolean classic, boolean on, boolean dark) {
++      super(context);
++      this.classic = classic;
++      strong = on ? BLUE : dark ? 0xFFA0A0A5 : 0xFF7C8084;
++      faint = (strong & 0xFFFFFF) | 0x40000000;
++    }
++
++    private void box(Canvas canvas, float left, float top, float right, float bottom, float round) {
++      float unit = getWidth() / 42f;
++      box.set(left * unit, top * unit, right * unit, bottom * unit);
++      canvas.drawRoundRect(box, round * unit, round * unit, paint);
++    }
++
++    @Override
++    protected void onDraw(Canvas canvas) {
++      float unit = getWidth() / 42f;
++      paint.setColor(strong);
++      paint.setStyle(Paint.Style.STROKE);
++      paint.setStrokeWidth(1.8f * unit);
++      box(canvas, 0.9f, 0.9f, 41.1f, 85.1f, 7);
++      paint.setStyle(Paint.Style.FILL);
++      box(canvas, 13, 0.9f, 29, 5, 2);
++      if (classic) box(canvas, 4, 75.5f, 38, 81.5f, 3);
++      else {
++        box(canvas, 4, 75.5f, 30, 81.5f, 3);
++        box(canvas, 32, 75.5f, 38, 81.5f, 3);
++      }
++      paint.setColor(faint);
++      if (classic) {
++        for (int i = 0; i < 6; i++) box(canvas, 4, 10.5f + i * 10, 38, 17 + i * 10, 1);
++      } else {
++        for (int i = 0; i < 8; i++) {
++          float left = 4 + i % 4 * 8.8f;
++          float top = 10.5f + i / 4 * 13;
++          box(canvas, left, top, left + 7.6f, top + 10.5f, 1.4f);
++        }
++      }
++    }
++  }
++}
+diff --git a/java/com/android/dialer/app/calllog/AngelCallSwipe.java b/java/com/android/dialer/app/calllog/AngelCallSwipe.java
+new file mode 100644
+index 000000000..8cc561cd4
+--- /dev/null
++++ b/java/com/android/dialer/app/calllog/AngelCallSwipe.java
+@@ -0,0 +1,253 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.app.calllog;
++
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.drawable.Drawable;
++import android.view.HapticFeedbackConstants;
++import android.view.MotionEvent;
++import android.view.VelocityTracker;
++import android.view.View;
++import android.view.ViewConfiguration;
++
++import androidx.annotation.NonNull;
++import androidx.dynamicanimation.animation.DynamicAnimation;
++import androidx.dynamicanimation.animation.SpringAnimation;
++import androidx.dynamicanimation.animation.SpringForce;
++import androidx.recyclerview.widget.RecyclerView;
++
++import com.android.dialer.R;
++
++/** A call goes aside with the finger, and what can be done with it grows in its place. */
++final class AngelCallSwipe extends RecyclerView.ItemDecoration
++    implements RecyclerView.OnItemTouchListener {
++  private static final float SIDE = 50;
++  private static final float STEP = 60;
++
++  private final RecyclerView list;
++  private final float unit;
++  private final int slop;
++  private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++  private final Drawable bin;
++  private final Drawable clock;
++  private View row;
++  private CallLogListItemViewHolder holder;
++  private long id;
++  private SpringAnimation spring;
++  private VelocityTracker speed;
++  private float downX;
++  private float downY;
++  private float from;
++  private boolean tracking;
++  private boolean moving;
++  private boolean closing;
++  private boolean far;
++  private float pull;
++
++  AngelCallSwipe(RecyclerView list) {
++    this.list = list;
++    Context context = list.getContext();
++    unit = context.getResources().getDisplayMetrics().density;
++    slop = ViewConfiguration.get(context).getScaledTouchSlop();
++    bin = context.getDrawable(R.drawable.angel_recent_bin).mutate();
++    clock = context.getDrawable(R.drawable.angel_recent_clock).mutate();
++    bin.setTint(0xFFFFFFFF);
++    clock.setTint(0xFFFFFFFF);
++    list.addItemDecoration(this);
++    list.addOnItemTouchListener(this);
++    list.addOnScrollListener(new RecyclerView.OnScrollListener() {
++      @Override
++      public void onScrollStateChanged(@NonNull RecyclerView view, int state) {
++        if (state == RecyclerView.SCROLL_STATE_DRAGGING) settle(0, 0);
++      }
++    });
++    list.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {
++      @Override
++      public void onChildViewAttachedToWindow(@NonNull View view) {}
++
++      @Override
++      public void onChildViewDetachedFromWindow(@NonNull View view) {
++        if (view == row) forget();
++      }
++    });
++  }
++
++  private void forget() {
++    if (spring != null) spring.cancel();
++    if (row != null) row.setTranslationX(0);
++    row = null;
++    holder = null;
++    pull = 0;
++  }
++
++  private float open() {
++    return (2 * STEP + 8) * unit;
++  }
++
++  @Override
++  public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView view,
++      @NonNull RecyclerView.State state) {
++    if (row == null) return;
++    if (holder.rowId != id) {
++      forget();
++      return;
++    }
++    float room = -row.getTranslationX();
++    if (room <= 0.5f) return;
++    pull += ((far ? 1 : 0) - pull) * 0.3f;
++    if (Math.abs((far ? 1 : 0) - pull) > 0.01f) view.postInvalidateOnAnimation();
++    float middle = row.getTop() + row.getTranslationY() + row.getHeight() / 2f;
++    float end = view.getWidth();
++    float x = (8 + STEP / 2) * unit;
++    draw(canvas, bin, 0xFFFF3B30, end - x - (room - STEP * unit - x + 14 * unit) * pull, middle,
++        Math.min(1, room / ((8 + STEP) * unit)));
++    draw(canvas, clock, 0xFF5E5CE6, end - x - STEP * unit, middle,
++        Math.min(1, (room - (8 + STEP) * unit) / (STEP * unit)) * (1 - pull));
++  }
++
++  private void draw(Canvas canvas, Drawable sign, int color, float x, float y, float grown) {
++    if (grown <= 0) return;
++    float size = SIDE * unit * (0.4f + 0.6f * grown);
++    paint.setColor(color);
++    paint.setAlpha(Math.round(255 * grown));
++    canvas.drawCircle(x, y, size / 2, paint);
++    int half = Math.round(size * 0.24f);
++    sign.setBounds(Math.round(x) - half, Math.round(y) - half, Math.round(x) + half,
++        Math.round(y) + half);
++    sign.setAlpha(Math.round(255 * grown));
++    sign.draw(canvas);
++  }
++
++  @Override
++  public boolean onInterceptTouchEvent(@NonNull RecyclerView view, @NonNull MotionEvent event) {
++    switch (event.getActionMasked()) {
++      case MotionEvent.ACTION_DOWN: {
++        moving = false;
++        closing = false;
++        tracking = false;
++        downX = event.getX();
++        downY = event.getY();
++        View under = view.findChildViewUnder(downX, downY);
++        if (under == null && row != null && downY >= row.getTop() && downY < row.getBottom()) {
++          under = row;
++        }
++        boolean isOpen = row != null && row.getTranslationX() < -1;
++        if (isOpen) {
++          float room = -row.getTranslationX();
++          if (under == row && downX > view.getWidth() - room) {
++            CallLogListItemViewHolder one = holder;
++            boolean first = downX > view.getWidth() - (8 + STEP) * unit;
++            settle(0, 0);
++            if (first) AngelRecents.erase(one);
++            else AngelRecents.remind(one);
++          } else {
++            settle(0, 0);
++          }
++          closing = true;
++          return true;
++        }
++        if (AngelRecents.isSelecting() || under == null
++            || !(view.getChildViewHolder(under) instanceof CallLogListItemViewHolder)) {
++          return false;
++        }
++        forget();
++        row = under;
++        holder = (CallLogListItemViewHolder) view.getChildViewHolder(under);
++        id = holder.rowId;
++        tracking = true;
++        speed = VelocityTracker.obtain();
++        speed.addMovement(event);
++        return false;
++      }
++      case MotionEvent.ACTION_MOVE: {
++        if (!tracking) return false;
++        speed.addMovement(event);
++        float x = event.getX() - downX;
++        float y = event.getY() - downY;
++        if (Math.abs(y) > slop && Math.abs(y) > Math.abs(x)) {
++          end();
++          return false;
++        }
++        if (x < -slop) {
++          downX = event.getX();
++          from = 0;
++          moving = true;
++          view.getParent().requestDisallowInterceptTouchEvent(true);
++          return true;
++        }
++        return false;
++      }
++      default:
++        end();
++        return false;
++    }
++  }
++
++  private void end() {
++    tracking = false;
++    moving = false;
++    if (speed != null) speed.recycle();
++    speed = null;
++  }
++
++  @Override
++  public void onTouchEvent(@NonNull RecyclerView view, @NonNull MotionEvent event) {
++    if (closing || !moving || row == null) return;
++    speed.addMovement(event);
++    switch (event.getActionMasked()) {
++      case MotionEvent.ACTION_MOVE: {
++        float to = from + event.getX() - downX;
++        if (to > 0) to = to / (1 + to / (40 * unit));
++        row.setTranslationX(to);
++        boolean now = -to > view.getWidth() * 0.6f;
++        if (now != far) {
++          far = now;
++          view.performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE);
++        }
++        view.invalidate();
++        break;
++      }
++      case MotionEvent.ACTION_UP: {
++        speed.computeCurrentVelocity(1000);
++        float at = speed.getXVelocity();
++        boolean all = far;
++        far = false;
++        end();
++        if (all) {
++          CallLogListItemViewHolder one = holder;
++          settle(-view.getWidth(), at);
++          view.postDelayed(() -> AngelRecents.erase(one), 160);
++          view.postDelayed(this::forget, 700);
++          return;
++        }
++        boolean wants = Math.abs(at) > 300 * unit ? at < 0 : -row.getTranslationX() > open() / 2;
++        settle(wants ? -open() : 0, at);
++        break;
++      }
++      case MotionEvent.ACTION_CANCEL:
++        far = false;
++        end();
++        settle(0, 0);
++        break;
++      default:
++        break;
++    }
++  }
++
++  private void settle(float to, float at) {
++    if (row == null || to == 0 && row.getTranslationX() == 0) return;
++    if (spring != null) spring.cancel();
++    spring = new SpringAnimation(row, DynamicAnimation.TRANSLATION_X, to);
++    spring.setSpring(new SpringForce(to).setStiffness(380).setDampingRatio(0.86f));
++    spring.setStartVelocity(at);
++    spring.addUpdateListener((animation, value, velocity) -> list.invalidate());
++    spring.start();
++  }
++
++  @Override
++  public void onRequestDisallowInterceptTouchEvent(boolean disallow) {}
++}
+diff --git a/java/com/android/dialer/app/calllog/AngelRecents.java b/java/com/android/dialer/app/calllog/AngelRecents.java
+new file mode 100644
+index 000000000..81fc9a831
+--- /dev/null
++++ b/java/com/android/dialer/app/calllog/AngelRecents.java
+@@ -0,0 +1,919 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.app.calllog;
++
++import android.content.ActivityNotFoundException;
++import android.content.ClipData;
++import android.content.ClipboardManager;
++import android.content.ComponentName;
++import android.content.ContentValues;
++import android.content.Context;
++import android.content.Intent;
++import android.content.res.ColorStateList;
++import android.database.Cursor;
++import android.graphics.Bitmap;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.ColorFilter;
++import android.graphics.ImageDecoder;
++import android.graphics.LinearGradient;
++import android.graphics.Outline;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.PixelFormat;
++import android.graphics.Rect;
++import android.graphics.Shader;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.net.Uri;
++import android.provider.CallLog.Calls;
++import android.provider.ContactsContract.CommonDataKinds.Phone;
++import android.provider.ContactsContract.Contacts;
++import android.text.TextUtils;
++import android.text.format.DateFormat;
++import android.text.format.DateUtils;
++import android.util.Log;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.HapticFeedbackConstants;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.ViewOutlineProvider;
++import android.widget.FrameLayout;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import androidx.recyclerview.widget.RecyclerView;
++
++import com.android.dialer.R;
++import com.android.dialer.main.impl.bottomnav.AngelTabs;
++import com.android.dialer.util.DialerUtils;
++import com.android.incallui.AngelCall;
++
++import java.lang.ref.WeakReference;
++import java.text.SimpleDateFormat;
++import java.util.ArrayList;
++import java.util.Calendar;
++import java.util.Date;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Locale;
++import java.util.Map;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++
++/** The page of the calls with the iOS theme: the favorites, and under them the last calls. */
++public final class AngelRecents {
++  /** What is asked of the calls. They go on where the types of Android end. */
++  public static final int ALL = -1;
++  public static final int UNKNOWN = -2;
++
++  private static final String TAG = "AngelRecents";
++  private static final String MARK = "angel_mark";
++  private static final String ARROW = "angel_arrow";
++  private static final String DATE = "angel_date";
++  private static final int BLUE = 0xFF0A84FF;
++  private static final int PICK = 0x616e;
++  private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
++
++  private record Person(long id, String key, String name, String number, String photo) {
++    Uri uri() {
++      return Contacts.getLookupUri(id, key);
++    }
++  }
++
++  private static WeakReference<AngelRecents> page = new WeakReference<>(null);
++  private static boolean selecting;
++  private static final Map<Long, long[]> chosen = new HashMap<>();
++
++  private final Context context;
++  private final CallLogFragment fragment;
++  private final RecyclerView list;
++  private final CallLogAdapter adapter;
++  private final LinearLayout head;
++  private final LinearLayout faces;
++  private final TextView title;
++  private List<Person> people = new ArrayList<>();
++  private boolean editing;
++  private TextView eraser;
++
++  private AngelRecents(CallLogFragment fragment, RecyclerView list, CallLogAdapter adapter) {
++    this.fragment = fragment;
++    this.list = list;
++    this.adapter = adapter;
++    context = list.getContext();
++    head = new LinearLayout(context);
++    head.setOrientation(LinearLayout.VERTICAL);
++    head.setLayoutParams(new ViewGroup.LayoutParams(-1, -2));
++    faces = new LinearLayout(context);
++    faces.setOrientation(LinearLayout.VERTICAL);
++    title = new TextView(context);
++    title.setText(R.string.angel_recents);
++    title.setTypeface(Typeface.create(Typeface.DEFAULT, 700, false));
++    title.setTextColor(ink(context));
++    title.setIncludeFontPadding(false);
++    title.setGravity(Gravity.CENTER_VERTICAL);
++    title.setAccessibilityHeading(true);
++    title.setPaddingRelative(dp(17), 0, dp(17), 0);
++    if (isClassic(context)) {
++      title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
++      head.addView(title, new LinearLayout.LayoutParams(-1, dp(48)));
++      head.addView(field());
++    } else {
++      title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
++      head.addView(faces, new LinearLayout.LayoutParams(-1, -2));
++      head.addView(title, new LinearLayout.LayoutParams(-1, dp(40)));
++    }
++  }
++
++  // The page
++
++  /** Puts over the calls what goes with them. */
++  static void attach(CallLogFragment fragment, RecyclerView list, CallLogAdapter adapter) {
++    if (!isOn(list.getContext()) || fragment.getClass() != CallLogFragment.class) return;
++    new AngelCallSwipe(list);
++    if (fragment.isAngelWhole()) {
++      AngelRecents made = new AngelRecents(fragment, list, adapter);
++      page = new WeakReference<>(made);
++      stop();
++      adapter.getAlertManager().add(made.head);
++      made.read();
++    }
++  }
++
++  static boolean isOn(Context context) {
++    return AngelCall.isOn(context);
++  }
++
++  private int dp(float value) {
++    return AngelCall.dp(context, value);
++  }
++
++  private static int ink(Context context) {
++    return AngelTabs.isDark(context) ? Color.WHITE : Color.BLACK;
++  }
++
++  private static int quiet(Context context) {
++    return AngelTabs.isDark(context) ? 0xFF98989F : 0xFF808085;
++  }
++
++  private static int plate(Context context) {
++    return AngelTabs.isDark(context) ? 0xFF1C1C1E : 0xFFEFEFF2;
++  }
++
++  private View field() {
++    LinearLayout field = new LinearLayout(context);
++    field.setGravity(Gravity.CENTER_VERTICAL);
++    GradientDrawable shape = new GradientDrawable();
++    shape.setColor(plate(context));
++    shape.setCornerRadius(dp(18));
++    field.setBackground(shape);
++    ImageView glass = new ImageView(context);
++    glass.setImageResource(R.drawable.angel_call_find);
++    glass.setColorFilter(quiet(context));
++    LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(dp(20), dp(20));
++    at.setMarginStart(dp(9));
++    at.setMarginEnd(dp(6));
++    field.addView(glass, at);
++    TextView words = new TextView(context);
++    words.setText(R.string.angel_recent_search);
++    words.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++    words.setTextColor(quiet(context));
++    field.addView(words, new LinearLayout.LayoutParams(-2, -2));
++    field.setOnClickListener(
++        v -> v.getRootView().findViewById(R.id.search_view_container).performClick());
++    LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(-1, dp(36));
++    place.setMargins(dp(17), dp(4), dp(17), dp(10));
++    field.setLayoutParams(place);
++    return field;
++  }
++
++  /** Reads again who the favorites are. */
++  static void refresh() {
++    AngelRecents now = page.get();
++    if (now != null) now.read();
++  }
++
++  private void read() {
++    if (isClassic(context)) return;
++    WORKER.execute(() -> {
++      List<Person> found = new ArrayList<>();
++      try (Cursor cursor = context.getContentResolver().query(Phone.CONTENT_URI,
++          new String[] {Phone.CONTACT_ID, Phone.LOOKUP_KEY, Phone.DISPLAY_NAME_PRIMARY,
++              Phone.NUMBER, Phone.PHOTO_URI},
++          Phone.STARRED + "=1", null,
++          Phone.PINNED + ", " + Phone.SORT_KEY_PRIMARY + ", " + Phone.IS_SUPER_PRIMARY + " DESC, "
++              + Phone.IS_PRIMARY + " DESC")) {
++        long last = -1;
++        while (cursor != null && cursor.moveToNext()) {
++          if (cursor.getLong(0) == last) continue;
++          last = cursor.getLong(0);
++          found.add(new Person(last, cursor.getString(1), cursor.getString(2),
++              cursor.getString(3), cursor.getString(4)));
++        }
++      } catch (RuntimeException e) {
++        Log.w(TAG, "The favorites could not be read", e);
++      }
++      list.post(() -> {
++        if (found.equals(people)) return;
++        people = found;
++        if (people.isEmpty()) editing = false;
++        lay();
++      });
++    });
++  }
++
++  private void lay() {
++    faces.removeAllViews();
++    if (fragment.getAngelKind() != ALL) return;
++    float gap = 16.7f;
++    int wide = (context.getResources().getDisplayMetrics().widthPixels - dp(gap) * 4) / 3;
++    LinearLayout row = null;
++    for (int i = 0; i < people.size(); i++) {
++      if (i % 3 == 0) {
++        row = new LinearLayout(context);
++        row.setClipChildren(false);
++        faces.addView(row, new LinearLayout.LayoutParams(-1, -2));
++      }
++      LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(wide, -2);
++      at.setMarginStart(dp(gap));
++      row.addView(card(people.get(i), wide), at);
++    }
++    faces.setClipChildren(false);
++  }
++
++  private View card(Person person, int wide) {
++    LinearLayout all = new LinearLayout(context);
++    all.setOrientation(LinearLayout.VERTICAL);
++    all.setClipChildren(false);
++    FrameLayout card = new FrameLayout(context);
++    card.setOutlineProvider(new ViewOutlineProvider() {
++      @Override
++      public void getOutline(View view, Outline outline) {
++        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(28));
++      }
++    });
++    card.setClipToOutline(true);
++    card.setBackgroundColor(plate(context));
++    ImageView face = new ImageView(context);
++    face.setImageDrawable(new Face(initial(person.name)));
++    card.addView(face, new FrameLayout.LayoutParams(dp(65), dp(65), Gravity.CENTER));
++    if (person.photo != null) picture(person.photo, card);
++    FrameLayout holder = new FrameLayout(context);
++    holder.setClipChildren(false);
++    holder.addView(card, new FrameLayout.LayoutParams(-1, -1));
++    if (editing) {
++      ImageView less = new ImageView(context);
++      less.setImageResource(R.drawable.angel_recent_less);
++      less.setColorFilter(ink(context));
++      GradientDrawable round = AngelCall.circle(AngelTabs.isDark(context) ? 0xFF48484A : 0xFFD8D8DD);
++      less.setBackground(round);
++      less.setPadding(dp(5), dp(5), dp(5), dp(5));
++      less.setContentDescription(context.getString(R.string.angel_recent_unstar));
++      less.setOnClickListener(v -> star(person.uri(), false));
++      FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(dp(26), dp(26));
++      at.leftMargin = -dp(5);
++      at.topMargin = -dp(5);
++      holder.addView(less, at);
++    }
++    all.addView(holder, new LinearLayout.LayoutParams(-1, Math.round(wide * 162f / 107.6f)));
++
++    LinearLayout under = new LinearLayout(context);
++    under.setGravity(Gravity.CENTER);
++    ImageView sign = new ImageView(context);
++    sign.setImageResource(R.drawable.angel_call_phone);
++    sign.setColorFilter(quiet(context));
++    under.addView(sign, new LinearLayout.LayoutParams(dp(13), dp(13)));
++    TextView name = new TextView(context);
++    name.setText(first(person.name));
++    name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
++    name.setTextColor(quiet(context));
++    name.setSingleLine();
++    name.setEllipsize(TextUtils.TruncateAt.END);
++    name.setPaddingRelative(dp(5), 0, 0, 0);
++    under.addView(name, new LinearLayout.LayoutParams(-2, -2));
++    all.addView(under, new LinearLayout.LayoutParams(-1, dp(35.5f)));
++
++    all.setContentDescription(person.name);
++    all.setOnClickListener(v -> {
++      if (!editing) call(context, person.number);
++    });
++    all.setOnLongClickListener(v -> {
++      v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
++      new AngelCallMenu(v, false)
++          .add(R.string.angel_recent_call, R.drawable.angel_recent_phone, false, false,
++              () -> call(context, person.number))
++          .add(R.string.angel_recent_message, R.drawable.angel_recent_bubble, false, false,
++              () -> message(context, person.number))
++          .add(R.string.angel_recent_unstar, R.drawable.angel_recent_bin, false, true,
++              () -> star(person.uri(), false))
++          .show();
++      return true;
++    });
++    return all;
++  }
++
++  private void picture(String photo, FrameLayout card) {
++    WORKER.execute(() -> {
++      try {
++        Bitmap bitmap = ImageDecoder.decodeBitmap(
++            ImageDecoder.createSource(context.getContentResolver(), Uri.parse(photo)));
++        card.post(() -> {
++          card.removeAllViews();
++          ImageView whole = new ImageView(context);
++          whole.setScaleType(ImageView.ScaleType.CENTER_CROP);
++          whole.setImageBitmap(bitmap);
++          card.addView(whole, new FrameLayout.LayoutParams(-1, -1));
++        });
++      } catch (java.io.IOException | RuntimeException e) {
++        Log.w(TAG, "No picture", e);
++      }
++    });
++  }
++
++  private static String first(String name) {
++    if (name == null) return "";
++    int space = name.indexOf(' ');
++    return space > 0 ? name.substring(0, space) : name;
++  }
++
++  private static String initial(String name) {
++    return TextUtils.isEmpty(name) || !Character.isLetter(name.codePointAt(0)) ? null
++        : new String(Character.toChars(name.codePointAt(0))).toUpperCase(Locale.getDefault());
++  }
++
++  private void star(Uri person, boolean on) {
++    WORKER.execute(() -> {
++      ContentValues values = new ContentValues();
++      values.put(Contacts.STARRED, on ? 1 : 0);
++      try {
++        context.getContentResolver().update(person, values, null, null);
++      } catch (RuntimeException e) {
++        Log.w(TAG, "It could not be changed", e);
++      }
++      read();
++    });
++  }
++
++  // What the head of the page asks
++
++  /** The name of the page, or null while something is being chosen. */
++  public static CharSequence title(Context context) {
++    AngelRecents now = page.get();
++    if (selecting) {
++      return context.getResources().getQuantityString(
++          R.plurals.angel_recent_chosen, chosen.size(), chosen.size());
++    }
++    if (now == null) return context.getString(R.string.angel_tab_calls);
++    switch (now.fragment.getAngelKind()) {
++      case Calls.MISSED_TYPE:
++        return context.getString(R.string.angel_recent_missed);
++      case UNKNOWN:
++        return context.getString(R.string.angel_recent_unknown_callers);
++      case Calls.BLOCKED_TYPE:
++        return context.getString(R.string.angel_recent_spam);
++      default:
++        return context.getString(R.string.angel_tab_calls);
++    }
++  }
++
++  public static boolean isClassic(Context context) {
++    return context.getSharedPreferences("angel_phone", 0).getBoolean("classic", false);
++  }
++
++  private static void setClassic(Context context, boolean classic) {
++    context.getSharedPreferences("angel_phone", 0).edit().putBoolean("classic", classic).commit();
++    for (Context c = context; c instanceof android.content.ContextWrapper;
++        c = ((android.content.ContextWrapper) c).getBaseContext()) {
++      if (c instanceof android.app.Activity) {
++        ((android.app.Activity) c).recreate();
++        return;
++      }
++    }
++  }
++
++  /** Whether the page is changing something, so that its head has only the way out. */
++  public static boolean isChanging() {
++    AngelRecents now = page.get();
++    return selecting || now != null && now.editing;
++  }
++
++  public static boolean isSelecting() {
++    return selecting;
++  }
++
++  /** Whether only some of the calls are seen. */
++  public static boolean isFiltered() {
++    return kind() != ALL;
++  }
++
++  public static int kind() {
++    AngelRecents now = page.get();
++    return now == null ? ALL : now.fragment.getAngelKind();
++  }
++
++  public static void see(int kind) {
++    AngelRecents now = page.get();
++    if (now == null) return;
++    now.fragment.seeAngel(kind);
++    now.title.setVisibility(kind == ALL || isClassic(now.context) ? View.VISIBLE : View.GONE);
++    now.lay();
++    now.list.scrollToPosition(0);
++  }
++
++  /** The button at the start of the head. */
++  public static void edit(View button) {
++    AngelRecents now = page.get();
++    if (now == null) return;
++    if (now.editing) {
++      now.pick();
++      return;
++    }
++    AngelCallMenu menu = new AngelCallMenu(button, false)
++        .add(R.string.angel_recent_select, R.drawable.angel_recent_select, false, false,
++            now::choose);
++    if (!isClassic(now.context)) {
++      if (now.people.isEmpty()) {
++        menu.add(R.string.angel_recent_add, R.drawable.angel_recent_star, false, false, now::pick);
++      } else {
++        menu.add(R.string.angel_recent_favorites, R.drawable.angel_recent_star, false, false,
++            () -> {
++              now.editing = true;
++              now.lay();
++              now.list.smoothScrollToPosition(0);
++            });
++      }
++    }
++    menu.show();
++  }
++
++  /** The button at the end of the head. */
++  public static void filter(View button, boolean voicemail, Runnable toCalls, Runnable toVoicemail,
++      Runnable manage) {
++    Context context = button.getContext();
++    boolean classic = isClassic(context);
++    int kind = voicemail ? 0 : kind();
++    AngelCallMenu menu = new AngelCallMenu(button, true)
++        .looks(classic, () -> setClassic(context, true), () -> setClassic(context, false))
++        .add(R.string.angel_tab_calls, R.drawable.angel_recent_phone, kind == ALL, false, () -> {
++          toCalls.run();
++          see(ALL);
++        });
++    if (!classic) {
++      menu.add(R.string.angel_recent_missed, R.drawable.angel_recent_missed,
++          kind == Calls.MISSED_TYPE, false, () -> {
++            toCalls.run();
++            see(Calls.MISSED_TYPE);
++          });
++      menu.add(R.string.angel_recent_voicemail, R.drawable.angel_recent_voicemail, voicemail,
++          false, toVoicemail);
++    }
++    menu.add(R.string.angel_recent_unknown_callers, R.drawable.angel_recent_unknown,
++        kind == UNKNOWN, false, () -> {
++          toCalls.run();
++          see(UNKNOWN);
++        });
++    menu.add(R.string.angel_recent_spam, R.drawable.angel_recent_spam, kind == Calls.BLOCKED_TYPE,
++        false, () -> {
++          toCalls.run();
++          see(Calls.BLOCKED_TYPE);
++        });
++    menu.line().add(R.string.angel_recent_manage, 0, false, false, manage).show();
++  }
++
++  private void pick() {
++    try {
++      fragment.startActivityForResult(
++          new Intent(Intent.ACTION_PICK, Phone.CONTENT_URI), PICK);
++    } catch (ActivityNotFoundException e) {
++      Log.w(TAG, "Nobody to choose with", e);
++    }
++  }
++
++  static void picked(int request, Intent data) {
++    AngelRecents now = page.get();
++    if (request != PICK || data == null || data.getData() == null || now == null) return;
++    WORKER.execute(() -> {
++      try (Cursor cursor = now.context.getContentResolver().query(data.getData(),
++          new String[] {Phone.CONTACT_ID, Phone.LOOKUP_KEY}, null, null, null)) {
++        if (cursor != null && cursor.moveToFirst()) {
++          now.star(Contacts.getLookupUri(cursor.getLong(0), cursor.getString(1)), true);
++        }
++      } catch (RuntimeException e) {
++        Log.w(TAG, "It could not be added", e);
++      }
++    });
++  }
++
++  private void choose() {
++    selecting = true;
++    chosen.clear();
++    adapter.notifyDataSetChanged();
++    View root = list.getRootView();
++    View tabs = root.findViewById(R.id.bottom_nav_bar);
++    if (tabs != null) tabs.setVisibility(View.INVISIBLE);
++    eraser = new TextView(context);
++    eraser.setText(R.string.angel_recent_delete);
++    eraser.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++    eraser.setGravity(Gravity.CENTER);
++    eraser.setPadding(dp(20), 0, dp(20), 0);
++    GradientDrawable glass = new GradientDrawable();
++    glass.setColor(AngelTabs.isDark(context) ? 0xFF1F1F22 : 0xFFF7F7F9);
++    glass.setCornerRadius(dp(24));
++    glass.setStroke(Math.max(1, dp(0.7f)), AngelTabs.isDark(context) ? 0x30FFFFFF : 0x14000000);
++    eraser.setBackground(glass);
++    eraser.setOnClickListener(v -> {
++      if (chosen.isEmpty()) return;
++      List<long[]> gone = new ArrayList<>(chosen.values());
++      stop();
++      for (long[] ids : gone) erase(context, ids);
++    });
++    FrameLayout.LayoutParams at =
++        new FrameLayout.LayoutParams(-2, dp(48), Gravity.BOTTOM | Gravity.END);
++    at.rightMargin = dp(21);
++    at.bottomMargin = dp(28);
++    ((ViewGroup) root.findViewById(android.R.id.content)).addView(eraser, at);
++    count();
++  }
++
++  private void count() {
++    if (eraser == null) return;
++    eraser.setTextColor(chosen.isEmpty() ? 0x808E8E93 : 0xFFFF453A);
++  }
++
++  /** Leaves the page as it is always. */
++  public static void stop() {
++    AngelRecents now = page.get();
++    boolean was = selecting;
++    selecting = false;
++    chosen.clear();
++    if (now == null) return;
++    if (now.eraser != null) {
++      ((ViewGroup) now.eraser.getParent()).removeView(now.eraser);
++      now.eraser = null;
++      View tabs = now.list.getRootView().findViewById(R.id.bottom_nav_bar);
++      if (tabs != null) tabs.setVisibility(View.VISIBLE);
++    }
++    if (now.editing) {
++      now.editing = false;
++      now.lay();
++    }
++    if (was) now.adapter.notifyDataSetChanged();
++  }
++
++  // The rows
++
++  /** Gives a new row its shape. */
++  static void dress(CallLogListItemViewHolder one, boolean voicemail) {
++    Context context = one.itemView.getContext();
++    if (!isOn(context)) return;
++    ViewGroup.MarginLayoutParams all =
++        (ViewGroup.MarginLayoutParams) one.callLogEntryView.getLayoutParams();
++    all.setMargins(0, 0, 0, 0);
++    all.setMarginStart(0);
++    all.setMarginEnd(0);
++    one.callLogEntryView.setRadius(0);
++    one.callLogEntryView.setCardElevation(0);
++    one.callLogEntryView.setCardBackgroundColor(Color.TRANSPARENT);
++    one.callLogEntryView.setContentPadding(0, 0, 0, 0);
++    one.callLogEntryView.setUseCompatPadding(false);
++    LinearLayout row = (LinearLayout) one.primaryActionView;
++    row.getLayoutParams().height = AngelCall.dp(context, 75);
++    row.setPaddingRelative(AngelCall.dp(context, 15.3f), 0, AngelCall.dp(context, 15.5f), 0);
++    row.setForeground(new Line(context));
++    row.setBackground(null);
++
++    int side = AngelCall.dp(context, 45);
++    View photo = one.quickContactView;
++    photo.setPadding(0, 0, 0, 0);
++    photo.getLayoutParams().width = side;
++    photo.getLayoutParams().height = side;
++    ((LinearLayout.LayoutParams) ((View) photo.getParent()).getLayoutParams()).gravity =
++        Gravity.CENTER_VERTICAL;
++
++    ImageView mark = new ImageView(context);
++    mark.setTag(MARK);
++    mark.setVisibility(View.GONE);
++    int small = AngelCall.dp(context, 5);
++    mark.setPadding(small, small, small, small);
++    LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(
++        AngelCall.dp(context, 22), AngelCall.dp(context, 22));
++    at.setMarginEnd(AngelCall.dp(context, 14));
++    row.addView(mark, 0, at);
++
++    PhoneCallDetailsViews words = one.phoneCallDetailsViews;
++    LinearLayout under = (LinearLayout) words.callTypeView;
++    LinearLayout column = (LinearLayout) under.getParent();
++    ((LinearLayout.LayoutParams) column.getLayoutParams())
++        .setMarginStart(AngelCall.dp(context, 8.7f));
++    ((LinearLayout.LayoutParams) words.nameView.getLayoutParams()).bottomMargin = 0;
++    words.nameView.setIncludeFontPadding(false);
++    words.callLocationAndDate.setIncludeFontPadding(false);
++    words.callLocationAndDate.setSingleLine();
++    words.callLocationAndDate.setEllipsize(TextUtils.TruncateAt.END);
++    ((LinearLayout.LayoutParams) under.getLayoutParams()).topMargin = -AngelCall.dp(context, 0.5f);
++
++    View arrow = new Arrow(context);
++    arrow.setTag(ARROW);
++    LinearLayout.LayoutParams before = new LinearLayout.LayoutParams(
++        AngelCall.dp(context, 9), AngelCall.dp(context, 9));
++    before.setMarginEnd(AngelCall.dp(context, 4.5f));
++    before.gravity = Gravity.CENTER_VERTICAL;
++    under.addView(arrow, 0, before);
++
++    TextView date = new TextView(context);
++    date.setTag(DATE);
++    date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
++    date.setTextColor(quiet(context));
++    date.setSingleLine();
++    LinearLayout.LayoutParams aside = new LinearLayout.LayoutParams(-2, -2);
++    aside.setMargins(AngelCall.dp(context, 8), 0, AngelCall.dp(context, 10), 0);
++    row.addView(date, row.indexOfChild(one.primaryActionButtonView), aside);
++
++    ImageView button = one.primaryActionButtonView;
++    int round = AngelCall.dp(context, 37);
++    LinearLayout.LayoutParams place = (LinearLayout.LayoutParams) button.getLayoutParams();
++    place.width = round;
++    place.height = round;
++    int air = AngelCall.dp(context, 9.5f);
++    button.setPadding(air, air, air, air);
++    button.setScaleType(ImageView.ScaleType.FIT_CENTER);
++    button.setBackground(AngelCall.circle(plate(context)));
++    button.setImageTintList(ColorStateList.valueOf(BLUE));
++    if (voicemail) return;
++    View.OnClickListener open = v -> touch(one);
++    one.primaryActionView.setOnClickListener(open);
++    one.primaryActionView.setOnCreateContextMenuListener(null);
++    one.primaryActionView.setOnLongClickListener(v -> hold(one));
++    photo.setOnClickListener(open);
++  }
++
++  /** The last thing when a row is filled in. */
++  static void bind(CallLogListItemViewHolder one) {
++    Context context = one.itemView.getContext();
++    if (!isOn(context)) return;
++    one.dayGroupHeader.setVisibility(View.GONE);
++    ImageView mark = one.itemView.findViewWithTag(MARK);
++    if (mark == null) return;
++    boolean on = chosen.containsKey(one.rowId);
++    mark.setVisibility(selecting ? View.VISIBLE : View.GONE);
++    if (selecting) {
++      if (on) {
++        mark.setBackground(AngelCall.circle(BLUE));
++        mark.setImageResource(R.drawable.angel_recent_tick);
++        mark.setColorFilter(Color.WHITE);
++      } else {
++        GradientDrawable ring = AngelCall.circle(Color.TRANSPARENT);
++        ring.setStroke(AngelCall.dp(context, 1.5f), 0x808E8E93);
++        mark.setBackground(ring);
++        mark.setImageDrawable(null);
++      }
++      one.primaryActionButtonView.setVisibility(View.GONE);
++    }
++  }
++
++  private static void touch(CallLogListItemViewHolder one) {
++    if (selecting) {
++      if (chosen.remove(one.rowId) == null) chosen.put(one.rowId, one.callIds);
++      bind(one);
++      AngelRecents now = page.get();
++      if (now != null) now.count();
++      return;
++    }
++    if (one.callType == Calls.MISSED_TYPE) {
++      CallLogAsyncTaskUtil.markCallAsRead(one.itemView.getContext(), one.callIds);
++    }
++    if (isClassic(one.itemView.getContext()) && one.primaryActionButtonView.getTag() != null) {
++      one.angelCall();
++    } else {
++      one.angelOpen();
++    }
++  }
++
++  private static boolean hold(CallLogListItemViewHolder one) {
++    if (selecting) return false;
++    Context context = one.itemView.getContext();
++    one.itemView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
++    AngelCallMenu menu = new AngelCallMenu(one.primaryActionView, false);
++    if (!TextUtils.isEmpty(one.number)) {
++      menu.add(R.string.angel_recent_call, R.drawable.angel_recent_phone, false, false,
++          () -> call(context, one.number));
++      menu.add(R.string.angel_recent_message, R.drawable.angel_recent_bubble, false, false,
++          () -> message(context, one.number));
++      menu.add(R.string.angel_recent_copy, R.drawable.angel_recent_copy, false, false,
++          () -> context.getSystemService(ClipboardManager.class)
++              .setPrimaryClip(ClipData.newPlainText(null, one.number)));
++      menu.line();
++      menu.add(one.isBlocked ? R.string.angel_recent_unblock : R.string.angel_recent_block,
++          R.drawable.angel_recent_block, false, !one.isBlocked, one::angelBlock);
++    }
++    menu.add(R.string.angel_recent_delete, R.drawable.angel_recent_bin, false, true,
++        () -> erase(one));
++    menu.showUnder();
++    return true;
++  }
++
++  static void erase(CallLogListItemViewHolder one) {
++    erase(one.itemView.getContext(), one.callIds);
++  }
++
++  private static void erase(Context context, long[] ids) {
++    if (ids == null || ids.length == 0) return;
++    StringBuilder all = new StringBuilder();
++    for (long id : ids) all.append(all.length() == 0 ? "" : ",").append(id);
++    Context app = context.getApplicationContext();
++    WORKER.execute(() -> {
++      try {
++        app.getContentResolver().delete(Calls.CONTENT_URI, Calls._ID + " IN (" + all + ")", null);
++      } catch (RuntimeException e) {
++        Log.w(TAG, "It could not be deleted", e);
++      }
++    });
++  }
++
++  /** Writes down that somebody has to be called. */
++  static void remind(CallLogListItemViewHolder one) {
++    Context context = one.itemView.getContext();
++    try {
++      context.startActivity(new Intent()
++          .setComponent(new ComponentName(
++              "org.theangelos.studio", "org.theangelos.studio.RemindersActivity"))
++          .putExtra(Intent.EXTRA_TITLE,
++              context.getString(R.string.angel_recent_call_back, one.nameOrNumber)));
++    } catch (ActivityNotFoundException | SecurityException e) {
++      Log.w(TAG, "No reminders", e);
++    }
++  }
++
++  private static void call(Context context, String number) {
++    DialerUtils.startActivityWithErrorToast(context,
++        IntentProvider.getReturnCallIntentProvider(number).getClickIntent(context));
++  }
++
++  private static void message(Context context, String number) {
++    DialerUtils.startActivityWithErrorToast(context,
++        new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)));
++  }
++
++  /** The hour today, the day in this week and the date before it. */
++  static String when(Context context, long time) {
++    if (DateUtils.isToday(time)) return DateFormat.getTimeFormat(context).format(new Date(time));
++    Calendar day = Calendar.getInstance();
++    day.set(Calendar.HOUR_OF_DAY, 0);
++    day.set(Calendar.MINUTE, 0);
++    day.set(Calendar.SECOND, 0);
++    day.set(Calendar.MILLISECOND, 0);
++    day.add(Calendar.DAY_OF_YEAR, -1);
++    if (time >= day.getTimeInMillis()) return context.getString(R.string.angel_recent_yesterday);
++    day.add(Calendar.DAY_OF_YEAR, -5);
++    Locale locale = context.getResources().getConfiguration().getLocales().get(0);
++    if (time >= day.getTimeInMillis()) {
++      return new SimpleDateFormat("EEEE", locale).format(new Date(time));
++    }
++    return java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT, locale)
++        .format(new Date(time));
++  }
++
++  /** The words under the name, the way of the call and when it was. */
++  static void say(PhoneCallDetailsViews views, long time, int type, int count, CharSequence kind) {
++    Context context = views.nameView.getContext();
++    View row = (View) views.callTypeView.getParent().getParent();
++    TextView date = row.findViewWithTag(DATE);
++    if (date == null) return;
++    boolean lost = type == Calls.MISSED_TYPE || type == Calls.REJECTED_TYPE;
++    views.nameView.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++    views.nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++    views.nameView.setTextColor(!lost ? ink(context)
++        : AngelTabs.isDark(context) ? 0xFFFF453A : 0xFFFF3B30);
++    String words = TextUtils.isEmpty(kind)
++        ? context.getString(R.string.angel_recent_unknown) : kind.toString().toLowerCase();
++    views.callLocationAndDate.setText(count > 1 ? words + " (" + count + ")" : words);
++    views.callLocationAndDate.setTypeface(Typeface.DEFAULT);
++    views.callLocationAndDate.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
++    views.callLocationAndDate.setTextColor(quiet(context));
++    views.callTypeIcons.setVisibility(View.GONE);
++    views.callAccountLabel.setVisibility(View.GONE);
++    Arrow arrow = row.findViewWithTag(ARROW);
++    arrow.setOut(type == Calls.OUTGOING_TYPE);
++    date.setText(when(context, time));
++  }
++
++  /** Where a call goes. */
++  private static final class Arrow extends View {
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private boolean out;
++
++    Arrow(Context context) {
++      super(context);
++      paint.setColor(quiet(context));
++      paint.setStyle(Paint.Style.STROKE);
++      paint.setStrokeWidth(AngelCall.dp(context, 1.2f));
++      paint.setStrokeCap(Paint.Cap.ROUND);
++      paint.setStrokeJoin(Paint.Join.ROUND);
++    }
++
++    void setOut(boolean out) {
++      this.out = out;
++      invalidate();
++    }
++
++    @Override
++    protected void onDraw(Canvas canvas) {
++      float air = paint.getStrokeWidth() / 2;
++      float far = getWidth() - air;
++      if (out) canvas.rotate(180, getWidth() / 2f, getHeight() / 2f);
++      Path path = new Path();
++      path.moveTo(far, air);
++      path.lineTo(air, far);
++      path.moveTo(air, far * 0.28f);
++      path.lineTo(air, far);
++      path.lineTo(far * 0.78f, far);
++      canvas.drawPath(path, paint);
++    }
++  }
++
++  /** The thin line that goes under the words. */
++  private static final class Line extends Drawable {
++    private final Paint paint = new Paint();
++    private final int start;
++    private final int end;
++
++    Line(Context context) {
++      start = AngelCall.dp(context, 75);
++      end = AngelCall.dp(context, 13.5f);
++      paint.setColor(AngelTabs.isDark(context) ? 0x33FFFFFF : 0x24000000);
++    }
++
++    @Override
++    public void draw(Canvas canvas) {
++      Rect at = getBounds();
++      canvas.drawRect(start, at.bottom - 1, at.right - end, at.bottom, paint);
++    }
++
++    @Override
++    public void setAlpha(int alpha) {}
++
++    @Override
++    public void setColorFilter(ColorFilter filter) {}
++
++    @Override
++    public int getOpacity() {
++      return PixelFormat.TRANSLUCENT;
++    }
++  }
++
++  /** The disc of who has no picture: a letter, or a figure when there is no name. */
++  public static final class Face extends Drawable {
++    private final String letter;
++
++    public Face(String letter) {
++      this.letter = letter;
++    }
++
++    @Override
++    public void draw(Canvas canvas) {
++      Rect at = getBounds();
++      paint(canvas, at.exactCenterX(), at.exactCenterY(),
++          Math.min(at.width(), at.height()) / 2f, letter);
++    }
++
++    public static void paint(Canvas canvas, float x, float y, float radius, String letter) {
++      Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++      paint.setShader(new LinearGradient(0, y - radius, 0, y + radius, 0xFF7FB3DE, 0xFF4C73C0,
++          Shader.TileMode.CLAMP));
++      canvas.drawCircle(x, y, radius, paint);
++      paint.setShader(null);
++      paint.setColor(Color.WHITE);
++      if (letter != null) {
++        paint.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++        paint.setTextAlign(Paint.Align.CENTER);
++        paint.setTextSize(radius * 1.02f);
++        canvas.drawText(letter, x, y + radius * 0.37f, paint);
++        return;
++      }
++      Path all = new Path();
++      all.addCircle(x, y, radius * 0.93f, Path.Direction.CW);
++      Path body = new Path();
++      body.addOval(x - radius * 0.72f, y + radius * 0.34f, x + radius * 0.72f, y + radius * 1.5f,
++          Path.Direction.CW);
++      body.op(all, Path.Op.INTERSECT);
++      canvas.drawPath(body, paint);
++      canvas.drawCircle(x, y - radius * 0.22f, radius * 0.38f, paint);
++    }
++
++    @Override
++    public void setAlpha(int alpha) {}
++
++    @Override
++    public void setColorFilter(ColorFilter filter) {}
++
++    @Override
++    public int getOpacity() {
++      return PixelFormat.TRANSLUCENT;
++    }
++  }
++}
+diff --git a/java/com/android/dialer/app/calllog/CallLogAdapter.java b/java/com/android/dialer/app/calllog/CallLogAdapter.java
+index c7dd5e0dd..56f455588 100644
+--- a/java/com/android/dialer/app/calllog/CallLogAdapter.java
++++ b/java/com/android/dialer/app/calllog/CallLogAdapter.java
+@@ -1001,6 +1001,7 @@ public class CallLogAdapter extends GroupingListAdapter
+     }
+     views.dayGroupHeader.setVisibility(views.dayGroupHeaderVisibility);
+     views.dayGroupHeader.setText(views.dayGroupHeaderText);
++    AngelRecents.bind(views);
+   }
+ 
+   @Override
+diff --git a/java/com/android/dialer/app/calllog/CallLogFragment.java b/java/com/android/dialer/app/calllog/CallLogFragment.java
+index cd2371f83..044c65ad5 100644
+--- a/java/com/android/dialer/app/calllog/CallLogFragment.java
++++ b/java/com/android/dialer/app/calllog/CallLogFragment.java
+@@ -345,9 +345,32 @@ public class CallLogFragment extends Fragment
+     if (adapter.getOnScrollListener() != null) {
+       recyclerView.addOnScrollListener(adapter.getOnScrollListener());
+     }
++    AngelRecents.attach(this, recyclerView, adapter);
+     fetchCalls();
+   }
+ 
++  /** Whether it is the page of the app and not a part of another one. */
++  boolean isAngelWhole() {
++    return !isCallLogActivity;
++  }
++
++  int getAngelKind() {
++    return callTypeFilter;
++  }
++
++  void seeAngel(int kind) {
++    if (callTypeFilter == kind) return;
++    callTypeFilter = kind;
++    updateEmptyMessage(kind);
++    fetchCalls();
++  }
++
++  @Override
++  public void onActivityResult(int request, int result, android.content.Intent data) {
++    super.onActivityResult(request, result, data);
++    if (result == Activity.RESULT_OK) AngelRecents.picked(request, data);
++  }
++
+   @Nullable
+   protected VoicemailPlaybackPresenter getVoicemailPlaybackPresenter() {
+     return null;
+@@ -408,6 +431,7 @@ public class CallLogFragment extends Fragment
+ 
+     refreshData();
+     adapter.onResume();
++    AngelRecents.refresh();
+ 
+     rescheduleDisplayUpdate();
+     // onResume() may also be called as a "side" page on the ViewPager, which is not visible.
+@@ -510,6 +534,10 @@ public class CallLogFragment extends Fragment
+         messageId = R.string.call_log_all_empty;
+         break;
+       default:
++        if (AngelRecents.isOn(context)) {
++          messageId = R.string.call_log_all_empty;
++          break;
++        }
+         throw new IllegalArgumentException(
+             "Unexpected filter type in CallLogFragment: " + filterType);
+     }
 diff --git a/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java b/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
-index 6ed0a9fe6..2f53f3fc6 100644
+index 6ed0a9fe6..a954d47f7 100644
 --- a/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
 +++ b/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
-@@ -273,6 +273,10 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
-     quickContactView.setPrioritizedMimeType(Phone.CONTENT_ITEM_TYPE);
-     primaryActionButtonView.setOnClickListener(this);
-     primaryActionButtonView.setOnLongClickListener(this);
-+    if (com.android.incallui.AngelCall.isOn(context)) {
-+      primaryActionButtonView.setImageTintList(
-+          android.content.res.ColorStateList.valueOf(0xFF0A84FF));
+@@ -282,6 +282,41 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+     } else {
+       primaryActionView.setOnCreateContextMenuListener(this);
+     }
++    AngelRecents.dress(this, this.voicemailPlaybackPresenter != null);
++  }
++
++  /** Calls who called. */
++  void angelCall() {
++    onClick(primaryActionButtonView);
++  }
++
++  /** The card of the contact, or the one of the number when it is of nobody. */
++  void angelOpen() {
++    if (info != null && info.lookupUri != null) {
++      DialerUtils.startActivityWithErrorToast(context,
++          new Intent(android.provider.ContactsContract.QuickContact.ACTION_QUICK_CONTACT,
++              info.lookupUri).putExtra("org.theangelos.contact.CALLS", true));
++      return;
 +    }
-     primaryActionView.setOnClickListener(this.expandCollapseListener);
-     if (this.voicemailPlaybackPresenter != null) {
-       primaryActionView.setOnLongClickListener(longPressListener);
++    if (!TextUtils.isEmpty(number)) {
++      DialerUtils.startActivityWithErrorToast(context,
++          new Intent().setClassName("com.android.contacts", "com.android.contacts.AngelContact")
++              .putExtra("org.theangelos.contact.NUMBER", number));
++      return;
++    }
++    if (callDetailsEntries == null || info == null) return;
++    Intent intent = IntentProvider.getCallDetailIntentProvider(
++        callDetailsEntries, buildContact(), false, false).getClickIntent(context);
++    if (intent != null) context.startActivity(intent);
++  }
++
++  void angelBlock() {
++    if (isBlocked) {
++      blockReportListener.onUnblock(
++          displayNumber, number, countryIso, callType, info.sourceType, isSpam);
++    } else {
++      blockReportListener.onBlock(displayNumber, number, countryIso, callType, info.sourceType);
++    }
+   }
+ 
+   public static CallLogListItemViewHolder create(
+@@ -456,7 +491,12 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+         primaryActionButtonView.setContentDescription(
+             TextUtils.expandTemplate(
+                 context.getString(R.string.description_call_action), validNameOrNumber));
+-        primaryActionButtonView.setImageResource(R.drawable.quantum_ic_call_vd_theme_24);
++        primaryActionButtonView.setImageResource(
++            AngelRecents.isOn(context)
++                ? AngelRecents.isClassic(context)
++                    ? R.drawable.angel_recent_info
++                    : R.drawable.angel_call_phone
++                : R.drawable.quantum_ic_call_vd_theme_24);
+         primaryActionButtonView.setVisibility(View.VISIBLE);
+         break;
+       default:
+@@ -816,6 +856,13 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+ 
+   @Override
+   public void onClick(View view) {
++    // There the row calls, and this tells more of it.
++    if (view.getId() == R.id.primary_action_button && view.isPressed()
++        && TextUtils.isEmpty(voicemailUri)
++        && AngelRecents.isOn(context) && AngelRecents.isClassic(context)) {
++      angelOpen();
++      return;
++    }
+     if (view.getId() == R.id.primary_action_button) {
+       CallLogAsyncTaskUtil.markCallAsRead(context, callIds);
+     }
 diff --git a/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java b/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
-index de22ef735..f62f4b261 100644
+index de22ef735..26e43ed23 100644
 --- a/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
 +++ b/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
-@@ -170,6 +170,21 @@ public class PhoneCallDetailsHelper {
+@@ -170,6 +170,10 @@ public class PhoneCallDetailsHelper {
          details.isRead
              ? ThemeComponent.get(context).theme().getTextColorSecondary()
              : ThemeComponent.get(context).theme().getTextColorPrimary());
-+    if (com.android.incallui.AngelCall.isOn(context)) dressAngel(views, details);
-+  }
-+
-+  /** A lost call has its name in red; the rest is as quiet as when it was already seen. */
-+  private void dressAngel(PhoneCallDetailsViews views, PhoneCallDetails details) {
-+    boolean dark = com.android.dialer.main.impl.bottomnav.AngelTabs.isDark(context);
-+    boolean lost = details.callTypes[0] == Calls.MISSED_TYPE;
-+    views.nameView.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
-+    views.nameView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17);
-+    views.nameView.setTextColor(
-+        lost ? (dark ? 0xFFFF453A : 0xFFFF3B30) : dark ? 0xFFFFFFFF : 0xFF000000);
-+    views.callLocationAndDate.setTypeface(Typeface.DEFAULT);
-+    views.callLocationAndDate.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
-+    views.callLocationAndDate.setTextColor(dark ? 0xFF8E8E93 : 0xFF86868B);
-+    if (lost) views.callTypeIcons.setVisibility(View.GONE);
++    if (com.android.incallui.AngelCall.isOn(context)) {
++      AngelRecents.say(views, details.date, details.callTypes[0], count,
++          getCallTypeOrLocation(details));
++    }
    }
  
    private void setNameView(PhoneCallDetailsViews views, PhoneCallDetails details) {
@@ -572,10 +2158,10 @@ index 5e45bc69e..0d60ad73f 100644
    @Override
 diff --git a/java/com/android/dialer/contactsfragment/AngelBook.java b/java/com/android/dialer/contactsfragment/AngelBook.java
 new file mode 100644
-index 000000000..aca6d9450
+index 000000000..fb2d01503
 --- /dev/null
 +++ b/java/com/android/dialer/contactsfragment/AngelBook.java
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,201 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -601,36 +2187,117 @@ index 000000000..aca6d9450
 +import com.android.incallui.AngelCall;
 +
 +/** The list of people as names alone, with the letter over the ones that share it. */
-+final class AngelBook {
++public final class AngelBook {
++  private static java.lang.ref.WeakReference<View> list = new java.lang.ref.WeakReference<>(null);
++
++  /** Whether the large title has gone up, so that the small one is seen. */
++  public static boolean isScrolled() {
++    View now = list.get();
++    return now instanceof androidx.recyclerview.widget.RecyclerView
++        && ((androidx.recyclerview.widget.RecyclerView) now).computeVerticalScrollOffset()
++            > AngelCall.dp(now.getContext(), 40);
++  }
++
++  static void follow(View view) {
++    list = new java.lang.ref.WeakReference<>(view);
++  }
++
 +  private AngelBook() {}
 +
 +  static boolean isOn(Context context) {
 +    return AngelCall.isOn(context);
 +  }
 +
-+  /** What makes a new one, as a blue line at the start. */
++  /** The large title of the page and, if it is known, the card of who has the phone. */
 +  static void add(View row) {
 +    final Context context = row.getContext();
 +    if (!isOn(context)) return;
-+    final int side = AngelCall.dp(context, 20);
-+    row.findViewById(R.id.photo).setVisibility(View.GONE);
++    final android.widget.LinearLayout all = (android.widget.LinearLayout) row;
++    for (int i = 0; i < all.getChildCount(); i++) all.getChildAt(i).setVisibility(View.GONE);
++    row.setOnClickListener(null);
++    row.setClickable(false);
++    row.setBackground(null);
++    all.setOrientation(android.widget.LinearLayout.VERTICAL);
++    all.setGravity(Gravity.TOP);
 +    final ViewGroup.MarginLayoutParams at = (ViewGroup.MarginLayoutParams) row.getLayoutParams();
-+    at.height = AngelCall.dp(context, 44);
++    at.height = ViewGroup.LayoutParams.WRAP_CONTENT;
 +    at.topMargin = 0;
 +    at.setMarginStart(0);
 +    at.setMarginEnd(0);
 +    row.setLayoutParams(at);
-+    row.setPaddingRelative(side, 0, side, 0);
-+    final TextView name = row.findViewById(R.id.contact_name);
-+    name.setPadding(0, 0, 0, 0);
-+    name.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
-+    name.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-+    name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++    row.setPadding(0, 0, 0, 0);
++    final int side = AngelCall.dp(context, 20);
 +    final boolean dark =
 +        (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
 +            == Configuration.UI_MODE_NIGHT_YES;
-+    name.setTextColor(dark ? 0xFF0A84FF : 0xFF007AFF);
-+    row.setForeground(new Line(side));
++    final TextView title = new TextView(context);
++    title.setText(R.string.tab_all_contacts);
++    title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
++    title.setTypeface(Typeface.create(Typeface.DEFAULT, 700, false));
++    title.setTextColor(dark ? 0xFFFFFFFF : 0xFF000000);
++    title.setIncludeFontPadding(false);
++    title.setGravity(Gravity.CENTER_VERTICAL);
++    title.setPaddingRelative(side, 0, side, 0);
++    title.setAccessibilityHeading(true);
++    all.addView(title, new android.widget.LinearLayout.LayoutParams(-1, AngelCall.dp(context, 50)));
++
++    final android.widget.LinearLayout me = new android.widget.LinearLayout(context);
++    me.setGravity(Gravity.CENTER_VERTICAL);
++    me.setPaddingRelative(side, 0, side, 0);
++    me.setVisibility(View.GONE);
++    me.setForeground(new Line(side));
++    final android.widget.ImageView face = new android.widget.ImageView(context);
++    me.addView(face, new android.widget.LinearLayout.LayoutParams(
++        AngelCall.dp(context, 58), AngelCall.dp(context, 58)));
++    final android.widget.LinearLayout words = new android.widget.LinearLayout(context);
++    words.setOrientation(android.widget.LinearLayout.VERTICAL);
++    words.setPaddingRelative(AngelCall.dp(context, 12), 0, 0, 0);
++    final TextView name = new TextView(context);
++    name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
++    name.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
++    name.setTextColor(dark ? 0xFFFFFFFF : 0xFF000000);
++    name.setSingleLine();
++    words.addView(name);
++    final TextView card = new TextView(context);
++    card.setText(R.string.angel_recent_my_card);
++    card.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
++    card.setTextColor(0xFF8E8E93);
++    words.addView(card);
++    me.addView(words, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
++    all.addView(me, new android.widget.LinearLayout.LayoutParams(-1, AngelCall.dp(context, 80)));
++    new Thread(() -> {
++      try (android.database.Cursor found = context.getContentResolver().query(
++          android.provider.ContactsContract.Profile.CONTENT_URI,
++          new String[] {"_id", "lookup", "display_name", "photo_thumb_uri"}, null, null, null)) {
++        if (found == null || !found.moveToFirst() || found.getString(2) == null) return;
++        final String who = found.getString(2);
++        final String photo = found.getString(3);
++        final android.net.Uri uri = android.provider.ContactsContract.Contacts.getLookupUri(
++            found.getLong(0), found.getString(1));
++        row.post(() -> {
++          name.setText(who);
++          if (photo != null) {
++            face.setImageURI(android.net.Uri.parse(photo));
++            face.setClipToOutline(true);
++            face.setOutlineProvider(new android.view.ViewOutlineProvider() {
++              @Override
++              public void getOutline(View view, android.graphics.Outline outline) {
++                outline.setOval(0, 0, view.getWidth(), view.getHeight());
++              }
++            });
++          } else {
++            face.setImageDrawable(new com.android.dialer.app.calllog.AngelRecents.Face(
++                who.substring(0, 1).toUpperCase()));
++          }
++          me.setVisibility(View.VISIBLE);
++          me.setOnClickListener(v -> com.android.dialer.util.DialerUtils
++              .startActivityWithErrorToast(context, new android.content.Intent(
++                  android.provider.ContactsContract.QuickContact.ACTION_QUICK_CONTACT, uri)));
++        });
++      } catch (RuntimeException e) {
++        android.util.Log.w("AngelBook", "No card", e);
++      }
++    }, "angel_card").start();
 +  }
 +
 +  static void row(View row, View target, TextView letter, TextView name, View photo, boolean first) {
@@ -719,23 +2386,40 @@ index 25eab26f1..eb456991c 100644
    }
  
 diff --git a/java/com/android/dialer/contactsfragment/ContactsFragment.java b/java/com/android/dialer/contactsfragment/ContactsFragment.java
-index 6dbbbad5f..bbc692825 100644
+index 6dbbbad5f..71105a58c 100644
 --- a/java/com/android/dialer/contactsfragment/ContactsFragment.java
 +++ b/java/com/android/dialer/contactsfragment/ContactsFragment.java
-@@ -170,6 +170,7 @@ public class ContactsFragment extends Fragment
+@@ -170,7 +170,9 @@ public class ContactsFragment extends Fragment
      View view = inflater.inflate(R.layout.fragment_contacts, container, false);
      fastScroller = view.findViewById(R.id.fast_scroller);
      anchoredHeader = view.findViewById(R.id.header);
 +    if (AngelBook.isOn(getContext())) anchoredHeader.setAlpha(0);
      recyclerView = view.findViewById(R.id.recycler_view);
++    AngelBook.follow(recyclerView);
      adapter =
          new ContactsAdapter(
+             getContext(), header, FragmentUtils.getParent(this, OnContactSelectedListener.class));
+diff --git a/java/com/android/dialer/database/CallLogQueryHandler.java b/java/com/android/dialer/database/CallLogQueryHandler.java
+index 99125ca97..e9067f363 100644
+--- a/java/com/android/dialer/database/CallLogQueryHandler.java
++++ b/java/com/android/dialer/database/CallLogQueryHandler.java
+@@ -172,6 +172,10 @@ public class CallLogQueryHandler extends NoNullCursorAsyncQueryHandler {
+       where.append("(" + Calls.TYPE + " = " + Calls.VOICEMAIL_TYPE + ")");
+     }
+ 
++    if (callType == com.android.dialer.app.calllog.AngelRecents.UNKNOWN) {
++      where.append(" AND (").append(Calls.CACHED_LOOKUP_URI).append(" IS NULL)");
++    }
++
+     if (newerThan > 0) {
+       where.append(" AND (").append(Calls.DATE).append(" > ?)");
+       selectionArgs.add(Long.toString(newerThan));
 diff --git a/java/com/android/dialer/dialpadview/AngelKeys.java b/java/com/android/dialer/dialpadview/AngelKeys.java
 new file mode 100644
-index 000000000..f8bbf058f
+index 000000000..16ae1491a
 --- /dev/null
 +++ b/java/com/android/dialer/dialpadview/AngelKeys.java
-@@ -0,0 +1,199 @@
+@@ -0,0 +1,288 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -791,8 +2475,8 @@ index 000000000..f8bbf058f
 +                    & Configuration.UI_MODE_NIGHT_MASK)
 +                == Configuration.UI_MODE_NIGHT_YES;
 +    int ink = dark ? Color.WHITE : Color.BLACK;
-+    int key = call ? 0x33FFFFFF : dark ? 0xFF333335 : 0xFFE5E5EA;
-+    int pressed = call ? 0x80FFFFFF : dark ? 0xFF737377 : 0xFFC7C7CC;
++    int key = call ? 0x33FFFFFF : dark ? 0xFF1C1C1E : 0xFFFBFBFC;
++    int pressed = call ? 0x80FFFFFF : dark ? 0xFF5A5A5E : 0xFFD8D8DC;
 +    if (call) {
 +      view.setBackground(new GradientDrawable(
 +          GradientDrawable.Orientation.TOP_BOTTOM, AngelCall.ground(context)));
@@ -804,7 +2488,7 @@ index 000000000..f8bbf058f
 +    view.setElevation(0);
 +    for (int id : KEYS) {
 +      View button = view.findViewById(id);
-+      button.setBackground(new Key(AngelCall.dp(context, 78), key, pressed));
++      button.setBackground(new Key(AngelCall.dp(context, 80), key, pressed, call ? 0 : dark ? 0x38FFFFFF : 0x24000000));
 +      TextView number = button.findViewById(R.id.dialpad_key_number);
 +      number.setTextColor(ink);
 +      number.setAlpha(1);
@@ -827,11 +2511,11 @@ index 000000000..f8bbf058f
 +      LinearLayout row = (LinearLayout) button.getParent();
 +      LinearLayout.LayoutParams height = (LinearLayout.LayoutParams) row.getLayoutParams();
 +      height.weight = 0;
-+      height.height = AngelCall.dp(context, 92);
++      height.height = AngelCall.dp(context, 97);
 +      for (int i = 0; i < row.getChildCount(); i++) {
 +        LinearLayout.LayoutParams width =
 +            (LinearLayout.LayoutParams) row.getChildAt(i).getLayoutParams();
-+        width.weight = i == 0 || i == row.getChildCount() - 1 ? 7 : 15;
++        width.weight = i == 0 || i == row.getChildCount() - 1 ? 5.8f : 15;
 +      }
 +    }
 +    TextView digits = view.findViewById(R.id.digits);
@@ -843,7 +2527,9 @@ index 000000000..f8bbf058f
 +          id == R.id.deleteButton ? (dark ? 0xFF8E8E93 : 0xFF8A8A8E) : 0xFF0A84FF));
 +    }
 +    View end = view.findViewById(R.id.end_call_space);
-+    end.getLayoutParams().height = AngelCall.dp(context, call ? 132 : 94);
++    LinearLayout.LayoutParams under = (LinearLayout.LayoutParams) end.getLayoutParams();
++    under.height = AngelCall.dp(context, call ? 132 : 123);
++    under.weight = 0;
 +    // The green button is one row more, as far from the last keys as they are from each other.
 +    if (!call) ((LinearLayout) view.findViewById(R.id.dialpad)).setGravity(Gravity.BOTTOM);
 +  }
@@ -862,15 +2548,87 @@ index 000000000..f8bbf058f
 +    column.getLayoutParams().height = ViewGroup.LayoutParams.MATCH_PARENT;
 +  }
 +
++  /** What only is there while there is a number: how to keep it, and how to take a figure back. */
++  public static void addTools(View page, DialpadView pad) {
++    Context context = page.getContext();
++    if (!AngelCall.isOn(context) || isWide(context)) return;
++    TextView digits = pad.findViewById(R.id.digits);
++    View erase = pad.findViewById(R.id.deleteButton);
++    View call = page.findViewById(R.id.dialpad_floating_action_button);
++    if (!(page instanceof android.widget.RelativeLayout) || erase == null || call == null) return;
++    // It goes next to the green button, under the last column of keys.
++    ((ViewGroup) erase.getParent()).removeView(erase);
++    int size = AngelCall.dp(context, 80);
++    android.widget.RelativeLayout.LayoutParams at =
++        new android.widget.RelativeLayout.LayoutParams(size, size);
++    at.addRule(android.widget.RelativeLayout.ABOVE, R.id.dialpad_floating_action_button_margin_bottom);
++    at.addRule(android.widget.RelativeLayout.CENTER_HORIZONTAL);
++    erase.setPadding(0, 0, 0, 0);
++    erase.setTranslationX(AngelCall.dp(context, 104));
++    erase.setTranslationY(AngelCall.dp(context, -28.5f));
++    ((android.widget.RelativeLayout) page).addView(erase, at);
++
++    // The three points have no place here; their room would push the number to a side.
++    View more = pad.findViewById(R.id.dialpad_overflow);
++    ViewGroup.MarginLayoutParams none = (ViewGroup.MarginLayoutParams) more.getLayoutParams();
++    none.width = 0;
++    none.setMargins(0, 0, 0, 0);
++    more.setPadding(0, 0, 0, 0);
++
++    TextView keep = new TextView(context);
++    keep.setText(R.string.angel_add_number);
++    keep.setTextColor(0xFF0A84FF);
++    keep.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
++    keep.setGravity(Gravity.CENTER);
++    keep.setOnClickListener(v -> {
++      android.content.Intent add =
++          new android.content.Intent(android.content.Intent.ACTION_INSERT_OR_EDIT)
++              .setType(android.provider.ContactsContract.Contacts.CONTENT_ITEM_TYPE)
++              .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, digits.getText().toString());
++      try {
++        context.startActivity(add);
++      } catch (android.content.ActivityNotFoundException e) {
++        android.util.Log.w("AngelKeys", "Nobody keeps contacts", e);
++      }
++    });
++    android.widget.RelativeLayout.LayoutParams under = new android.widget.RelativeLayout.LayoutParams(
++        ViewGroup.LayoutParams.WRAP_CONTENT, AngelCall.dp(context, 32));
++    under.addRule(android.widget.RelativeLayout.CENTER_HORIZONTAL);
++    ((android.widget.RelativeLayout) page).addView(keep, under);
++    // Right under the number, wherever it ends up.
++    pad.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
++      View row = pad.findViewById(R.id.digits_container);
++      int[] here = new int[2];
++      int[] all = new int[2];
++      row.getLocationInWindow(here);
++      page.getLocationInWindow(all);
++      keep.setTranslationY(here[1] - all[1] + row.getHeight() - AngelCall.dp(context, 4));
++    });
++    Runnable show = () -> {
++      boolean some = digits.length() > 0;
++      erase.setVisibility(some ? View.VISIBLE : View.INVISIBLE);
++      keep.setVisibility(some ? View.VISIBLE : View.INVISIBLE);
++    };
++    show.run();
++    digits.addTextChangedListener(new android.text.TextWatcher() {
++      @Override public void beforeTextChanged(CharSequence s, int at, int count, int after) {}
++      @Override public void onTextChanged(CharSequence s, int at, int before, int count) {}
++      @Override public void afterTextChanged(android.text.Editable s) {
++        show.run();
++      }
++    });
++  }
++
 +  /** The green button: a flat circle as big as the keys. */
 +  public static void dressCall(FloatingActionButton button) {
 +    Context context = button.getContext();
 +    if (!AngelCall.isOn(context) || isWide(context)) return;
 +    button.setImageResource(R.drawable.angel_call_phone);
-+    button.setCustomSize(AngelCall.dp(context, 78));
++    button.setCustomSize(AngelCall.dp(context, 80));
 +    ViewGroup.LayoutParams lp = button.getLayoutParams();
-+    lp.width = lp.height = AngelCall.dp(context, 78);
++    lp.width = lp.height = AngelCall.dp(context, 80);
 +    button.setCompatElevation(0);
++    button.setTranslationY(AngelCall.dp(context, -28.5f));
 +    button.setBackgroundTintList(ColorStateList.valueOf(AngelCall.GREEN));
 +    button.setImageTintList(ColorStateList.valueOf(Color.WHITE));
 +    button.setMaxImageSize(AngelCall.dp(context, 38));
@@ -879,14 +2637,18 @@ index 000000000..f8bbf058f
 +  /** A circle in the middle of the view, that lights up at once and fades slowly. */
 +  private static final class Key extends Drawable {
 +    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
 +    private final int size;
 +    private final int usual;
 +    private final int lit;
++    private final int rim;
 +    private float light;
 +    private final android.animation.ValueAnimator fade =
 +        android.animation.ValueAnimator.ofFloat(1f, 0f);
 +
-+    Key(int size, int usual, int lit) {
++    /** With a {@code rim} it is a drop of glass; with 0, only a circle. */
++    Key(int size, int usual, int lit, int rim) {
++      this.rim = rim;
 +      this.size = size;
 +      this.usual = usual;
 +      this.lit = lit;
@@ -902,6 +2664,17 @@ index 000000000..f8bbf058f
 +      paint.setColor((int) new android.animation.ArgbEvaluator().evaluate(light, usual, lit));
 +      float radius = Math.min(size, Math.min(getBounds().width(), getBounds().height())) / 2f;
 +      canvas.drawCircle(getBounds().exactCenterX(), getBounds().exactCenterY(), radius, paint);
++      if (rim == 0) return;
++      // Stronger where the light comes from and where it leaves.
++      float x = getBounds().exactCenterX();
++      float y = getBounds().exactCenterY();
++      edge.setStyle(Paint.Style.STROKE);
++      edge.setStrokeWidth(Math.max(1, size / 110f));
++      int soft = (rim & 0xFFFFFF) | ((rim >>> 24) / 3) << 24;
++      edge.setShader(new android.graphics.LinearGradient(x - radius * 0.7f, y - radius * 0.7f,
++          x + radius * 0.7f, y + radius * 0.7f, new int[] {rim, soft, soft, rim},
++          new float[] {0, 0.35f, 0.65f, 1}, android.graphics.Shader.TileMode.CLAMP));
++      canvas.drawCircle(x, y, radius - edge.getStrokeWidth() / 2, edge);
 +    }
 +
 +    @Override
@@ -936,36 +2709,53 @@ index 000000000..f8bbf058f
 +  }
 +}
 diff --git a/java/com/android/dialer/dialpadview/DialpadFragment.java b/java/com/android/dialer/dialpadview/DialpadFragment.java
-index e8f45f049..1cb981f49 100644
+index e8f45f049..634770b0a 100644
 --- a/java/com/android/dialer/dialpadview/DialpadFragment.java
 +++ b/java/com/android/dialer/dialpadview/DialpadFragment.java
-@@ -451,6 +451,9 @@ public class DialpadFragment extends Fragment
+@@ -451,6 +451,10 @@ public class DialpadFragment extends Fragment
          new FloatingActionButtonController(getActivity(), floatingActionButton);
      Trace.endSection();
      Trace.endSection();
 +    AngelKeys.dress(dialpadView, false);
 +    AngelKeys.fill(fragmentView);
 +    AngelKeys.dressCall(floatingActionButton);
++    AngelKeys.addTools(fragmentView, dialpadView);
      return fragmentView;
    }
  
 diff --git a/java/com/android/dialer/lettertile/LetterTileDrawable.java b/java/com/android/dialer/lettertile/LetterTileDrawable.java
-index bfd51b81e..30fcfe038 100644
+index bfd51b81e..edd856fa1 100644
 --- a/java/com/android/dialer/lettertile/LetterTileDrawable.java
 +++ b/java/com/android/dialer/lettertile/LetterTileDrawable.java
-@@ -251,6 +251,7 @@ public class LetterTileDrawable extends Drawable {
+@@ -195,6 +195,15 @@ public class LetterTileDrawable extends Drawable {
+   }
+ 
+   private void drawLetterTile(final Canvas canvas) {
++    if (com.android.incallui.AngelCall.isWorn && isCircle
++        && (letter != null || contactType == TYPE_PERSON || contactType == TYPE_DEFAULT
++            || contactType == TYPE_GENERIC_AVATAR)) {
++      Rect place = getBounds();
++      com.android.dialer.app.calllog.AngelRecents.Face.paint(canvas, place.exactCenterX(),
++          place.exactCenterY(), Math.min(place.width(), place.height()) / 2f,
++          letter == null ? null : letter.toString());
++      return;
++    }
+     // Draw background color.
+     paint.setColor(color);
+ 
+@@ -251,6 +260,7 @@ public class LetterTileDrawable extends Drawable {
  
    /** Returns a deterministic color based on the provided contact identifier string. */
    private int pickColor(final String identifier) {
-+    if (com.android.incallui.AngelCall.isWorn) return 0xFF9A9EA8;
++    if (com.android.incallui.AngelCall.isWorn) return 0xFF6694CF;
      if (contactType == TYPE_SPAM) {
        return spamColor;
      }
 diff --git a/java/com/android/dialer/main/impl/MainSearchController.java b/java/com/android/dialer/main/impl/MainSearchController.java
-index 085269598..a2496dcbe 100644
+index 085269598..2ff51fc3e 100644
 --- a/java/com/android/dialer/main/impl/MainSearchController.java
 +++ b/java/com/android/dialer/main/impl/MainSearchController.java
-@@ -116,6 +116,18 @@ public class MainSearchController implements SearchBarListener {
+@@ -116,6 +116,30 @@ public class MainSearchController implements SearchBarListener {
        View fragmentContainer) {
      this.activity = activity;
      this.bottomNav = bottomNav;
@@ -973,6 +2763,18 @@ index 085269598..a2496dcbe 100644
 +      bottomNav.setCloseKeypad(
 +          () -> {
 +            if (isDialpadVisible()) closeSearch(true);
++            leaveKeypad();
++            // After coming back to the app the end of its way out may not hide it.
++            bottomNav.postDelayed(
++                () -> {
++                  if (angelKeypad || dialpadFragment == null || !dialpadFragment.isAdded()
++                      || dialpadFragment.isHidden() || activity.isDestroyed()) {
++                    return;
++                  }
++                  activity.getSupportFragmentManager().beginTransaction()
++                      .hide(dialpadFragment).commitAllowingStateLoss();
++                },
++                280);
 +          });
 +      // The keypad leaves the tabs in sight.
 +      View place = activity.findViewById(R.id.dialpad_fragment_container);
@@ -984,20 +2786,46 @@ index 085269598..a2496dcbe 100644
      this.fab = fab;
      this.toolbar = toolbar;
      this.fragmentContainer = fragmentContainer;
-@@ -158,6 +170,8 @@ public class MainSearchController implements SearchBarListener {
+@@ -158,6 +182,10 @@ public class MainSearchController implements SearchBarListener {
        return;
      }
  
 +    bottomNav.onKeypad(true);
 +    angelKeypad = true;
++    // It grows on its way out, and a strip of it would stay in sight.
++    if (bottomNav.hasKeypad()) ((View) toolbar).setAlpha(0f);
      fab.hide();
      toolbar.slideUp(animate, fragmentContainer);
      toolbar.expand(animate, Optional.empty(), /* requestFocus */ false);
-@@ -199,6 +213,13 @@ public class MainSearchController implements SearchBarListener {
+@@ -199,6 +227,37 @@ public class MainSearchController implements SearchBarListener {
     *
     * @see {@link #closeSearch(boolean)} to "remove" the dialpad.
     */
 +  private boolean angelKeypad;
++
++  /** Takes the keypad away when what it was opened with is gone and it cannot leave by itself. */
++  private void leaveKeypad() {
++    if (!angelKeypad && (dialpadFragment == null || !dialpadFragment.isAdded()
++        || dialpadFragment.isHidden() || !dialpadFragment.isDialpadSlideUp())) {
++      return;
++    }
++    angelKeypad = false;
++    ((View) toolbar).setAlpha(1f);
++    bottomNav.onKeypad(false);
++    toolbar.slideDown(false, fragmentContainer);
++    toolbar.collapse(false);
++    if (!activity.isSafeToCommitTransactions()) return;
++    FragmentTransaction transaction = activity.getSupportFragmentManager().beginTransaction();
++    if (dialpadFragment != null && dialpadFragment.isAdded()) {
++      if (dialpadFragment.isDialpadSlideUp()) {
++        dialpadFragment.slideDown(false, null);
++      }
++      transaction.hide(dialpadFragment);
++    }
++    if (isSearchVisible()) transaction.hide(searchFragment);
++    transaction.commit();
++    showBottomNav();
++  }
 +
 +  /** The keypad is up, which keeps the tabs in sight. */
 +  public boolean isAngelKeypad() {
@@ -1007,16 +2835,17 @@ index 085269598..a2496dcbe 100644
    private void hideDialpad(boolean animate) {
      LogUtil.enterBlock("MainSearchController.hideDialpad");
      if (dialpadFragment == null) {
-@@ -221,6 +242,8 @@ public class MainSearchController implements SearchBarListener {
+@@ -221,6 +280,9 @@ public class MainSearchController implements SearchBarListener {
        return;
      }
  
 +    bottomNav.onKeypad(false);
 +    angelKeypad = false;
++    ((View) toolbar).setAlpha(1f);
      fab.show();
      toolbar.slideDown(animate, fragmentContainer);
      toolbar.transferQueryFromDialpad(dialpadFragment.getQuery());
-@@ -235,6 +258,8 @@ public class MainSearchController implements SearchBarListener {
+@@ -235,6 +297,8 @@ public class MainSearchController implements SearchBarListener {
  
            @Override
            public void onAnimationEnd(Animation animation) {
@@ -1025,7 +2854,7 @@ index 085269598..a2496dcbe 100644
              if (activity.isSafeToCommitTransactions()
                  && !(activity.isFinishing() || activity.isDestroyed())) {
                activity.getSupportFragmentManager()
-@@ -250,6 +275,7 @@ public class MainSearchController implements SearchBarListener {
+@@ -250,6 +314,7 @@ public class MainSearchController implements SearchBarListener {
    }
  
    private void hideBottomNav() {
@@ -1033,7 +2862,7 @@ index 085269598..a2496dcbe 100644
      bottomNav.setVisibility(View.GONE);
    }
  
-@@ -297,7 +323,8 @@ public class MainSearchController implements SearchBarListener {
+@@ -297,7 +362,8 @@ public class MainSearchController implements SearchBarListener {
     * @return true if #onBackPressed() handled to action.
     */
    public boolean onBackPressed() {
@@ -1043,7 +2872,7 @@ index 085269598..a2496dcbe 100644
        LogUtil.i("MainSearchController.onBackPressed", "Dialpad visible with query");
        hideDialpad(/* animate=*/ true);
        return true;
-@@ -545,6 +572,7 @@ public class MainSearchController implements SearchBarListener {
+@@ -545,6 +611,7 @@ public class MainSearchController implements SearchBarListener {
    }
  
    private void updateStatusBarColor(@AttrRes int colorAttribute) {
@@ -1052,7 +2881,7 @@ index 085269598..a2496dcbe 100644
        activity.getWindow().setStatusBarColor(color);
    }
 diff --git a/java/com/android/dialer/main/impl/OldMainActivityPeer.java b/java/com/android/dialer/main/impl/OldMainActivityPeer.java
-index fd7d1c481..6235a4ec9 100644
+index fd7d1c481..f71428203 100644
 --- a/java/com/android/dialer/main/impl/OldMainActivityPeer.java
 +++ b/java/com/android/dialer/main/impl/OldMainActivityPeer.java
 @@ -419,7 +419,8 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
@@ -1065,12 +2894,20 @@ index fd7d1c481..6235a4ec9 100644
          || callLogAdapterOnActionModeStateChangedListener.isActionModeStateEnabled()) {
        bottomNav.setVisibility(View.GONE);
      } else {
+@@ -1138,6 +1139,7 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
+       if (tabIndex == TabIndex.VOICEMAIL && !canShowVoicemailTab) {
+         tabIndex = TabIndex.SPEED_DIAL;
+       }
++      if (bottomNavBar.hasKeypad() && tabIndex != TabIndex.CONTACTS) tabIndex = TabIndex.CALL_LOG;
+ 
+       return tabIndex;
+     }
 diff --git a/java/com/android/dialer/main/impl/bottomnav/AngelTabs.java b/java/com/android/dialer/main/impl/bottomnav/AngelTabs.java
 new file mode 100644
-index 000000000..00669b464
+index 000000000..95a274a54
 --- /dev/null
 +++ b/java/com/android/dialer/main/impl/bottomnav/AngelTabs.java
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,224 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1100,7 +2937,7 @@ index 000000000..00669b464
 + */
 +public final class AngelTabs extends Drawable {
 +    /** Height of the plate, and what is left free at its sides, in dp. */
-+    public static final int HEIGHT = 62;
++    public static final int HEIGHT = 63;
 +    private static final int SIDE = 21;
 +    private static final int GAP = 4;
 +
@@ -1118,8 +2955,12 @@ index 000000000..00669b464
 +    private float mFrom = -1;
 +    private float mTo = -1;
 +    private float mRun = 1;
++    private float mBeside;
 +    private View mChosen;
 +    private ValueAnimator mGo;
++    private boolean mAlone;
++    private boolean mClear;
++    private boolean mFree;
 +
 +    public static boolean isOn(Context context) {
 +        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
@@ -1132,15 +2973,39 @@ index 000000000..00669b464
 +
 +    /** Dresses {@code bar}, whose tabs are the children of {@code items}. */
 +    public static void dress(View bar, ViewGroup items) {
++        dress(bar, items, sBeside);
++        if (sBeside == 0) return;
++        // Nothing else takes that room.
++        bar.setPadding(bar.getPaddingLeft(), 0, bar.getPaddingLeft()
++                + Math.round(sBeside * bar.getResources().getDisplayMetrics().density), 0);
++    }
++
++    private static int sBeside;
++
++    /** Those dressed from now on leave this free, in dp. */
++    public static void setBeside(int beside) {
++        sBeside = beside;
++    }
++
++    /** Leaves {@code beside}, in dp, free at the end, for a button that is not a tab. */
++    public static void dress(View bar, ViewGroup items, int beside) {
 +        final AngelTabs tabs = new AngelTabs(bar, items);
++        tabs.mBeside = beside * tabs.mDensity;
 +        final int side = Math.round((SIDE + GAP) * tabs.mDensity);
-+        bar.setPadding(side, 0, side, 0);
++        bar.setPadding(side, 0, beside == 0 ? side : Math.round(SIDE * tabs.mDensity), 0);
++        bar.setTranslationY(3.5f * tabs.mDensity);
 +        bar.setElevation(0);
 +        bar.setBackground(tabs);
 +        bar.getViewTreeObserver().addOnPreDrawListener(() -> {
++            tabs.free();
 +            tabs.look();
 +            return true;
 +        });
++    }
++
++    /** The plate is left to whoever puts real glass under it. */
++    public static void clear(View bar) {
++        ((AngelTabs) bar.getBackground()).mClear = true;
 +    }
 +
 +    private AngelTabs(View bar, ViewGroup items) {
@@ -1150,6 +3015,33 @@ index 000000000..00669b464
 +        mDark = isDark(bar.getContext());
 +        mRim.setStyle(Paint.Style.STROKE);
 +        mRim.setStrokeWidth(Math.max(1, 0.8f * mDensity));
++    }
++
++    /** It is a little lower than its place, and none of those that hold it may cut it. */
++    private void free() {
++        if (mFree) return;
++        mFree = true;
++        for (android.view.ViewParent it = mBar.getParent(); it instanceof ViewGroup;
++                it = it.getParent()) {
++            ((ViewGroup) it).setClipChildren(false);
++            ((ViewGroup) it).setClipToPadding(false);
++        }
++        // The ground of the home bar is over everything, and hides the edge of the plate.
++        final View under = mBar.getRootView().findViewById(android.R.id.navigationBarBackground);
++        if (under != null) under.setAlpha(0);
++        words(mItems);
++    }
++
++    /** The names are as small and as close as they are there. */
++    private static void words(ViewGroup in) {
++        for (int i = 0; i < in.getChildCount(); i++) {
++            final View one = in.getChildAt(i);
++            if (one instanceof ViewGroup) words((ViewGroup) one);
++            if (!(one instanceof android.widget.TextView)) continue;
++            final android.widget.TextView name = (android.widget.TextView) one;
++            name.setLetterSpacing(0);
++            name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10);
++        }
 +    }
 +
 +    private void look() {
@@ -1191,7 +3083,9 @@ index 000000000..00669b464
 +
 +    @Override
 +    protected void onBoundsChange(Rect box) {
-+        mPlate.set(box.left + SIDE * mDensity, box.top, box.right - SIDE * mDensity, box.bottom);
++        if (mAlone) mPlate.set(box);
++        else mPlate.set(box.left + SIDE * mDensity, box.top, box.right - SIDE * mDensity - mBeside,
++                box.bottom);
 +        mRim.setShader(new LinearGradient(mPlate.left, mPlate.top, mPlate.right, mPlate.bottom,
 +                mDark ? new int[] {0x59FFFFFF, 0x1AFFFFFF, 0x1AFFFFFF, 0x40FFFFFF}
 +                        : new int[] {0x14000000, 0x0F000000, 0x0F000000, 0x1F000000},
@@ -1201,8 +3095,8 @@ index 000000000..00669b464
 +    @Override
 +    public void draw(Canvas canvas) {
 +        final float round = mPlate.height() / 2;
-+        mPaint.setColor(mDark ? 0xFF1B1B1E : 0xFFFBFBFD);
-+        canvas.drawRoundRect(mPlate, round, round, mPaint);
++        mPaint.setColor(mDark ? 0xFF1A1A1C : 0xFFFBFBFC);
++        if (!mClear) canvas.drawRoundRect(mPlate, round, round, mPaint);
 +        final float half = mRim.getStrokeWidth() / 2;
 +        mDrop.set(mPlate);
 +        mDrop.inset(half, half);
@@ -1215,8 +3109,16 @@ index 000000000..00669b464
 +        final float gap = GAP * mDensity;
 +        mDrop.set(Math.min(ahead, behind) - wide, mPlate.top + gap,
 +                Math.max(ahead, behind) + wide, mPlate.bottom - gap);
-+        mPaint.setColor(mDark ? 0xFF38383C : 0xFFE6E6EA);
++        if (mClear) mPaint.setColor(mDark ? 0x66000000 : 0x1F000000);
++        else mPaint.setColor(mDark ? 0xFF070808 : 0xFFE4E5E8);
 +        canvas.drawRoundRect(mDrop, mDrop.height() / 2, mDrop.height() / 2, mPaint);
++    }
++
++    /** A round button like the plate, to go beside it. */
++    public static Drawable round(View view) {
++        final AngelTabs plate = new AngelTabs(view, null);
++        plate.mAlone = true;
++        return plate;
 +    }
 +
 +    @Override
@@ -1231,10 +3133,10 @@ index 000000000..00669b464
 +    }
 +}
 diff --git a/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java b/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java
-index 776668762..8f423b963 100644
+index 776668762..2a1ce91b0 100644
 --- a/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java
 +++ b/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java
-@@ -88,6 +88,55 @@ public final class BottomNavBar extends LinearLayout {
+@@ -88,6 +88,90 @@ public final class BottomNavBar extends LinearLayout {
      callLog.setOnClickListener(v -> selectTab(TabIndex.CALL_LOG));
      contacts.setOnClickListener(v -> selectTab(TabIndex.CONTACTS));
      voicemail.setOnClickListener(v -> selectTab(TabIndex.VOICEMAIL));
@@ -1249,7 +3151,42 @@ index 776668762..8f423b963 100644
 +    keypad.setup(R.string.angel_tab_keypad, R.drawable.angel_call_keys, R.drawable.angel_call_keys);
 +    keypad.setVisibility(View.VISIBLE);
 +    keypad.setOnClickListener(v -> getRootView().findViewById(R.id.fab).performClick());
-+    AngelTabs.dress(this, this);
++    boolean classic = com.android.dialer.app.calllog.AngelRecents.isClassic(getContext());
++    // Otherwise the favorites and the messages are chosen in the page of the calls.
++    speedDial.setVisibility(classic ? View.VISIBLE : View.GONE);
++    voicemail.setVisibility(classic ? View.VISIBLE : View.GONE);
++    speedDial.setup(R.string.angel_tab_favorites, R.drawable.quantum_ic_star_vd_theme_24,
++        R.drawable.quantum_ic_star_vd_theme_24);
++    voicemail.setup(R.string.angel_recent_voicemail, R.drawable.angel_recent_voicemail,
++        R.drawable.angel_recent_voicemail);
++    callLog.setup(classic ? R.string.angel_recents : R.string.angel_tab_calls, R.drawable.quantum_ic_clock_filled_vd_theme_24,
++        R.drawable.quantum_ic_clock_filled_vd_theme_24);
++    contacts.setup(R.string.tab_all_contacts, R.drawable.angel_call_person,
++        R.drawable.angel_call_person);
++    AngelTabs.dress(this, this, classic ? 0 : 71);
++    if (classic) return;
++    float dp = getResources().getDisplayMetrics().density;
++    android.widget.ImageView find = new android.widget.ImageView(getContext());
++    find.setImageResource(R.drawable.angel_call_find);
++    find.setImageTintList(android.content.res.ColorStateList.valueOf(
++        AngelTabs.isDark(getContext()) ? 0xFFFFFFFF : 0xFF000000));
++    find.setScaleType(android.widget.ImageView.ScaleType.CENTER);
++    find.setBackground(AngelTabs.round(find));
++    find.setContentDescription(getResources().getString(R.string.dialer_hint_find_contact));
++    find.setOnClickListener(v -> {
++      if (closeKeypad != null) closeKeypad.run();
++      getRootView().findViewById(R.id.search_view_container).performClick();
++    });
++    int side = Math.round(AngelTabs.HEIGHT * dp);
++    LayoutParams beside = new LayoutParams(side, side);
++    beside.setMarginStart(Math.round(12 * dp));
++    addView(find, beside);
++  }
++
++  private boolean hasVoicemail;
++
++  public boolean hasVoicemail() {
++    return hasVoicemail;
 +  }
 +
 +  /** Whether the keypad is one of the tabs. */
@@ -1290,15 +3227,20 @@ index 776668762..8f423b963 100644
    }
  
    private void setSelected(View view) {
-@@ -95,6 +144,7 @@ public final class BottomNavBar extends LinearLayout {
+@@ -95,6 +179,12 @@ public final class BottomNavBar extends LinearLayout {
      callLog.setSelected(view == callLog);
      contacts.setSelected(view == contacts);
      voicemail.setSelected(view == voicemail);
-+    if (keypad != null) keypad.setSelected(view == keypad);
++    if (keypad != null) {
++      keypad.setSelected(view == keypad);
++      if (speedDial.getVisibility() != View.VISIBLE) {
++        callLog.setSelected(view == callLog || view == speedDial || view == voicemail);
++      }
++    }
    }
  
    /**
-@@ -103,6 +153,7 @@ public final class BottomNavBar extends LinearLayout {
+@@ -103,6 +193,7 @@ public final class BottomNavBar extends LinearLayout {
     * @param tab {@link TabIndex}
     */
    public void selectTab(@TabIndex int tab) {
@@ -1306,6 +3248,19 @@ index 776668762..8f423b963 100644
      if (tab == TabIndex.SPEED_DIAL) {
        selectedTab = TabIndex.SPEED_DIAL;
        setSelected(speedDial);
+@@ -134,6 +225,12 @@ public final class BottomNavBar extends LinearLayout {
+     LogUtil.i("OldMainActivityPeer.showVoicemail", "showing Tab:%b", showTab);
+     int voicemailpreviousVisibility = voicemail.getVisibility();
+     voicemail.setVisibility(showTab ? View.VISIBLE : View.GONE);
++    if (keypad != null) {
++      hasVoicemail = showTab;
++      voicemail.setVisibility(
++          com.android.dialer.app.calllog.AngelRecents.isClassic(getContext())
++              ? View.VISIBLE : View.GONE);
++    }
+     int voicemailcurrentVisibility = voicemail.getVisibility();
+ 
+     if (voicemailpreviousVisibility != voicemailcurrentVisibility
 diff --git a/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java b/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java
 index 7cc457a0a..b1e361e01 100644
 --- a/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java
@@ -1381,10 +3336,10 @@ index 668a6557e..3a4f013fd 100644
        android:layout_width="0dp"
 diff --git a/java/com/android/dialer/main/impl/toolbar/AngelTitle.java b/java/com/android/dialer/main/impl/toolbar/AngelTitle.java
 new file mode 100644
-index 000000000..92c7d64fb
+index 000000000..3d50cea5a
 --- /dev/null
 +++ b/java/com/android/dialer/main/impl/toolbar/AngelTitle.java
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,218 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1407,6 +3362,8 @@ index 000000000..92c7d64fb
 +import android.widget.LinearLayout;
 +import android.widget.TextView;
 +import com.android.dialer.R;
++import com.android.dialer.app.calllog.AngelRecents;
++import com.android.dialer.contactsfragment.AngelBook;
 +import com.android.dialer.main.impl.bottomnav.AngelTabs;
 +import com.android.dialer.main.impl.bottomnav.BottomNavBar;
 +
@@ -1427,32 +3384,74 @@ index 000000000..92c7d64fb
 +    int ink = dark ? Color.WHITE : Color.BLACK;
 +    bar.setBackgroundColor(ground);
 +
-+    LinearLayout head = new LinearLayout(context);
-+    head.setGravity(Gravity.CENTER_VERTICAL);
++    FrameLayout head = new FrameLayout(context);
 +    head.setBackgroundColor(ground);
 +    head.setClickable(true);
-+    head.setPaddingRelative(dp(context, 20), 0, dp(context, 16), 0);
 +    TextView title = new TextView(context);
-+    title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
-+    title.setTypeface(Typeface.create(Typeface.DEFAULT, 700, false));
++    title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++    title.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
 +    title.setTextColor(ink);
-+    title.setIncludeFontPadding(false);
 +    title.setSingleLine();
++    title.setGravity(Gravity.CENTER);
 +    title.setAccessibilityHeading(true);
-+    head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-+
-+    ImageButton find = round(context, R.drawable.quantum_ic_search_vd_theme_24, dark, ink);
-+    find.setContentDescription(context.getString(R.string.dialer_hint_find_contact));
-+    find.setOnClickListener(v -> search.performClick());
-+    ImageButton more = round(context, R.drawable.quantum_ic_more_vert_vd_theme_24, dark, ink);
-+    more.setRotation(90);
-+    more.setContentDescription(context.getString(R.string.action_menu_overflow_description));
-+    more.setOnClickListener(v -> bar.getOverflowMenu().show());
 +    int side = dp(context, 44);
-+    head.addView(find, new LinearLayout.LayoutParams(side, side));
-+    LinearLayout.LayoutParams last = new LinearLayout.LayoutParams(side, side);
-+    last.setMarginStart(dp(context, 10));
-+    head.addView(more, last);
++    int edge = dp(context, 16);
++    head.addView(title, new FrameLayout.LayoutParams(-1, side));
++
++    boolean classic = AngelRecents.isClassic(context);
++    LinearLayout kinds = new LinearLayout(context);
++    TextView all = segment(context, R.string.angel_recent_all, ink);
++    TextView lost = segment(context, R.string.angel_recent_missed, ink);
++    if (classic) {
++      kinds.setBackground(pill(context, dark));
++      int air = dp(context, 4);
++      kinds.setPadding(air, air, air, air);
++      kinds.addView(all, new LinearLayout.LayoutParams(-2, -1));
++      kinds.addView(lost, new LinearLayout.LayoutParams(-2, -1));
++      all.setOnClickListener(v -> AngelRecents.see(AngelRecents.ALL));
++      lost.setOnClickListener(v -> AngelRecents.see(android.provider.CallLog.Calls.MISSED_TYPE));
++      head.addView(kinds, new FrameLayout.LayoutParams(-2, side, Gravity.CENTER_HORIZONTAL));
++    }
++
++    TextView edit = new TextView(context);
++    edit.setText(R.string.angel_recent_edit);
++    edit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
++    edit.setTextColor(ink);
++    edit.setGravity(Gravity.CENTER);
++    edit.setSingleLine();
++    edit.setMinWidth(dp(context, 63));
++    edit.setPadding(edge, 0, edge, 0);
++    edit.setBackground(pill(context, dark));
++    edit.setOnClickListener(AngelRecents::edit);
++    FrameLayout.LayoutParams start = new FrameLayout.LayoutParams(-2, side, Gravity.START);
++    start.setMarginStart(edge);
++    head.addView(edit, start);
++
++    ImageButton more = round(context, R.drawable.angel_recent_filter, dark, ink);
++    more.setContentDescription(context.getString(R.string.action_menu_overflow_description));
++    ImageButton done = round(context, R.drawable.angel_recent_tick, dark, Color.WHITE);
++    done.setBackground(com.android.incallui.AngelCall.circle(0xFF0A84FF));
++    done.setContentDescription(context.getString(android.R.string.ok));
++    done.setOnClickListener(v -> AngelRecents.stop());
++    ImageButton add = round(context, R.drawable.angel_recent_add, dark, ink);
++    add.setContentDescription(context.getString(R.string.all_contacts_empty_add_contact_action));
++    add.setOnClickListener(v -> com.android.dialer.util.DialerUtils.startActivityWithErrorToast(
++        context, com.android.dialer.util.IntentUtil.getNewContactIntent(),
++        R.string.add_contact_not_available));
++    for (View one : new View[] {more, done, add}) {
++      one.setPadding(dp(context, 11), dp(context, 11), dp(context, 11), dp(context, 11));
++      ((ImageButton) one).setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
++      FrameLayout.LayoutParams last = new FrameLayout.LayoutParams(side, side, Gravity.END);
++      last.setMarginEnd(edge);
++      head.addView(one, last);
++    }
++    more.setOnClickListener(v -> {
++      BottomNavBar tabs = bar.getRootView().findViewById(R.id.bottom_nav_bar);
++      AngelRecents.filter(v, tabs.getSelectedTab() == BottomNavBar.TabIndex.VOICEMAIL,
++          () -> tabs.selectTab(BottomNavBar.TabIndex.CALL_LOG),
++          () -> tabs.selectTab(BottomNavBar.TabIndex.VOICEMAIL),
++          () -> bar.getOverflowMenu().getMenu().performIdentifierAction(R.id.settings, 0));
++    });
 +
 +    // Over the box and under the place where contacts are dropped to remove them.
 +    ((ViewGroup) search.getParent()).addView(head, 1, new FrameLayout.LayoutParams(
@@ -1463,8 +3462,41 @@ index 000000000..92c7d64fb
 +      if (head.getVisibility() != seen) head.setVisibility(seen);
 +      BottomNavBar tabs = bar.getRootView().findViewById(R.id.bottom_nav_bar);
 +      if (tabs != null) {
-+        CharSequence name = tabs.getAngelTitle();
++        int tab = tabs.getSelectedTab();
++        boolean calls = tab == BottomNavBar.TabIndex.CALL_LOG;
++        boolean people = tab == BottomNavBar.TabIndex.CONTACTS;
++        boolean changing = calls && AngelRecents.isChanging();
++        CharSequence name = calls ? AngelRecents.title(context) : tabs.getAngelTitle();
 +        if (!name.toString().contentEquals(title.getText())) title.setText(name);
++        see(title, calls ? !classic || changing : !people || AngelBook.isScrolled());
++        see(kinds, classic && calls && !changing);
++        see(edit, calls && !AngelRecents.isSelecting());
++        see(done, changing);
++        see(add, people);
++        see(more, !changing && !people && (calls || !classic));
++        boolean adds = changing && !AngelRecents.isSelecting();
++        int word = adds ? R.string.angel_recent_plus : R.string.angel_recent_edit;
++        if (!context.getString(word).contentEquals(edit.getText())) edit.setText(word);
++        if (classic && calls) {
++          boolean missed = AngelRecents.kind() == android.provider.CallLog.Calls.MISSED_TYPE;
++          if (lost.isSelected() != missed || lost.getBackground() == null
++              && all.getBackground() == null) {
++            lost.setSelected(missed);
++            GradientDrawable on = new GradientDrawable();
++            on.setCornerRadius(dp(context, 18));
++            on.setColor(dark ? 0xFF3A3A3D : 0xFFE4E4E8);
++            lost.setBackground(missed ? on : null);
++            all.setBackground(missed ? null : on);
++          }
++        }
++        boolean blue = tab == BottomNavBar.TabIndex.VOICEMAIL && !classic
++            || calls && AngelRecents.isFiltered() && !classic;
++        if (more.isSelected() != blue) {
++          more.setSelected(blue);
++          more.setBackground(blue ? com.android.incallui.AngelCall.circle(0xFF0A84FF)
++              : disc(context, dark));
++          more.setImageTintList(ColorStateList.valueOf(blue ? Color.WHITE : ink));
++        }
 +      }
 +      return true;
 +    });
@@ -1487,15 +3519,42 @@ index 000000000..92c7d64fb
 +    });
 +  }
 +
-+  private static ImageButton round(Context context, int icon, boolean dark, int ink) {
-+    ImageButton button = new ImageButton(context);
-+    button.setImageResource(icon);
-+    button.setImageTintList(ColorStateList.valueOf(ink));
++  private static void see(View view, boolean seen) {
++    int now = seen ? View.VISIBLE : View.INVISIBLE;
++    if (view.getVisibility() != now) view.setVisibility(now);
++  }
++
++  private static TextView segment(Context context, int name, int ink) {
++    TextView one = new TextView(context);
++    one.setText(name);
++    one.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
++    one.setTypeface(Typeface.create(Typeface.DEFAULT, 500, false));
++    one.setTextColor(ink);
++    one.setGravity(Gravity.CENTER);
++    one.setPadding(dp(context, 16), 0, dp(context, 16), 0);
++    return one;
++  }
++
++  private static GradientDrawable pill(Context context, boolean dark) {
++    GradientDrawable shape = disc(context, dark);
++    shape.setShape(GradientDrawable.RECTANGLE);
++    shape.setCornerRadius(dp(context, 22));
++    return shape;
++  }
++
++  private static GradientDrawable disc(Context context, boolean dark) {
 +    GradientDrawable shape = new GradientDrawable();
 +    shape.setShape(GradientDrawable.OVAL);
 +    shape.setColor(dark ? 0xFF1F1F22 : 0xFFF7F7F9);
 +    shape.setStroke(Math.max(1, dp(context, 0.7f)), dark ? 0x30FFFFFF : 0x14000000);
-+    button.setBackground(shape);
++    return shape;
++  }
++
++  private static ImageButton round(Context context, int icon, boolean dark, int ink) {
++    ImageButton button = new ImageButton(context);
++    button.setImageResource(icon);
++    button.setImageTintList(ColorStateList.valueOf(ink));
++    button.setBackground(disc(context, dark));
 +    return button;
 +  }
 +}
@@ -1556,10 +3615,10 @@ index 10e3f99f1..664c872a7 100644
  
 diff --git a/java/com/android/incallui/AngelCall.java b/java/com/android/incallui/AngelCall.java
 new file mode 100644
-index 000000000..92920016f
+index 000000000..4d470f527
 --- /dev/null
 +++ b/java/com/android/incallui/AngelCall.java
-@@ -0,0 +1,291 @@
+@@ -0,0 +1,342 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1675,7 +3734,8 @@ index 000000000..92920016f
 +      grid.addView(bottom, grid.indexOfChild(name));
 +    }
 +    name.setTextColor(Color.WHITE);
-+    name.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 38);
++    name.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 28);
++    name.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 600, false));
 +    int soft = 0xB3FFFFFF;
 +    for (int id :
 +        new int[] {
@@ -1763,6 +3823,9 @@ index 000000000..92920016f
 +    end.setOnClickListener(v -> v.getRootView().findViewById(R.id.incall_end_call).performClick());
 +  }
 +
++  /** Place of the button that has the rest of them, unless two calls can be put together. */
++  public static final int MORE = 3;
++
 +  /** Which buttons are there, in the order of iOS; -1 where there is none. */
 +  public static List<Integer> place(Set<Integer> allowed) {
 +    List<Integer> result = new ArrayList<>();
@@ -1772,19 +3835,66 @@ index 000000000..92920016f
 +            allowed,
 +            InCallButtonIds.BUTTON_SWITCH_TO_SECONDARY,
 +            InCallButtonIds.BUTTON_SWAP,
-+            InCallButtonIds.BUTTON_UPGRADE_TO_VIDEO,
-+            InCallButtonIds.BUTTON_RECORD_CALL,
-+            InCallButtonIds.BUTTON_HOLD));
++            InCallButtonIds.BUTTON_UPGRADE_TO_VIDEO));
 +    result.add(first(allowed, InCallButtonIds.BUTTON_MUTE));
-+    result.add(
-+        first(
-+            allowed,
-+            InCallButtonIds.BUTTON_MERGE,
-+            InCallButtonIds.BUTTON_MANAGE_VOICE_CONFERENCE,
-+            InCallButtonIds.BUTTON_ADD_CALL));
++    result.add(first(allowed, InCallButtonIds.BUTTON_MERGE));
 +    result.add(-1);
 +    result.add(first(allowed, InCallButtonIds.BUTTON_DIALPAD));
 +    return result;
++  }
++
++  /** Fills what the call leaves empty: a camera that waits and the button with the rest. */
++  public static void fill(
++      CheckableLabeledButton[] buttons,
++      List<Integer> placed,
++      Set<Integer> allowed,
++      java.util.function.IntFunction<com.android.incallui.incall.impl.ButtonController> all) {
++    if (placed.get(1) < 0) {
++      CheckableLabeledButton video = buttons[1];
++      video.setVisibility(View.VISIBLE);
++      video.setIconDrawable(R.drawable.quantum_ic_videocam_vd_theme_24);
++      video.setLabelText(R.string.angel_call_video);
++      video.setContentDescription(video.getContext().getText(R.string.angel_call_video));
++      video.setChecked(false);
++      video.setOnClickListener(null);
++      video.setEnabled(false);
++    }
++    buttons[1].setAlpha(placed.get(1) < 0 ? 0.45f : 1);
++    if (placed.get(MORE) >= 0) return;
++    CheckableLabeledButton more = buttons[MORE];
++    Context context = more.getContext();
++    more.setVisibility(View.VISIBLE);
++    more.setEnabled(true);
++    more.setChecked(false);
++    more.setOnCheckedChangeListener(null);
++    more.setIconDrawable(R.drawable.angel_call_dots);
++    more.setLabelText(R.string.angel_call_more);
++    more.setContentDescription(context.getText(R.string.angel_call_more));
++    int[][] rest = {
++      {InCallButtonIds.BUTTON_ADD_CALL, R.string.incall_label_add_call, R.drawable.angel_recent_add},
++      {InCallButtonIds.BUTTON_HOLD, R.string.incall_label_hold, R.drawable.angel_call_pause},
++      {InCallButtonIds.BUTTON_MANAGE_VOICE_CONFERENCE, R.string.incall_label_manage, 0},
++      {InCallButtonIds.BUTTON_RECORD_CALL, R.string.angel_call_record, R.drawable.angel_call_record},
++      {InCallButtonIds.BUTTON_SWAP_SIM, R.string.incall_label_swap_sim, 0},
++    };
++    // Each one is still a button of the call, that nobody sees.
++    java.util.Map<Integer, CheckableLabeledButton> unseen = new java.util.HashMap<>();
++    for (int[] one : rest) {
++      if (!allowed.contains(one[0])) continue;
++      CheckableLabeledButton button = new CheckableLabeledButton(context);
++      all.apply(one[0]).setButton(button);
++      unseen.put(one[0], button);
++    }
++    more.setOnClickListener(v -> {
++      com.android.dialer.app.calllog.AngelCallMenu menu =
++          new com.android.dialer.app.calllog.AngelCallMenu(v, true);
++      for (int[] one : rest) {
++        CheckableLabeledButton button = unseen.get(one[0]);
++        if (button == null || !button.isEnabled()) continue;
++        menu.add(one[1], one[2], button.isChecked(), false, button::performClick);
++      }
++      menu.show();
++    });
 +  }
 +
 +  private static int first(Set<Integer> allowed, int... ids) {
@@ -2183,8 +4293,21 @@ index 27142c871..8c99987c0 100644
        avatarImageView.setVisibility(View.GONE);
        return false;
      }
+diff --git a/java/com/android/incallui/incall/impl/ButtonController.java b/java/com/android/incallui/incall/impl/ButtonController.java
+index d7e9ed517..65d26d9e6 100644
+--- a/java/com/android/incallui/incall/impl/ButtonController.java
++++ b/java/com/android/incallui/incall/impl/ButtonController.java
+@@ -40,7 +40,7 @@ import com.android.incallui.incall.protocol.InCallScreenDelegate;
+ import com.android.incallui.speakerbuttonlogic.SpeakerButtonInfo;
+ 
+ /** Manages a single button. */
+-interface ButtonController {
++public interface ButtonController {
+ 
+   boolean isEnabled();
+ 
 diff --git a/java/com/android/incallui/incall/impl/CheckableLabeledButton.java b/java/com/android/incallui/incall/impl/CheckableLabeledButton.java
-index 4cb81326b..be1539911 100644
+index 4cb81326b..75377d68f 100644
 --- a/java/com/android/incallui/incall/impl/CheckableLabeledButton.java
 +++ b/java/com/android/incallui/incall/impl/CheckableLabeledButton.java
 @@ -56,6 +56,7 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
@@ -2206,7 +4329,7 @@ index 4cb81326b..be1539911 100644
  
      setFocusable(true);
      setClickable(true);
-@@ -141,19 +146,26 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
+@@ -141,25 +146,34 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
    }
  
    public void setCheckedColor(@ColorInt int color) {
@@ -2234,7 +4357,16 @@ index 4cb81326b..be1539911 100644
        iconResource = drawableRes;
      }
    }
-@@ -168,6 +180,7 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
+ 
+   public void setLabelText(@StringRes int stringRes) {
+-    labelView.setText(stringRes);
++    labelView.setText(
++        angel && stringRes == R.string.incall_label_speaker
++            ? R.string.angel_call_audio : stringRes);
+   }
+ 
+   public void setLabelText(CharSequence label) {
+@@ -168,6 +182,7 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
  
    /** Shows or hides a little down arrow to indicate that the button will pop up a menu. */
    public void setShouldShowMoreIndicator(boolean shouldShow) {
@@ -2243,7 +4375,7 @@ index 4cb81326b..be1539911 100644
    }
  
 diff --git a/java/com/android/incallui/incall/impl/InCallButtonGridFragment.java b/java/com/android/incallui/incall/impl/InCallButtonGridFragment.java
-index 1d0ebc8e2..fbab2bc01 100644
+index 1d0ebc8e2..7563a3646 100644
 --- a/java/com/android/incallui/incall/impl/InCallButtonGridFragment.java
 +++ b/java/com/android/incallui/incall/impl/InCallButtonGridFragment.java
 @@ -66,6 +66,7 @@ public class InCallButtonGridFragment extends Fragment {
@@ -2273,6 +4405,17 @@ index 1d0ebc8e2..fbab2bc01 100644
        if (i >= buttonsToPlace.size()) {
          buttons[i].setVisibility(View.INVISIBLE);
          continue;
+@@ -129,6 +140,10 @@ public class InCallButtonGridFragment extends Fragment {
+       buttonGridListener.getButtonController(button).setButton(buttons[i]);
+     }
+ 
++    if (angel) {
++      com.android.incallui.AngelCall.fill(buttons, buttonsToPlace, allowedButtons,
++          id -> buttonGridListener.getButtonController(id));
++    }
+     return numVisibleButtons;
+   }
+ 
 diff --git a/java/com/android/incallui/incall/impl/InCallFragment.java b/java/com/android/incallui/incall/impl/InCallFragment.java
 index ed194f4b4..54af18faa 100644
 --- a/java/com/android/incallui/incall/impl/InCallFragment.java
@@ -2310,6 +4453,24 @@ index 000000000..926cd8c74
 +        android:fillColor="#FFFFFFFF"
 +        android:pathData="M12,3.5C6.5,3.5 2,7.2 2,11.8C2,14.4 3.5,16.7 5.8,18.2C5.6,19.3 5,20.3 4.2,21C6,21 7.9,20.3 9.2,19.7C10.1,19.9 11,20 12,20C17.5,20 22,16.4 22,11.8C22,7.2 17.5,3.5 12,3.5Z" />
 +</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_dots.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_dots.xml
+new file mode 100644
+index 000000000..60e276d05
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_call_dots.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:fillType="evenOdd"
++        android:pathData="M3,12a2,2 0,1 1,4 0a2,2 0,1 1,-4 0ZM10,12a2,2 0,1 1,4 0a2,2 0,1 1,-4 0ZM17,12a2,2 0,1 1,4 0a2,2 0,1 1,-4 0Z" />
++</vector>
 diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_end.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_end.xml
 new file mode 100644
 index 000000000..ea91a180a
@@ -2333,6 +4494,25 @@ index 000000000..ea91a180a
 +            android:pathData="M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z" />
 +    </group>
 +</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_find.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_find.xml
+new file mode 100644
+index 000000000..fe718521d
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_call_find.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="36dp"
++    android:height="36dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2"
++        android:strokeLineCap="round"
++        android:pathData="M10.4,3.6a6.8,6.8 0 1,0 0.01,0M15.4,15.4L20.8,20.8" />
++</vector>
 diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_keys.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_keys.xml
 new file mode 100644
 index 000000000..bc352fc23
@@ -2350,6 +4530,44 @@ index 000000000..bc352fc23
 +        android:fillColor="#FFFFFFFF"
 +        android:pathData="M3.2,5.3a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM3.2,12a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM3.2,18.7a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM9.9,5.3a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM9.9,12a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM9.9,18.7a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM16.6,5.3a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM16.6,12a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0ZM16.6,18.7a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0Z" />
 +</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_pause.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_pause.xml
+new file mode 100644
+index 000000000..b684f6101
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_call_pause.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M8,5V19M16,5V19"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_person.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_person.xml
+new file mode 100644
+index 000000000..a992a4311
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_call_person.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="36dp"
++    android:height="36dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:fillType="evenOdd"
++        android:pathData="M12,1.8a10.2,10.2 0 1,0 0,20.4a10.2,10.2 0 1,0 0,-20.4zM12,5.6a3.9,3.9 0 1,1 0,7.8a3.9,3.9 0 1,1 0,-7.8zM12,20.4a8.4,8.4 0 0,1 -6,-2.5c0.9,-2.1 3.3,-3.2 6,-3.2s5.1,1.1 6,3.2a8.4,8.4 0 0,1 -6,2.5z" />
++</vector>
 diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_phone.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_phone.xml
 new file mode 100644
 index 000000000..035a275a9
@@ -2366,6 +4584,30 @@ index 000000000..035a275a9
 +    <path
 +        android:fillColor="#FFFFFFFF"
 +        android:pathData="M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_record.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_record.xml
+new file mode 100644
+index 000000000..5ca87c10c
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_call_record.xml
+@@ -0,0 +1,18 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,3.2A8.8,8.8 0 1,1 11.99,3.2Z"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:fillType="evenOdd"
++        android:pathData="M7,12a5,5 0,1 1,10 0a5,5 0,1 1,-10 0Z" />
 +</vector>
 diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_call_speaker.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_call_speaker.xml
 new file mode 100644
@@ -2389,22 +4631,411 @@ index 000000000..b17546e2f
 +        android:strokeWidth="1.7"
 +        android:strokeLineCap="round" />
 +</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_add.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_add.xml
+new file mode 100644
+index 000000000..dcf4b69cd
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_add.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,3.6V20.4M3.6,12H20.4"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_bin.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_bin.xml
+new file mode 100644
+index 000000000..24d91996c
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_bin.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M4.4,6.6H19.6M9.2,6.4V5C9.2,4.2 9.8,3.6 10.6,3.6H13.4C14.2,3.6 14.8,4.2 14.8,5V6.4M6,6.8L6.8,18.8C6.9,19.8 7.6,20.5 8.6,20.5H15.4C16.4,20.5 17.1,19.8 17.2,18.8L18,6.8M9.8,10L10.1,17M14.2,10L13.9,17"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.6"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_block.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_block.xml
+new file mode 100644
+index 000000000..af3ecda48
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_block.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,3.2A8.8,8.8 0 1,1 11.99,3.2ZM5.9,5.9L18.1,18.1"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.7"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_bubble.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_bubble.xml
+new file mode 100644
+index 000000000..ba09d4f2a
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_bubble.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,4C6.9,4 3,7.2 3,11.3C3,13.7 4.4,15.8 6.6,17.1C6.5,18.4 5.9,19.5 5.1,20.4C7,20.2 8.7,19.4 9.9,18.4C10.6,18.5 11.3,18.6 12,18.6C17.1,18.6 21,15.4 21,11.3C21,7.2 17.1,4 12,4Z"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.6"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_clock.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_clock.xml
+new file mode 100644
+index 000000000..7b2e74d00
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_clock.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,3.2A8.8,8.8 0 1,1 11.99,3.2ZM12,7.2V12.2L15.4,14.2"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.7"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_copy.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_copy.xml
+new file mode 100644
+index 000000000..09e81ee48
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_copy.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M9.4,8.4H17.8C19,8.4 20,9.4 20,10.6V18.6C20,19.8 19,20.8 17.8,20.8H11.6C10.4,20.8 9.4,19.8 9.4,18.6ZM6.6,15.8H6.2C5,15.8 4,14.8 4,13.6V5.4C4,4.2 5,3.2 6.2,3.2H12.2C13.4,3.2 14.4,4.2 14.4,5.4"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.6"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_filter.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_filter.xml
+new file mode 100644
+index 000000000..57f0b4b71
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_filter.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M2.8,7H21.2M5.8,12H18.2M8.8,17H15.2"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.9"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_info.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_info.xml
+new file mode 100644
+index 000000000..241645c11
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_info.xml
+@@ -0,0 +1,18 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,2.4A9.6,9.6 0 1,1 11.99,2.4ZM10.4,10.8H12.3V16.8M10.2,16.9H14.4"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.7"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:fillType="evenOdd"
++        android:pathData="M10.8,7.4a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0Z" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_less.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_less.xml
+new file mode 100644
+index 000000000..c47db41af
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_less.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M5,12H19"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="3.2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_missed.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_missed.xml
+new file mode 100644
+index 000000000..39a2772c4
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_missed.xml
+@@ -0,0 +1,18 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M14.2,4.6H7.4C5.5,4.6 4,6.1 4,8V16.8C4,18.7 5.5,20.2 7.4,20.2H16.2C18.1,20.2 19.6,18.7 19.6,16.8V10"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.7"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:fillType="evenOdd"
++        android:pathData="M16.5,5a2.7,2.7 0,1 1,5.4 0a2.7,2.7 0,1 1,-5.4 0Z" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_phone.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_phone.xml
+new file mode 100644
+index 000000000..2a75ae445
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_phone.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M5.2,3.9L7.7,3.5C8.3,3.4 8.9,3.7 9.1,4.3L10.4,7.6C10.6,8.1 10.5,8.7 10.1,9.1L8.5,10.7C9.4,12.8 11.2,14.6 13.3,15.5L14.9,13.9C15.3,13.5 15.9,13.4 16.4,13.6L19.7,14.9C20.3,15.1 20.6,15.7 20.5,16.3L20.1,18.8C20,19.8 19.1,20.5 18.1,20.4C10.2,19.6 4.4,13.8 3.6,5.9C3.5,4.9 4.2,4 5.2,3.9Z"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.6"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_select.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_select.xml
+new file mode 100644
+index 000000000..dece103cd
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_select.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,3.2A8.8,8.8 0 1,1 11.99,3.2ZM8.2,12.4L11,15.2L15.8,9"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.7"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_spam.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_spam.xml
+new file mode 100644
+index 000000000..f2ebd9f93
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_spam.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M3.4,5.2H20.6V8.6H3.4ZM5,8.6L6,18.2C6.1,19.1 6.8,19.8 7.8,19.8H16.2C17.2,19.8 17.9,19.1 18,18.2L19,8.6M10,12.2L14,16.2M14,12.2L10,16.2"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.6"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_star.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_star.xml
+new file mode 100644
+index 000000000..1186043c7
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_star.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,3.4L14.6,9L20.7,9.7L16.2,13.9L17.4,19.9L12,16.9L6.6,19.9L7.8,13.9L3.3,9.7L9.4,9Z"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.6"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_tick.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_tick.xml
+new file mode 100644
+index 000000000..bdbf7ae32
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_tick.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M4.5,12.8L9.8,18.4L19.5,5.8"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2.6"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_unknown.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_unknown.xml
+new file mode 100644
+index 000000000..e8993bf95
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_unknown.xml
+@@ -0,0 +1,18 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M9,4.2A8.9,8.9 0 1,1 13,21.1"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.7"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:fillType="evenOdd"
++        android:pathData="M10.7,9.4a2.9,2.9 0,1 1,5.8 0a2.9,2.9 0,1 1,-5.8 0ZM8.8,16.6C9.8,14.6 11.6,13.6 13.6,13.6C16.1,13.6 18.2,15 19.2,17.4C17.8,19 15.8,20 13.6,20C12.4,20 11.4,19.7 10.6,19.2ZM1.2000000000000002,16.4a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0Z" />
++</vector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/angel_recent_voicemail.xml b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_voicemail.xml
+new file mode 100644
+index 000000000..7bc002907
+--- /dev/null
++++ b/java/com/android/incallui/incall/impl/res/drawable/angel_recent_voicemail.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M9.4,12A4,4 0 1,1 1.4,12A4,4 0 1,1 9.4,12ZM22.6,12A4,4 0 1,1 14.6,12A4,4 0 1,1 22.6,12ZM5.4,16H18.6"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.7"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
 diff --git a/java/com/android/incallui/incall/impl/res/values-es/angel.xml b/java/com/android/incallui/incall/impl/res/values-es/angel.xml
 new file mode 100644
-index 000000000..4c4b27eb7
+index 000000000..1686c0513
 --- /dev/null
 +++ b/java/com/android/incallui/incall/impl/res/values-es/angel.xml
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,52 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
 +<resources>
 +  <string name="angel_call_end">Finalizar</string>
++  <string name="angel_call_more">Más</string>
++  <string name="angel_call_audio">Audio</string>
++  <string name="angel_call_video">Vídeo</string>
++  <string name="angel_call_record">Grabar</string>
 +  <string name="angel_call_message">Mensaje</string>
 +  <string name="angel_call_decline">Rechazar</string>
 +  <string name="angel_call_accept">Aceptar</string>
 +  <string name="angel_call_slide">deslizar para responder</string>
 +  <string name="angel_call_hide">Ocultar</string>
 +  <string name="angel_tab_keypad">Teclado</string>
++  <string name="angel_add_number">Añadir número</string>
++  <string name="angel_tab_calls">Llamadas</string>
++  <string name="angel_recents">Recientes</string>
++  <string name="angel_recent_edit">Editar</string>
++  <string name="angel_recent_plus">Añadir</string>
++  <string name="angel_recent_all">Todas</string>
++  <string name="angel_recent_missed">Perdidas</string>
++  <string name="angel_recent_voicemail">Buzón de voz</string>
++  <string name="angel_recent_unknown_callers">Desconocidos</string>
++  <string name="angel_recent_spam">Spam</string>
++  <string name="angel_recent_manage">Gestionar filtros</string>
++  <string name="angel_recent_classic">Clásica</string>
++  <string name="angel_recent_unified">Unificada</string>
++  <string name="angel_recent_search">Buscar</string>
++  <string name="angel_recent_select">Seleccionar</string>
++  <string name="angel_recent_add">Añadir favorito</string>
++  <string name="angel_recent_favorites">Editar favoritos</string>
++  <string name="angel_recent_unstar">Eliminar de favoritos</string>
++  <string name="angel_recent_call">Llamar</string>
++  <string name="angel_recent_message">Mensaje</string>
++  <string name="angel_recent_copy">Copiar número</string>
++  <string name="angel_recent_block">Bloquear contacto</string>
++  <string name="angel_recent_unblock">Desbloquear contacto</string>
++  <string name="angel_recent_delete">Eliminar</string>
++  <string name="angel_recent_yesterday">Ayer</string>
++  <string name="angel_recent_unknown">desconocido</string>
++  <string name="angel_recent_call_back">Llamar a %1$s</string>
++  <string name="angel_recent_my_card">Mi tarjeta</string>
++  <string name="angel_tab_favorites">Favoritos</string>
++  <plurals name="angel_recent_chosen">
++    <item quantity="one">%d seleccionada</item>
++    <item quantity="other">%d seleccionadas</item>
++  </plurals>
 +  <string name="angel_no_recents">No hay llamadas recientes</string>
 +  <string name="angel_no_voicemail">No hay mensajes de voz</string>
 +  <string name="angel_no_contacts">No hay contactos</string>
@@ -2412,14 +5043,18 @@ index 000000000..4c4b27eb7
 +</resources>
 diff --git a/java/com/android/incallui/incall/impl/res/values/angel.xml b/java/com/android/incallui/incall/impl/res/values/angel.xml
 new file mode 100644
-index 000000000..4d4752771
+index 000000000..2973986f7
 --- /dev/null
 +++ b/java/com/android/incallui/incall/impl/res/values/angel.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,53 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
 +<resources>
 +  <string name="angel_call_end">End</string>
++  <string name="angel_call_more">More</string>
++  <string name="angel_call_audio">Audio</string>
++  <string name="angel_call_video">Video</string>
++  <string name="angel_call_record">Record</string>
 +  <string name="angel_call_message">Message</string>
 +  <string name="angel_call_decline">Decline</string>
 +  <string name="angel_call_accept">Accept</string>
@@ -2427,6 +5062,39 @@ index 000000000..4d4752771
 +  <string name="angel_call_hide">Hide</string>
 +  <item name="angel_call_message" type="id"/>
 +  <string name="angel_tab_keypad">Keypad</string>
++  <string name="angel_add_number">Add Number</string>
++  <string name="angel_tab_calls">Calls</string>
++  <string name="angel_recents">Recents</string>
++  <string name="angel_recent_edit">Edit</string>
++  <string name="angel_recent_plus">Add</string>
++  <string name="angel_recent_all">All</string>
++  <string name="angel_recent_missed">Missed</string>
++  <string name="angel_recent_voicemail">Voicemail</string>
++  <string name="angel_recent_unknown_callers">Unknown Callers</string>
++  <string name="angel_recent_spam">Spam</string>
++  <string name="angel_recent_manage">Manage Filtering</string>
++  <string name="angel_recent_classic">Classic</string>
++  <string name="angel_recent_unified">Unified</string>
++  <string name="angel_recent_search">Search</string>
++  <string name="angel_recent_select">Select</string>
++  <string name="angel_recent_add">Add Favorite</string>
++  <string name="angel_recent_favorites">Edit Favorites</string>
++  <string name="angel_recent_unstar">Remove from Favorites</string>
++  <string name="angel_recent_call">Call</string>
++  <string name="angel_recent_message">Message</string>
++  <string name="angel_recent_copy">Copy Number</string>
++  <string name="angel_recent_block">Block Contact</string>
++  <string name="angel_recent_unblock">Unblock Contact</string>
++  <string name="angel_recent_delete">Delete</string>
++  <string name="angel_recent_yesterday">Yesterday</string>
++  <string name="angel_recent_unknown">unknown</string>
++  <string name="angel_recent_call_back">Call back %1$s</string>
++  <string name="angel_recent_my_card">My Card</string>
++  <string name="angel_tab_favorites">Favorites</string>
++  <plurals name="angel_recent_chosen">
++    <item quantity="one">%d Selected</item>
++    <item quantity="other">%d Selected</item>
++  </plurals>
 +  <string name="angel_no_recents">No Recents</string>
 +  <string name="angel_no_voicemail">No Voicemail</string>
 +  <string name="angel_no_contacts">No Contacts</string>

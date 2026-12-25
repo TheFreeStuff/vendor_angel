@@ -1,8 +1,8 @@
 diff --git a/fonts/etc/fonts_customization.xml b/fonts/etc/fonts_customization.xml
-index 90d6444..dc9aa7a 100644
+index 90d6444..8666c18 100644
 --- a/fonts/etc/fonts_customization.xml
 +++ b/fonts/etc/fonts_customization.xml
-@@ -486,4 +486,83 @@
+@@ -486,4 +486,148 @@
              <axis tag="wght" stylevalue="700"/>
          </font>
      </family>
@@ -69,14 +69,79 @@ index 90d6444..dc9aa7a 100644
 +        </font>
 +    </family>
 +    <family customizationType="new-named-family" name="angel-inter">
++        <font style="normal" weight="100">Inter.ttf
++            <axis tag="opsz" stylevalue="18"/>
++            <axis tag="wght" stylevalue="110"/>
++        </font>
++        <font style="normal" weight="200">Inter.ttf
++            <axis tag="opsz" stylevalue="18"/>
++            <axis tag="wght" stylevalue="155"/>
++        </font>
++        <font style="normal" weight="300">Inter.ttf
++            <axis tag="opsz" stylevalue="18"/>
++            <axis tag="wght" stylevalue="290"/>
++        </font>
 +        <font style="normal" weight="400">Inter.ttf
++            <axis tag="opsz" stylevalue="18"/>
 +            <axis tag="wght" stylevalue="400"/>
 +        </font>
 +        <font style="normal" weight="500">Inter.ttf
++            <axis tag="opsz" stylevalue="18"/>
 +            <axis tag="wght" stylevalue="500"/>
 +        </font>
++        <font style="normal" weight="600">Inter.ttf
++            <axis tag="opsz" stylevalue="18"/>
++            <axis tag="wght" stylevalue="600"/>
++        </font>
 +        <font style="normal" weight="700">Inter.ttf
++            <axis tag="opsz" stylevalue="18"/>
 +            <axis tag="wght" stylevalue="700"/>
++        </font>
++        <font style="normal" weight="800">Inter.ttf
++            <axis tag="opsz" stylevalue="18"/>
++            <axis tag="wght" stylevalue="800"/>
++        </font>
++        <font style="normal" weight="900">Inter.ttf
++            <axis tag="opsz" stylevalue="18"/>
++            <axis tag="wght" stylevalue="900"/>
++        </font>
++    </family>
++    <family customizationType="new-named-family" name="angel-inter-display">
++        <font style="normal" weight="100">Inter.ttf
++            <axis tag="opsz" stylevalue="32"/>
++            <axis tag="wght" stylevalue="110"/>
++        </font>
++        <font style="normal" weight="200">Inter.ttf
++            <axis tag="opsz" stylevalue="32"/>
++            <axis tag="wght" stylevalue="155"/>
++        </font>
++        <font style="normal" weight="300">Inter.ttf
++            <axis tag="opsz" stylevalue="32"/>
++            <axis tag="wght" stylevalue="290"/>
++        </font>
++        <font style="normal" weight="400">Inter.ttf
++            <axis tag="opsz" stylevalue="32"/>
++            <axis tag="wght" stylevalue="400"/>
++        </font>
++        <font style="normal" weight="500">Inter.ttf
++            <axis tag="opsz" stylevalue="32"/>
++            <axis tag="wght" stylevalue="500"/>
++        </font>
++        <font style="normal" weight="600">Inter.ttf
++            <axis tag="opsz" stylevalue="32"/>
++            <axis tag="wght" stylevalue="600"/>
++        </font>
++        <font style="normal" weight="700">Inter.ttf
++            <axis tag="opsz" stylevalue="32"/>
++            <axis tag="wght" stylevalue="700"/>
++        </font>
++        <font style="normal" weight="800">Inter.ttf
++            <axis tag="opsz" stylevalue="32"/>
++            <axis tag="wght" stylevalue="800"/>
++        </font>
++        <font style="normal" weight="900">Inter.ttf
++            <axis tag="opsz" stylevalue="32"/>
++            <axis tag="wght" stylevalue="900"/>
 +        </font>
 +    </family>
 +    <family customizationType="new-named-family" name="angel-fell">

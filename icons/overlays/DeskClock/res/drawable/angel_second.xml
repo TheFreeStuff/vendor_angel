@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0
+     Written by icons/generate.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="18">
+        <path android:fillColor="#FFFF9500" android:pathData="M36,7.6 L36,7.6 C36.18,7.6 36.32,7.74 36.32,7.92 L36.32,41.28 C36.32,41.46 36.18,41.6 36,41.6 L36,41.6 C35.82,41.6 35.68,41.46 35.68,41.28 L35.68,7.92 C35.68,7.74 35.82,7.6 36,7.6 Z" />
+        <path android:fillColor="#FFFF9500" android:pathData="M37.35,36 C37.35,36.75 36.75,37.35 36,37.35 C35.25,37.35 34.65,36.75 34.65,36 C34.65,35.25 35.25,34.65 36,34.65 C36.75,34.65 37.35,35.25 37.35,36 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M36.6,36 C36.6,36.33 36.33,36.6 36,36.6 C35.67,36.6 35.4,36.33 35.4,36 C35.4,35.67 35.67,35.4 36,35.4 C36.33,35.4 36.6,35.67 36.6,36 Z" />
+    </group>
+</vector>

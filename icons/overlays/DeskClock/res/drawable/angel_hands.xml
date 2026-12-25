@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0
+     Written by icons/generate.py. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <rotate android:drawable="@drawable/angel_hour"
+            android:fromDegrees="300" android:toDegrees="5300"
+            android:pivotX="50%" android:pivotY="50%" />
+    </item>
+    <item>
+        <rotate android:drawable="@drawable/angel_minute"
+            android:fromDegrees="60" android:toDegrees="60060"
+            android:pivotX="50%" android:pivotY="50%" />
+    </item>
+    <item>
+        <rotate android:drawable="@drawable/angel_second"
+            android:fromDegrees="180" android:toDegrees="6180"
+            android:pivotX="50%" android:pivotY="50%" />
+    </item>
+</layer-list>

@@ -1,9 +1,9 @@
 diff --git a/iconloaderlib/src/com/android/launcher3/icons/AngelIconDresser.kt b/iconloaderlib/src/com/android/launcher3/icons/AngelIconDresser.kt
 new file mode 100644
-index 0000000..96ef3c9
+index 0000000..5aa39db
 --- /dev/null
 +++ b/iconloaderlib/src/com/android/launcher3/icons/AngelIconDresser.kt
-@@ -0,0 +1,571 @@
+@@ -0,0 +1,616 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -22,7 +22,9 @@ index 0000000..96ef3c9
 +import android.graphics.LinearGradient
 +import android.graphics.Paint
 +import android.graphics.Shader
++import android.graphics.Typeface
 +import android.graphics.drawable.AdaptiveIconDrawable
++import android.graphics.drawable.BitmapDrawable
 +import android.provider.Settings
 +import kotlin.math.max
 +import kotlin.math.min
@@ -86,6 +88,49 @@ index 0000000..96ef3c9
 +            3 -> MONO
 +            else -> PLAIN
 +        }
++    }
++
++    /** The calendar of the iOS UltraTheme says which day it is, or null if it is not worn. */
++    @JvmStatic
++    fun calendar(context: Context): AdaptiveIconDrawable? {
++        if (read(context, KEY_WORN, 0) != 1) return null
++        // The visible part measures 72 of 108.
++        val size = 432
++        val unit = size / 108f
++        val locale = context.resources.configuration.locales[0]
++        val now = java.time.LocalDate.now()
++        val name =
++            now.dayOfWeek
++                .getDisplayName(java.time.format.TextStyle.SHORT, locale)
++                .removeSuffix(".")
++                .replaceFirstChar { it.titlecase(locale) }
++        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
++        val inter = Typeface.create("angel-inter", Typeface.NORMAL)
++        val front =
++            layer(size) {
++                paint.typeface = Typeface.create(inter, 600, false)
++                paint.color = 0xFFEE383B.toInt()
++                paint.textSize = 13.6f * unit
++                it.drawText(name, size / 2f, (18 + 21) * unit, paint)
++                paint.typeface = Typeface.create(inter, 330, false)
++                paint.color = 0xFF1C1C1E.toInt()
++                paint.textSize = 44.6f * unit
++                val number = java.text.NumberFormat.getIntegerInstance(locale).format(now.dayOfMonth)
++                it.drawText(number, size / 2f, (18 + 60) * unit, paint)
++            }
++        val paper =
++            layer(size) {
++                paint.shader =
++                    LinearGradient(
++                        0f, 18 * unit, 0f, 90 * unit,
++                        Color.WHITE, 0xFFE5E5E6.toInt(), Shader.TileMode.CLAMP,
++                    )
++                it.drawPaint(paint)
++            }
++        return AdaptiveIconDrawable(
++            BitmapDrawable(context.resources, paper),
++            BitmapDrawable(context.resources, front),
++        )
 +    }
 +
 +    /** Part of what tells whether a stored icon is still good. */
@@ -827,10 +872,31 @@ index 63cc78c..5cfdcdd 100644
          delegate.updateFilter(filter)
          invalidateSelf()
 diff --git a/iconloaderlib/src/com/android/launcher3/icons/IconProvider.java b/iconloaderlib/src/com/android/launcher3/icons/IconProvider.java
-index c79bedd..6ea2fda 100644
+index c79bedd..45e8390 100644
 --- a/iconloaderlib/src/com/android/launcher3/icons/IconProvider.java
 +++ b/iconloaderlib/src/com/android/launcher3/icons/IconProvider.java
-@@ -267,7 +267,9 @@ public class IconProvider {
+@@ -84,7 +84,9 @@ public class IconProvider {
+         }
+ 
+         if (mCalendar != null && mCalendar.getPackageName().equals(appInfo.packageName)) {
+-            return getApplicationInfoHash(appInfo).withAdditionalValues(Integer.toString(getDay()));
++            return getApplicationInfoHash(appInfo).withAdditionalValues(
++                    // The same number falls on another weekday next month.
++                    java.time.LocalDate.now().toString());
+         } else {
+             return getApplicationInfoHash(appInfo);
+         }
+@@ -132,7 +134,8 @@ public class IconProvider {
+ 
+         Drawable icon = null;
+         if (mCalendar != null && mCalendar.getPackageName().equals(packageName)) {
+-            icon = loadCalendarDrawable(iconDpi, td);
++            icon = AngelIconDresser.calendar(mContext);
++            if (icon == null) icon = loadCalendarDrawable(iconDpi, td);
+         } else if (mClock != null && mClock.getPackageName().equals(packageName)) {
+             icon = ClockDrawableWrapper.forPackage(mContext, mClock.getPackageName(), iconDpi);
+         }
+@@ -267,7 +270,9 @@ public class IconProvider {
       */
      public void updateSystemState() {
          mSystemState = mSystemState.withLocaleAndSdk(

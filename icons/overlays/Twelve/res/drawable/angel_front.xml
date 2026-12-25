@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0
+     Written by icons/generate.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="18">
+        <path android:pathData="M26,17.4 L53,11.4 L53,21.8 L26,27.8 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="36" android:startY="10" android:endX="36" android:endY="62">
+                    <item android:offset="0" android:color="#FFFFFFFF" />
+                    <item android:offset="0.5" android:color="#FFFFE3E8" />
+                    <item android:offset="1" android:color="#FFFFB9C5" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M26,20 L30,20 L30,53 L26,53 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="36" android:startY="10" android:endX="36" android:endY="62">
+                    <item android:offset="0" android:color="#FFFFFFFF" />
+                    <item android:offset="0.5" android:color="#FFFFE3E8" />
+                    <item android:offset="1" android:color="#FFFFB9C5" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M49,14 L53,14 L53,48 L49,48 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="36" android:startY="10" android:endX="36" android:endY="62">
+                    <item android:offset="0" android:color="#FFFFFFFF" />
+                    <item android:offset="0.5" android:color="#FFFFE3E8" />
+                    <item android:offset="1" android:color="#FFFFB9C5" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M30.04,51.71 C31.06,54.86 28.74,58.44 24.85,59.71 C20.97,60.97 16.99,59.44 15.96,56.29 C14.94,53.14 17.26,49.56 21.15,48.29 C25.03,47.03 29.01,48.56 30.04,51.71 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="36" android:startY="10" android:endX="36" android:endY="62">
+                    <item android:offset="0" android:color="#FFFFFFFF" />
+                    <item android:offset="0.5" android:color="#FFFFE3E8" />
+                    <item android:offset="1" android:color="#FFFFB9C5" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M53.04,46.71 C54.06,49.86 51.74,53.44 47.85,54.71 C43.97,55.97 39.99,54.44 38.96,51.29 C37.94,48.14 40.26,44.56 44.15,43.29 C48.03,42.03 52.01,43.56 53.04,46.71 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="36" android:startY="10" android:endX="36" android:endY="62">
+                    <item android:offset="0" android:color="#FFFFFFFF" />
+                    <item android:offset="0.5" android:color="#FFFFE3E8" />
+                    <item android:offset="1" android:color="#FFFFB9C5" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

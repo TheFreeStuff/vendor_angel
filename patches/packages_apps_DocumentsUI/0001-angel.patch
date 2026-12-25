@@ -60,6 +60,18 @@ index 000000000..405fa408e
 +<resources>
 +    <string name="angel_browse">Browse</string>
 +</resources>
+diff --git a/res/values/overlayable.xml b/res/values/overlayable.xml
+index 7ff73c7e5..7e50a67cc 100644
+--- a/res/values/overlayable.xml
++++ b/res/values/overlayable.xml
+@@ -77,6 +77,7 @@
+             <item type="bool" name="force_material3"/>
+             <item type="bool" name="handle_view_downloads_intent"/>
+             <item type="bool" name="is_launcher_enabled"/>
++            <item type="mipmap" name="ic_launcher"/>
+             <item type="bool" name="move_search_chip_when_selected"/>
+             <item type="bool" name="show_apps_row"/>
+             <item type="bool" name="show_copy_to_move_to_menus"/>
 diff --git a/src/com/android/documentsui/BaseActivity.java b/src/com/android/documentsui/BaseActivity.java
 index da300b202..95da795e0 100644
 --- a/src/com/android/documentsui/BaseActivity.java

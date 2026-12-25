@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0
+     Written by icons/generate.py. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.theangelos.icons.recorder">
+    <application android:hasCode="false" />
+    <overlay android:targetPackage="org.lineageos.recorder" />
+</manifest>

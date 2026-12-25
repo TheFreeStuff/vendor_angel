@@ -1,9 +1,139 @@
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index db16cf114..73e282e4c 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -306,6 +306,13 @@
+             </intent-filter>
+         </activity>
+ 
++        <!-- The page of a person or of a number, with the iOS theme -->
++        <activity
++            android:name=".AngelContact"
++            android:exported="true"
++            android:permission="android.permission.CALL_PHONE"
++            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
++
+         <activity
+             android:name=".quickcontact.QuickContactActivity"
+             android:excludeFromRecents="true"
+diff --git a/res/drawable/angel_contact_back.xml b/res/drawable/angel_contact_back.xml
+new file mode 100644
+index 000000000..44ebe40ac
+--- /dev/null
++++ b/res/drawable/angel_contact_back.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M15,4.2L7.4,12L15,19.8"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2.2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/res/drawable/angel_contact_call.xml b/res/drawable/angel_contact_call.xml
+new file mode 100644
+index 000000000..477540f9b
+--- /dev/null
++++ b/res/drawable/angel_contact_call.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:fillType="evenOdd"
++        android:pathData="M5.2,3.2L8,2.8C8.7,2.7 9.4,3.1 9.6,3.7L11,7.3C11.2,7.9 11.1,8.6 10.6,9L8.9,10.7C9.8,12.7 11.4,14.3 13.4,15.2L15.1,13.5C15.5,13 16.2,12.9 16.8,13.1L20.4,14.5C21,14.7 21.4,15.4 21.3,16.1L20.9,18.9C20.7,20 19.8,20.8 18.6,20.7C10.4,19.9 4.2,13.7 3.4,5.5C3.3,4.3 4.1,3.4 5.2,3.2Z" />
++</vector>
+diff --git a/res/drawable/angel_contact_go.xml b/res/drawable/angel_contact_go.xml
+new file mode 100644
+index 000000000..9f3783f00
+--- /dev/null
++++ b/res/drawable/angel_contact_go.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M8.8,5L15.8,12L8.8,19"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2.2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round" />
++</vector>
+diff --git a/res/drawable/angel_contact_mail.xml b/res/drawable/angel_contact_mail.xml
+new file mode 100644
+index 000000000..7cea6e4e1
+--- /dev/null
++++ b/res/drawable/angel_contact_mail.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:fillType="evenOdd"
++        android:pathData="M2.6,5.2H21.4L12.9,12.6C12.4,13 11.6,13 11.1,12.6ZM1.4,6.4L8.1,12.2L1.4,17.8ZM22.6,6.4V17.8L15.9,12.2ZM9.2,13.2L10.2,14C11.3,14.9 12.7,14.9 13.8,14L14.8,13.2L21.6,18.8H2.4Z" />
++</vector>
+diff --git a/res/drawable/angel_contact_message.xml b/res/drawable/angel_contact_message.xml
+new file mode 100644
+index 000000000..ce02e0984
+--- /dev/null
++++ b/res/drawable/angel_contact_message.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:fillType="evenOdd"
++        android:pathData="M12,3.4C6.5,3.4 2.2,6.9 2.2,11.4C2.2,14 3.7,16.3 6.1,17.8C6,19 5.4,20.2 4.5,21.1C6.7,20.9 8.7,20.1 10.1,19.1C10.7,19.2 11.4,19.3 12,19.3C17.5,19.3 21.8,15.8 21.8,11.4C21.8,6.9 17.5,3.4 12,3.4Z" />
++</vector>
+diff --git a/res/drawable/angel_contact_video.xml b/res/drawable/angel_contact_video.xml
+new file mode 100644
+index 000000000..747a4af8e
+--- /dev/null
++++ b/res/drawable/angel_contact_video.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:fillType="evenOdd"
++        android:pathData="M3.9,5.6H13.1C14.7,5.6 16,6.9 16,8.5V15.5C16,17.1 14.7,18.4 13.1,18.4H3.9C2.3,18.4 1,17.1 1,15.5V8.5C1,6.9 2.3,5.6 3.9,5.6ZM17.4,10.3L21.6,6.9C22.2,6.4 23,6.8 23,7.6V16.4C23,17.2 22.2,17.6 21.6,17.1L17.4,13.7Z" />
++</vector>
 diff --git a/res/values-es/angel_strings.xml b/res/values-es/angel_strings.xml
 new file mode 100644
-index 000000000..ceb508785
+index 000000000..775fb0081
 --- /dev/null
 +++ b/res/values-es/angel_strings.xml
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,35 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
 +<resources>
@@ -15,6 +145,29 @@ index 000000000..ceb508785
 +    <string name="angel_edit_photo">Editar foto</string>
 +    <string name="angel_search">Buscar</string>
 +    <string name="angel_new_contact">Nuevo contacto</string>
++    <string name="angel_contact_back">Atrás</string>
++    <string name="angel_contact_edit">Editar</string>
++    <string name="angel_contact_phone">teléfono</string>
++    <string name="angel_contact_web">página web</string>
++    <string name="angel_contact_message">Mensaje</string>
++    <string name="angel_contact_call">Llamar</string>
++    <string name="angel_contact_video">Vídeo</string>
++    <string name="angel_contact_mail">Correo</string>
++    <string name="angel_contact_notes">Notas</string>
++    <string name="angel_contact_history">Historial de llamadas</string>
++    <string name="angel_contact_new">Crear contacto nuevo</string>
++    <string name="angel_contact_existing">Añadir a contacto existente</string>
++    <string name="angel_contact_share">Compartir contacto</string>
++    <string name="angel_contact_star">Añadir a favoritos</string>
++    <string name="angel_contact_unstar">Eliminar de favoritos</string>
++    <string name="angel_contact_block">Bloquear contacto</string>
++    <string name="angel_contact_block_caller">Bloquear número</string>
++    <string name="angel_contact_block_title">¿Bloquear contacto?</string>
++    <string name="angel_contact_block_text">No recibirás llamadas ni mensajes de las personas de la lista de bloqueados.</string>
++    <string name="angel_contact_outgoing">Llamada saliente</string>
++    <string name="angel_contact_incoming">Llamada entrante</string>
++    <string name="angel_contact_missed">Llamada perdida</string>
++    <string name="angel_contact_blocked">Llamada bloqueada</string>
 +</resources>
 diff --git a/res/values/angel_ids.xml b/res/values/angel_ids.xml
 new file mode 100644
@@ -29,10 +182,10 @@ index 000000000..cc1cd1de0
 +</resources>
 diff --git a/res/values/angel_strings.xml b/res/values/angel_strings.xml
 new file mode 100644
-index 000000000..f3cac0549
+index 000000000..952607eba
 --- /dev/null
 +++ b/res/values/angel_strings.xml
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,35 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- Copyright (C) 2026 The Angel OS Project. SPDX-License-Identifier: Apache-2.0 -->
 +<resources>
@@ -44,7 +197,784 @@ index 000000000..f3cac0549
 +    <string name="angel_edit_photo">Edit Photo</string>
 +    <string name="angel_search">Search</string>
 +    <string name="angel_new_contact">New Contact</string>
++    <string name="angel_contact_back">Back</string>
++    <string name="angel_contact_edit">Edit</string>
++    <string name="angel_contact_phone">phone</string>
++    <string name="angel_contact_web">website</string>
++    <string name="angel_contact_message">Message</string>
++    <string name="angel_contact_call">Call</string>
++    <string name="angel_contact_video">Video</string>
++    <string name="angel_contact_mail">Mail</string>
++    <string name="angel_contact_notes">Notes</string>
++    <string name="angel_contact_history">Call History</string>
++    <string name="angel_contact_new">Create New Contact</string>
++    <string name="angel_contact_existing">Add to Existing Contact</string>
++    <string name="angel_contact_share">Share Contact</string>
++    <string name="angel_contact_star">Add to Favorites</string>
++    <string name="angel_contact_unstar">Remove from Favorites</string>
++    <string name="angel_contact_block">Block Contact</string>
++    <string name="angel_contact_block_caller">Block Caller</string>
++    <string name="angel_contact_block_title">Block Contact?</string>
++    <string name="angel_contact_block_text">You will not receive phone calls or messages from people on the block list.</string>
++    <string name="angel_contact_outgoing">Outgoing Call</string>
++    <string name="angel_contact_incoming">Incoming Call</string>
++    <string name="angel_contact_missed">Missed Call</string>
++    <string name="angel_contact_blocked">Blocked Call</string>
 +</resources>
+diff --git a/src/com/android/contacts/AngelContact.java b/src/com/android/contacts/AngelContact.java
+new file mode 100644
+index 000000000..734352598
+--- /dev/null
++++ b/src/com/android/contacts/AngelContact.java
+@@ -0,0 +1,748 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.contacts;
++
++import android.app.Activity;
++import android.content.ActivityNotFoundException;
++import android.content.ContentUris;
++import android.content.ContentValues;
++import android.content.Context;
++import android.content.Intent;
++import android.database.Cursor;
++import android.graphics.Bitmap;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.ImageDecoder;
++import android.graphics.LinearGradient;
++import android.graphics.Outline;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.Shader;
++import android.graphics.SweepGradient;
++import android.graphics.Typeface;
++import android.graphics.drawable.GradientDrawable;
++import android.net.Uri;
++import android.os.Bundle;
++import android.provider.BlockedNumberContract;
++import android.provider.CallLog.Calls;
++import android.provider.ContactsContract;
++import android.provider.ContactsContract.CommonDataKinds.Email;
++import android.provider.ContactsContract.CommonDataKinds.Event;
++import android.provider.ContactsContract.CommonDataKinds.Note;
++import android.provider.ContactsContract.CommonDataKinds.Organization;
++import android.provider.ContactsContract.CommonDataKinds.Phone;
++import android.provider.ContactsContract.CommonDataKinds.StructuredPostal;
++import android.provider.ContactsContract.CommonDataKinds.Website;
++import android.provider.ContactsContract.Contacts;
++import android.telephony.PhoneNumberUtils;
++import android.text.TextUtils;
++import android.text.format.DateFormat;
++import android.util.Log;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.ViewOutlineProvider;
++import android.view.WindowInsets;
++import android.widget.FrameLayout;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.ScrollView;
++import android.widget.TextView;
++
++import java.util.ArrayList;
++import java.util.Date;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Locale;
++import java.util.Map;
++
++/** The page of a person, or of a number that is of nobody, all of it in its color. */
++public final class AngelContact extends Activity {
++    public static final String NUMBER = "org.theangelos.contact.NUMBER";
++    /** Asks for the last calls to be told too. */
++    public static final String CALLS = "org.theangelos.contact.CALLS";
++    private static final String TAG = "AngelContact";
++    private static final int INK = Color.WHITE;
++    private static final int SOFT = 0xA6FFFFFF;
++    private static final int RED = 0xFFFF6961;
++    /** The colors of a page without a picture. */
++    private static final int[] PLAIN = {0xFF485A96, 0xFF24256F, 0xFF12124F};
++
++    private record Datum(String kind, String value, String label, long id) {}
++
++    private record Talk(int type, long at) {}
++
++    private static final class Found {
++        Uri uri;
++        String name;
++        String company;
++        boolean starred;
++        boolean mine;
++        Bitmap picture;
++        String note;
++        final List<Datum> data = new ArrayList<>();
++        final List<Talk> talks = new ArrayList<>();
++    }
++
++    private Uri mUri;
++    private String mNumber;
++    private LinearLayout mColumn;
++    private FrameLayout mAll;
++    private TextView mEdit;
++    private boolean mLong;
++    private Found mFound;
++
++    /** Shows {@code uri} here instead of in {@code from}. Returns whether it does. */
++    public static boolean take(Activity from, Uri uri) {
++        if (!AngelPeople.isOn(from) || uri == null || uri.toString().contains("raw_contact")) {
++            return false;
++        }
++        final Intent intent = new Intent(from, AngelContact.class).setData(uri);
++        if (from.getIntent().getExtras() != null) {
++            intent.putExtra(CALLS, from.getIntent().getBooleanExtra(CALLS, false));
++        }
++        from.startActivity(intent);
++        from.finish();
++        return true;
++    }
++
++    private int dp(float value) {
++        return AngelPeople.dp(this, value);
++    }
++
++    @Override
++    protected void onCreate(Bundle state) {
++        super.onCreate(state);
++        mUri = getIntent().getData();
++        mNumber = getIntent().getStringExtra(NUMBER);
++        if (mUri == null && mNumber == null) {
++            finish();
++            return;
++        }
++        mAll = new FrameLayout(this);
++        tint(PLAIN);
++        final ScrollView scroll = new ScrollView(this);
++        scroll.setVerticalScrollBarEnabled(false);
++        scroll.setClipToPadding(false);
++        mColumn = new LinearLayout(this);
++        mColumn.setOrientation(LinearLayout.VERTICAL);
++        mColumn.setGravity(Gravity.CENTER_HORIZONTAL);
++        scroll.addView(mColumn, new FrameLayout.LayoutParams(-1, -2));
++        mAll.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
++
++        final ImageView back = new ImageView(this);
++        back.setImageResource(R.drawable.angel_contact_back);
++        back.setPadding(dp(11), dp(11), dp(12), dp(11));
++        back.setBackground(glass(22));
++        back.setContentDescription(getString(R.string.angel_contact_back));
++        back.setOnClickListener(v -> finish());
++        final FrameLayout.LayoutParams start = new FrameLayout.LayoutParams(dp(44), dp(44));
++        start.leftMargin = dp(16);
++        mAll.addView(back, start);
++        mEdit = words(getString(R.string.angel_contact_edit), 17, 500, INK);
++        mEdit.setGravity(Gravity.CENTER);
++        mEdit.setPadding(dp(16), 0, dp(16), 0);
++        mEdit.setBackground(glass(22));
++        mEdit.setVisibility(View.GONE);
++        mEdit.setOnClickListener(v -> go(new Intent(Intent.ACTION_EDIT, mFound.uri)
++                .setPackage(getPackageName())));
++        final FrameLayout.LayoutParams end =
++                new FrameLayout.LayoutParams(-2, dp(44), Gravity.END);
++        end.rightMargin = dp(16);
++        mAll.addView(mEdit, end);
++        mAll.setOnApplyWindowInsetsListener((view, insets) -> {
++            final android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
++            start.topMargin = bars.top;
++            end.topMargin = bars.top;
++            back.setLayoutParams(start);
++            mEdit.setLayoutParams(end);
++            scroll.setPadding(0, bars.top, 0, bars.bottom + dp(20));
++            return WindowInsets.CONSUMED;
++        });
++        setContentView(mAll);
++        getWindow().setDecorFitsSystemWindows(false);
++        getWindow().setStatusBarColor(Color.TRANSPARENT);
++        getWindow().setNavigationBarColor(Color.TRANSPARENT);
++        getWindow().setNavigationBarContrastEnforced(false);
++        getWindow().getInsetsController().setSystemBarsAppearance(0,
++                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
++                        | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
++    }
++
++    @Override
++    protected void onResume() {
++        super.onResume();
++        if (!isFinishing()) read();
++    }
++
++    // What is known
++
++    private void read() {
++        final boolean calls = mNumber != null || getIntent().getBooleanExtra(CALLS, false);
++        new Thread(() -> {
++            Found found = null;
++            try {
++                found = mUri != null ? person() : nobody();
++                if (found != null && calls) talks(found);
++            } catch (RuntimeException e) {
++                Log.w(TAG, "It could not be read", e);
++            }
++            final Found now = found;
++            runOnUiThread(() -> {
++                if (isDestroyed()) return;
++                if (now == null) finish();
++                else show(now);
++            });
++        }, "angel_contact").start();
++    }
++
++    private Found nobody() {
++        // It may have been written down in the meantime.
++        try (Cursor cursor = getContentResolver().query(
++                Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
++                        Uri.encode(mNumber)),
++                new String[] {"_id", "lookup"}, null, null, null)) {
++            if (cursor != null && cursor.moveToFirst()) {
++                mUri = Contacts.getLookupUri(cursor.getLong(0), cursor.getString(1));
++                return person();
++            }
++        }
++        final Found found = new Found();
++        final String formatted = PhoneNumberUtils.formatNumber(mNumber, Locale.getDefault().getCountry());
++        found.name = formatted != null ? formatted : mNumber;
++        found.data.add(new Datum(Phone.CONTENT_ITEM_TYPE, mNumber,
++                getString(R.string.angel_contact_phone), 0));
++        return found;
++    }
++
++    private Found person() {
++        final Found found = new Found();
++        found.uri = mUri;
++        found.mine = mUri.toString().contains("/profile");
++        String photo = null;
++        try (Cursor cursor = getContentResolver().query(
++                Uri.withAppendedPath(mUri, Contacts.Entity.CONTENT_DIRECTORY),
++                new String[] {Contacts.DISPLAY_NAME_PRIMARY, Contacts.STARRED, Contacts.PHOTO_URI,
++                        Contacts.Entity.MIMETYPE, Contacts.Entity.DATA1, Contacts.Entity.DATA2,
++                        Contacts.Entity.DATA3, Contacts.Entity.DATA_ID, Contacts.Entity.CONTACT_ID,
++                        Contacts.LOOKUP_KEY},
++                null, null, null)) {
++            if (cursor == null || !cursor.moveToFirst()) return null;
++            found.name = cursor.getString(0);
++            found.starred = cursor.getInt(1) == 1;
++            photo = cursor.getString(2);
++            if (!found.mine) {
++                found.uri = Contacts.getLookupUri(cursor.getLong(8), cursor.getString(9));
++            }
++            do {
++                final String kind = cursor.getString(3);
++                final String value = cursor.getString(4);
++                if (kind == null || TextUtils.isEmpty(value)) continue;
++                final int type = cursor.getInt(5);
++                final String own = cursor.getString(6);
++                CharSequence label = null;
++                switch (kind) {
++                    case Phone.CONTENT_ITEM_TYPE:
++                        label = Phone.getTypeLabel(getResources(), type, own);
++                        break;
++                    case Email.CONTENT_ITEM_TYPE:
++                        label = Email.getTypeLabel(getResources(), type, own);
++                        break;
++                    case StructuredPostal.CONTENT_ITEM_TYPE:
++                        label = StructuredPostal.getTypeLabel(getResources(), type, own);
++                        break;
++                    case Event.CONTENT_ITEM_TYPE:
++                        label = type == Event.TYPE_CUSTOM && !TextUtils.isEmpty(own) ? own
++                                : getString(Event.getTypeResource(type));
++                        break;
++                    case Website.CONTENT_ITEM_TYPE:
++                        label = getString(R.string.angel_contact_web);
++                        break;
++                    case Organization.CONTENT_ITEM_TYPE:
++                        found.company = value;
++                        continue;
++                    case Note.CONTENT_ITEM_TYPE:
++                        found.note = value;
++                        continue;
++                    default:
++                        continue;
++                }
++                boolean twice = false;
++                for (Datum one : found.data) {
++                    twice |= one.kind.equals(kind) && (one.value.equals(value)
++                            || kind.equals(Phone.CONTENT_ITEM_TYPE)
++                            && PhoneNumberUtils.compare(one.value, value));
++                }
++                if (!twice) {
++                    found.data.add(new Datum(kind, value,
++                            label.toString().toLowerCase(Locale.getDefault()), cursor.getLong(7)));
++                }
++            } while (cursor.moveToNext());
++        }
++        if (photo != null) {
++            try {
++                found.picture = ImageDecoder.decodeBitmap(
++                        ImageDecoder.createSource(getContentResolver(), Uri.parse(photo)),
++                        (decoder, info, source) ->
++                                decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE));
++            } catch (java.io.IOException e) {
++                Log.w(TAG, "No picture", e);
++            }
++        }
++        return found;
++    }
++
++    private void talks(Found found) {
++        for (Datum one : found.data) {
++            if (!one.kind.equals(Phone.CONTENT_ITEM_TYPE)) continue;
++            try (Cursor cursor = getContentResolver().query(
++                    Uri.withAppendedPath(Calls.CONTENT_FILTER_URI, Uri.encode(one.value)),
++                    new String[] {Calls.TYPE, Calls.DATE}, null, null,
++                    Calls.DATE + " DESC")) {
++                while (cursor != null && cursor.moveToNext() && found.talks.size() < 60) {
++                    found.talks.add(new Talk(cursor.getInt(0), cursor.getLong(1)));
++                }
++            } catch (SecurityException e) {
++                Log.w(TAG, "The calls may not be read", e);
++            }
++        }
++        found.talks.sort((a, b) -> Long.compare(b.at(), a.at()));
++    }
++
++    // How it is seen
++
++    private void tint(int[] colors) {
++        mAll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors));
++    }
++
++    /** Three quiet tones of the picture. */
++    private static int[] tones(Bitmap picture) {
++        final Bitmap small = Bitmap.createScaledBitmap(picture, 12, 12, true);
++        long red = 0;
++        long green = 0;
++        long blue = 0;
++        for (int i = 0; i < 144; i++) {
++            final int color = small.getPixel(i % 12, i / 12);
++            red += Color.red(color);
++            green += Color.green(color);
++            blue += Color.blue(color);
++        }
++        final float[] hsv = new float[3];
++        Color.RGBToHSV((int) (red / 144), (int) (green / 144), (int) (blue / 144), hsv);
++        hsv[1] = Math.min(0.5f, hsv[1]);
++        final int[] tones = new int[3];
++        final float[] lights = {0.42f, 0.33f, 0.24f};
++        for (int i = 0; i < 3; i++) {
++            hsv[2] = lights[i];
++            tones[i] = Color.HSVToColor(hsv);
++        }
++        return tones;
++    }
++
++    private GradientDrawable glass(float round) {
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setColor(0x1AFFFFFF);
++        shape.setCornerRadius(dp(round));
++        shape.setStroke(Math.max(1, dp(0.7f)), 0x33FFFFFF);
++        return shape;
++    }
++
++    private TextView words(CharSequence text, float size, int weight, int color) {
++        final TextView words = new TextView(this);
++        words.setText(text);
++        words.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
++        words.setTypeface(Typeface.create(Typeface.DEFAULT, weight, false));
++        words.setTextColor(color);
++        words.setIncludeFontPadding(false);
++        return words;
++    }
++
++    private void show(Found found) {
++        mFound = found;
++        tint(found.picture != null ? tones(found.picture) : PLAIN);
++        mEdit.setVisibility(found.uri != null ? View.VISIBLE : View.GONE);
++        mColumn.removeAllViews();
++        final int wide = getResources().getDisplayMetrics().widthPixels;
++        final int side = Math.round(wide * 0.61f);
++        final View face;
++        if (found.picture != null) {
++            final ImageView picture = new ImageView(this);
++            picture.setImageBitmap(found.picture);
++            picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
++            picture.setOutlineProvider(new ViewOutlineProvider() {
++                @Override
++                public void getOutline(View view, Outline outline) {
++                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
++                }
++            });
++            picture.setClipToOutline(true);
++            face = picture;
++        } else {
++            face = new Ring(this, letters(found));
++        }
++        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(side, side);
++        at.topMargin = dp(62);
++        mColumn.addView(face, at);
++        final TextView name = words(found.name, 24, 700, INK);
++        name.setGravity(Gravity.CENTER);
++        name.setTextIsSelectable(true);
++        at = new LinearLayout.LayoutParams(-1, -2);
++        at.setMargins(dp(24), dp(20), dp(24), 0);
++        mColumn.addView(name, at);
++        if (!TextUtils.isEmpty(found.company)) {
++            final TextView company = words(found.company, 13, 600, INK);
++            company.setGravity(Gravity.CENTER);
++            at = new LinearLayout.LayoutParams(-1, -2);
++            at.topMargin = dp(4);
++            mColumn.addView(company, at);
++        }
++
++        final Datum phone = first(found, Phone.CONTENT_ITEM_TYPE);
++        final Datum mail = first(found, Email.CONTENT_ITEM_TYPE);
++        final LinearLayout round = new LinearLayout(this);
++        round.setGravity(Gravity.CENTER);
++        disc(round, R.drawable.angel_contact_message, R.string.angel_contact_message, phone == null ? null
++                : new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", phone.value, null)));
++        disc(round, R.drawable.angel_contact_call, R.string.angel_contact_call,
++                phone == null ? null : call(phone.value));
++        disc(round, R.drawable.angel_contact_video, R.string.angel_contact_video, null);
++        disc(round, R.drawable.angel_contact_mail, R.string.angel_contact_mail, mail == null ? null
++                : new Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", mail.value, null)));
++        at = new LinearLayout.LayoutParams(-1, -2);
++        at.topMargin = dp(19);
++        at.bottomMargin = dp(14);
++        mColumn.addView(round, at);
++
++        if (!found.talks.isEmpty()) history(found);
++        for (String kind : new String[] {Phone.CONTENT_ITEM_TYPE, Email.CONTENT_ITEM_TYPE,
++                Website.CONTENT_ITEM_TYPE, StructuredPostal.CONTENT_ITEM_TYPE,
++                Event.CONTENT_ITEM_TYPE}) {
++            for (Datum one : found.data) {
++                if (!one.kind.equals(kind)) continue;
++                if (found.uri == null) continue;
++                datum(one);
++            }
++        }
++        if (found.uri != null && !found.mine) {
++            final LinearLayout note = card();
++            final TextView title = words(getString(R.string.angel_contact_notes), 15, 400, INK);
++            title.setPadding(dp(19), dp(14), dp(19), dp(6));
++            note.addView(title);
++            final TextView said = words(found.note == null ? "" : found.note, 17, 400, INK);
++            said.setPadding(dp(19), 0, dp(19), dp(14));
++            said.setMinHeight(dp(66));
++            note.addView(said);
++            note.setOnClickListener(v -> mEdit.performClick());
++        }
++        if (found.uri == null) {
++            final LinearLayout first = card();
++            row(first, R.string.angel_contact_new, INK, () -> go(
++                    new Intent(Intent.ACTION_INSERT, Contacts.CONTENT_URI)
++                            .putExtra(ContactsContract.Intents.Insert.PHONE, mNumber)));
++            row(first, R.string.angel_contact_existing, INK, () -> go(
++                    new Intent(Intent.ACTION_INSERT_OR_EDIT)
++                            .setType(Contacts.CONTENT_ITEM_TYPE)
++                            .putExtra(ContactsContract.Intents.Insert.PHONE, mNumber)));
++        } else {
++            final LinearLayout first = card();
++            row(first, R.string.angel_contact_share, INK, () -> share(found));
++            if (!found.mine) {
++                row(first, found.starred ? R.string.angel_contact_unstar
++                        : R.string.angel_contact_star, INK, () -> star(found));
++            }
++        }
++        if (phone != null && !found.mine) {
++            final LinearLayout last = card();
++            row(last, found.uri == null ? R.string.angel_contact_block_caller
++                    : R.string.angel_contact_block, RED, () -> block(phone.value));
++        }
++    }
++
++    private static Datum first(Found found, String kind) {
++        for (Datum one : found.data) if (one.kind.equals(kind)) return one;
++        return null;
++    }
++
++    private static String letters(Found found) {
++        if (found.uri == null || TextUtils.isEmpty(found.name)) return null;
++        final StringBuilder letters = new StringBuilder();
++        for (String word : found.name.trim().split("\\s+")) {
++            if (word.isEmpty() || !Character.isLetter(word.codePointAt(0))) continue;
++            if (letters.length() < 2) letters.appendCodePoint(word.codePointAt(0));
++            else {
++                // The first one and the last one.
++                letters.setLength(letters.offsetByCodePoints(0, 1));
++                letters.appendCodePoint(word.codePointAt(0));
++            }
++        }
++        return letters.length() == 0 ? null : letters.toString().toUpperCase(Locale.getDefault());
++    }
++
++    private void disc(LinearLayout row, int sign, int name, Intent to) {
++        final ImageView one = new ImageView(this);
++        one.setImageResource(sign);
++        one.setPadding(dp(16), dp(16), dp(16), dp(16));
++        one.setBackground(glass(28));
++        one.setImageAlpha(to == null ? 90 : 255);
++        one.setEnabled(to != null);
++        one.setContentDescription(getString(name));
++        if (to != null) one.setOnClickListener(v -> go(to));
++        final LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(dp(56), dp(56));
++        at.setMargins(dp(4.5f), 0, dp(4.5f), 0);
++        row.addView(one, at);
++    }
++
++    private LinearLayout card() {
++        final LinearLayout card = new LinearLayout(this);
++        card.setOrientation(LinearLayout.VERTICAL);
++        final GradientDrawable shape = new GradientDrawable();
++        shape.setColor(0x14FFFFFF);
++        shape.setCornerRadius(dp(22));
++        card.setBackground(shape);
++        card.setClipToOutline(true);
++        final LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-1, -2);
++        at.setMargins(dp(17), dp(7), dp(17), 0);
++        mColumn.addView(card, at);
++        return card;
++    }
++
++    private void line(LinearLayout card) {
++        final View line = new View(this);
++        line.setBackgroundColor(0x26FFFFFF);
++        final LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-1, Math.max(1, dp(0.4f)));
++        at.setMargins(dp(19), 0, dp(19), 0);
++        card.addView(line, at);
++    }
++
++    private void row(LinearLayout card, int name, int color, Runnable run) {
++        if (card.getChildCount() > 0) line(card);
++        final TextView row = words(getString(name), 17, 400, color);
++        row.setGravity(Gravity.CENTER_VERTICAL);
++        row.setPadding(dp(19), 0, dp(19), 0);
++        row.setOnClickListener(v -> run.run());
++        card.addView(row, new LinearLayout.LayoutParams(-1, dp(52)));
++    }
++
++    private void datum(Datum one) {
++        final LinearLayout card = card();
++        final LinearLayout row = new LinearLayout(this);
++        row.setGravity(Gravity.CENTER_VERTICAL);
++        row.setPadding(dp(19), dp(13), dp(19), dp(13));
++        final LinearLayout both = new LinearLayout(this);
++        both.setOrientation(LinearLayout.VERTICAL);
++        both.addView(words(one.label, 15, 400, INK));
++        String said = one.value;
++        if (one.kind.equals(Phone.CONTENT_ITEM_TYPE)) {
++            final String formatted =
++                    PhoneNumberUtils.formatNumber(said, Locale.getDefault().getCountry());
++            if (formatted != null) said = formatted;
++        } else if (one.kind.equals(Event.CONTENT_ITEM_TYPE)) {
++            said = day(said);
++        }
++        final TextView value = words(said, 17, 400, INK);
++        value.setPadding(0, dp(2), 0, 0);
++        both.addView(value);
++        row.addView(both, new LinearLayout.LayoutParams(0, -2, 1));
++        final Intent to;
++        int sign = 0;
++        switch (one.kind) {
++            case Phone.CONTENT_ITEM_TYPE:
++                to = call(one.value);
++                sign = R.drawable.angel_contact_call;
++                break;
++            case Email.CONTENT_ITEM_TYPE:
++                to = new Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", one.value, null));
++                break;
++            case Website.CONTENT_ITEM_TYPE:
++                to = new Intent(Intent.ACTION_VIEW, Uri.parse(
++                        one.value.contains("://") ? one.value : "https://" + one.value));
++                break;
++            case StructuredPostal.CONTENT_ITEM_TYPE:
++                to = new Intent(Intent.ACTION_VIEW,
++                        Uri.parse("geo:0,0?q=" + Uri.encode(one.value)));
++                break;
++            default:
++                to = null;
++        }
++        if (sign != 0) {
++            final ImageView image = new ImageView(this);
++            image.setImageResource(sign);
++            row.addView(image, new LinearLayout.LayoutParams(dp(17), dp(17)));
++        }
++        if (to != null) row.setOnClickListener(v -> go(to));
++        row.setOnLongClickListener(v -> {
++            getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
++                    android.content.ClipData.newPlainText(null, one.value));
++            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
++            return true;
++        });
++        card.addView(row, new LinearLayout.LayoutParams(-1, -2));
++    }
++
++    private static String day(String value) {
++        try {
++            final boolean whole = !value.startsWith("--");
++            final Date date = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
++                    .parse(whole ? value : "2000" + value.substring(1));
++            return new java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(
++                    Locale.getDefault(), whole ? "MMMMdyyyy" : "MMMMd")).format(date);
++        } catch (java.text.ParseException | RuntimeException e) {
++            return value;
++        }
++    }
++
++    private void history(Found found) {
++        final LinearLayout card = card();
++        final LinearLayout head = new LinearLayout(this);
++        head.setGravity(Gravity.CENTER_VERTICAL);
++        head.setPadding(dp(19), 0, dp(19), 0);
++        head.addView(words(getString(R.string.angel_contact_history), 15, 400, INK),
++                new LinearLayout.LayoutParams(0, -2, 1));
++        final boolean more = found.talks.size() > 3;
++        if (more) {
++            final ImageView go = new ImageView(this);
++            go.setImageResource(R.drawable.angel_contact_go);
++            go.setRotation(mLong ? 90 : 0);
++            head.addView(go, new LinearLayout.LayoutParams(dp(16), dp(16)));
++            head.setOnClickListener(v -> {
++                mLong = !mLong;
++                android.transition.TransitionManager.beginDelayedTransition(mColumn);
++                show(found);
++            });
++        }
++        card.addView(head, new LinearLayout.LayoutParams(-1, dp(44)));
++        final java.text.DateFormat days =
++                java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT);
++        for (int i = 0; i < found.talks.size() && (mLong || i < 3); i++) {
++            final Talk one = found.talks.get(i);
++            line(card);
++            final LinearLayout row = new LinearLayout(this);
++            row.setGravity(Gravity.CENTER_VERTICAL);
++            row.setPadding(dp(19), 0, dp(19), 0);
++            final int kind = one.type == Calls.OUTGOING_TYPE ? R.string.angel_contact_outgoing
++                    : one.type == Calls.MISSED_TYPE || one.type == Calls.REJECTED_TYPE
++                            ? R.string.angel_contact_missed
++                    : one.type == Calls.BLOCKED_TYPE ? R.string.angel_contact_blocked
++                    : R.string.angel_contact_incoming;
++            row.addView(words(getString(kind), 15, 500, INK),
++                    new LinearLayout.LayoutParams(0, -2, 1));
++            final Date date = new Date(one.at);
++            row.addView(words(days.format(date) + " · " + DateFormat.getTimeFormat(this).format(date),
++                    15, 400, INK));
++            card.addView(row, new LinearLayout.LayoutParams(-1, dp(40)));
++        }
++    }
++
++    // What can be done
++
++    private void go(Intent intent) {
++        try {
++            startActivity(intent);
++        } catch (ActivityNotFoundException | SecurityException e) {
++            Log.w(TAG, "Nobody for " + intent.getAction(), e);
++        }
++    }
++
++    private static Intent call(String number) {
++        return new Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null));
++    }
++
++    private void share(Found found) {
++        final List<String> path = found.uri.getPathSegments();
++        final int key = path.indexOf("lookup");
++        if (key < 0 || key + 1 >= path.size()) return;
++        final Uri card = Uri.withAppendedPath(
++                Contacts.CONTENT_VCARD_URI, Uri.encode(path.get(key + 1)));
++        go(Intent.createChooser(new Intent(Intent.ACTION_SEND)
++                .setType(Contacts.CONTENT_VCARD_TYPE)
++                .putExtra(Intent.EXTRA_STREAM, card), null));
++    }
++
++    private void star(Found found) {
++        new Thread(() -> {
++            final ContentValues values = new ContentValues();
++            values.put(Contacts.STARRED, found.starred ? 0 : 1);
++            try {
++                getContentResolver().update(found.uri, values, null, null);
++            } catch (RuntimeException e) {
++                Log.w(TAG, "It could not be changed", e);
++            }
++            runOnUiThread(this::read);
++        }).start();
++    }
++
++    private void block(String number) {
++        new android.app.AlertDialog.Builder(this)
++                .setTitle(R.string.angel_contact_block_title)
++                .setMessage(R.string.angel_contact_block_text)
++                .setNegativeButton(android.R.string.cancel, null)
++                .setPositiveButton(R.string.angel_contact_block, (dialog, which) -> {
++                    try {
++                        final ContentValues values = new ContentValues();
++                        values.put(BlockedNumberContract.BlockedNumbers.COLUMN_ORIGINAL_NUMBER,
++                                number);
++                        getContentResolver().insert(
++                                BlockedNumberContract.BlockedNumbers.CONTENT_URI, values);
++                    } catch (RuntimeException e) {
++                        // Only the app of the calls may: its list is where to do it.
++                        Log.w(TAG, "It may not be blocked from here", e);
++                        go(getSystemService(android.telecom.TelecomManager.class)
++                                .createManageBlockedNumbersIntent());
++                    }
++                })
++                .show();
++    }
++
++    /** A ring of glass with the letters of the name, or with a figure. */
++    private static final class Ring extends View {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final String mLetters;
++
++        Ring(Context context, String letters) {
++            super(context);
++            mLetters = letters;
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float middle = getWidth() / 2f;
++            final float unit = getWidth() / 268f;
++            mPaint.setStyle(Paint.Style.FILL);
++            mPaint.setShader(null);
++            mPaint.setColor(0x0DFFFFFF);
++            canvas.drawCircle(middle, middle, middle - unit, mPaint);
++            mPaint.setStyle(Paint.Style.STROKE);
++            for (int i = 0; i < 2; i++) {
++                // The light comes from the upper right and is given back at the other side.
++                final int high = i == 0 ? 0x30E6EDFF : 0xD9F2F5FF;
++                mPaint.setStrokeWidth((i == 0 ? 5 : 1.6f) * unit);
++                mPaint.setShader(new SweepGradient(middle, middle,
++                        new int[] {0x40DCE4FF & high | 0x20FFFFFF, 0x10DCE4FF, high, 0x60DCE4FF & high,
++                                0x10DCE4FF, high, 0x40DCE4FF & high | 0x20FFFFFF},
++                        new float[] {0, 0.12f, 0.36f, 0.5f, 0.62f, 0.86f, 1}));
++                canvas.drawCircle(middle, middle, middle - (i == 0 ? 3 : 1.2f) * unit, mPaint);
++            }
++            mPaint.setStyle(Paint.Style.FILL);
++            mPaint.setShader(new LinearGradient(0, middle * 0.6f, 0, middle * 1.4f,
++                    0xFFF1F4FF, 0xFFC4CFFA, Shader.TileMode.CLAMP));
++            if (mLetters != null) {
++                mPaint.setTextAlign(Paint.Align.CENTER);
++                mPaint.setTypeface(Typeface.create(Typeface.DEFAULT, 500, false));
++                mPaint.setTextSize(123 * unit);
++                canvas.drawText(mLetters, middle, middle + 45 * unit, mPaint);
++                return;
++            }
++            canvas.drawCircle(middle, middle - 34 * unit, 41 * unit, mPaint);
++            final Path body = new Path();
++            body.addOval(middle - 78 * unit, middle + 24 * unit, middle + 78 * unit,
++                    middle + 150 * unit, Path.Direction.CW);
++            final Path in = new Path();
++            in.addCircle(middle, middle, middle - 12 * unit, Path.Direction.CW);
++            body.op(in, Path.Op.INTERSECT);
++            canvas.drawPath(body, mPaint);
++        }
++    }
++}
 diff --git a/src/com/android/contacts/AngelPeople.java b/src/com/android/contacts/AngelPeople.java
 new file mode 100644
 index 000000000..7a72ecb33
@@ -1120,10 +2050,18 @@ index e8d16612f..b37bbe42d 100644
                  ContactListItemView.getDefaultPhotoPosition(/* opposite= */ false));
          return adapter;
 diff --git a/src/com/android/contacts/quickcontact/QuickContactActivity.java b/src/com/android/contacts/quickcontact/QuickContactActivity.java
-index eeaf1154b..54bda1da4 100644
+index eeaf1154b..7f9ab0d11 100644
 --- a/src/com/android/contacts/quickcontact/QuickContactActivity.java
 +++ b/src/com/android/contacts/quickcontact/QuickContactActivity.java
-@@ -929,6 +929,8 @@ public class QuickContactActivity extends ContactsActivity {
+@@ -691,6 +691,7 @@ public class QuickContactActivity extends ContactsActivity {
+             return;
+         }
+ 
++        if (com.android.contacts.AngelContact.take(this, getIntent().getData())) return;
+         mIsRecreatedInstance = savedInstanceState != null;
+         if (mIsRecreatedInstance) {
+             mPreviousContactId = savedInstanceState.getLong(KEY_PREVIOUS_CONTACT_ID);
+@@ -929,6 +930,8 @@ public class QuickContactActivity extends ContactsActivity {
                              ContentUris.withAppendedId(RawContacts.CONTENT_URI, rawContactId));
          }
          mExtraMode = getIntent().getIntExtra(QuickContact.EXTRA_MODE, QuickContact.MODE_LARGE);
@@ -1132,7 +2070,7 @@ index eeaf1154b..54bda1da4 100644
          if (isMultiWindowOnPhone()) {
              mExtraMode = QuickContact.MODE_LARGE;
          }
-@@ -1043,6 +1045,8 @@ public class QuickContactActivity extends ContactsActivity {
+@@ -1043,6 +1046,8 @@ public class QuickContactActivity extends ContactsActivity {
  
          mPhotoView.setIsBusiness(mContactData.isDisplayNameFromOrganization());
          mPhotoSetter.setupContactPhoto(data, mPhotoView);
@@ -1141,7 +2079,7 @@ index eeaf1154b..54bda1da4 100644
          extractAndApplyTintFromPhotoViewAsynchronously();
          final String displayName = ContactDisplayUtils.getDisplayName(this, data).toString();
          setHeaderNameText(
-@@ -2281,6 +2285,10 @@ public class QuickContactActivity extends ContactsActivity {
+@@ -2281,6 +2286,10 @@ public class QuickContactActivity extends ContactsActivity {
                      }
                  }
                  if (imageViewDrawable instanceof LetterTileDrawable) {
@@ -1152,7 +2090,7 @@ index eeaf1154b..54bda1da4 100644
                      final int primaryColor = ((LetterTileDrawable) imageViewDrawable).getColor();
                      return mMaterialColorMapUtils.calculatePrimaryAndSecondaryColor(primaryColor);
                  }
-@@ -2315,9 +2323,11 @@ public class QuickContactActivity extends ContactsActivity {
+@@ -2315,9 +2324,11 @@ public class QuickContactActivity extends ContactsActivity {
          mStatusBarColor = palette.mSecondaryColor;
          updateStatusBarColor();
  

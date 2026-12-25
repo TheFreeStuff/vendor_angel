@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 $(call inherit-product, vendor/angel/config/version.mk)
+$(call inherit-product, vendor/angel/icons/icons.mk)
 
 PRODUCT_PACKAGES += \
     AngelStudio \

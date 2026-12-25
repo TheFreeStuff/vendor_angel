@@ -10,12 +10,24 @@ index 1500f12..ad41a9d 100644
          "src/main/java/**/*.kt",
      ],
      resource_dirs: ["src/main/res"],
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 39555d2..7989acf 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -14,6 +14,7 @@
+         android:required="false" />
+ 
+     <uses-permission android:name="android.permission.INTERNET" />
++    <uses-permission android:name="android.permission.REORDER_TASKS" />
+     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 diff --git a/app/src/main/java/org/lineageos/jelly/AngelSheet.java b/app/src/main/java/org/lineageos/jelly/AngelSheet.java
 new file mode 100644
-index 0000000..3f9e6e7
+index 0000000..b2a313c
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/jelly/AngelSheet.java
-@@ -0,0 +1,496 @@
+@@ -0,0 +1,501 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -446,6 +458,11 @@ index 0000000..3f9e6e7
 +        }
 +    }
 +
++    /** The angle that goes back, for the bars of the app. */
++    public static Drawable back(Context context, int ink) {
++        return new Sign(context, ink, true);
++    }
++
 +    /** The angle that goes on, or the one that goes back. */
 +    private static final class Sign extends Drawable {
 +        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -525,18 +542,52 @@ index 0b10e7e..90817d2 100644
          // Observe dynamic colors changes
          DynamicColors.applyToActivitiesIfAvailable(this)
 diff --git a/app/src/main/java/org/lineageos/jelly/MainActivity.kt b/app/src/main/java/org/lineageos/jelly/MainActivity.kt
-index ac52c8e..d2b0de7 100644
+index ac52c8e..c6ab8d8 100644
 --- a/app/src/main/java/org/lineageos/jelly/MainActivity.kt
 +++ b/app/src/main/java/org/lineageos/jelly/MainActivity.kt
-@@ -77,6 +77,7 @@ import org.lineageos.jelly.models.WebShare
+@@ -68,6 +68,7 @@ import com.google.android.material.appbar.MaterialToolbar
+ import com.google.android.material.bottomsheet.BottomSheetDialog
+ import com.google.android.material.snackbar.Snackbar
+ import kotlinx.coroutines.flow.collectLatest
++import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.launch
+ import org.lineageos.jelly.ext.buildShareIntent
+ import org.lineageos.jelly.favorite.FavoriteActivity
+@@ -77,8 +78,12 @@ import org.lineageos.jelly.models.WebShare
  import org.lineageos.jelly.shortcut.BackgroundShortcut
  import org.lineageos.jelly.shortcut.BackgroundShortcutActivity
  import org.lineageos.jelly.shortcut.BackgroundShortcutService
 +import org.lineageos.jelly.ui.AngelSafari
++import org.lineageos.jelly.ui.AngelStart
++import org.lineageos.jelly.ui.AngelWindows
  import org.lineageos.jelly.ui.MenuDialog
  import org.lineageos.jelly.ui.UrlBarLayout
++import org.lineageos.jelly.ui.addStart
  import org.lineageos.jelly.utils.IntentUtils
-@@ -226,6 +227,14 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
+ import org.lineageos.jelly.utils.PermissionsUtils
+ import org.lineageos.jelly.utils.SharedPreferencesExt
+@@ -108,6 +113,20 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
+     private val urlBarLayout by lazy { findViewById<UrlBarLayout>(R.id.urlBarLayout) }
+ 
+     private lateinit var webView: WebViewExt
++
++    /** The page of a new tab in the iOS theme, and whether this tab began with it. */
++    private var start: AngelStart? = null
++    private var angelNew = false
++
++    /** Goes back to the page of a new tab if there is nothing else to go back to. */
++    private fun angelStart(): Boolean {
++        val page = start ?: return false
++        if (webView.canGoBack() || !angelNew || page.isVisible) return false
++        webView.stopLoading()
++        urlBarLayout.url = null
++        page.open(AngelStart.Tab.START)
++        return true
++    }
+     private var shortcutId: String? = null
+     private var shortcutName: String? = null
+     private var backgroundShortcutId: String? = null
+@@ -226,6 +245,35 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
          WebView.setWebContentsDebuggingEnabled(sharedPreferencesExt.webDebuggingEnabled)
          setContentView(R.layout.activity_main)
          setSupportActionBar(toolbar)
@@ -544,26 +595,143 @@ index ac52c8e..d2b0de7 100644
 +            appBarLayout,
 +            toolbar,
 +            urlBarLayout,
-+            { if (webView.canGoBack()) webView.goBack() },
-+            { this::webView.isInitialized && webView.canGoBack() },
++            { if (!angelStart()) webView.goBack() },
++            { this::webView.isInitialized && (webView.canGoBack() || angelNew && start?.isVisible == false) },
 +            { webView.reload() },
++            {
++                UiUtils.hideKeyboard(window, urlBarLayout)
++                menuDialog.showAsDropdownMenu(urlBarLayout, true)
++            },
 +        )
++        if (AngelSafari.isOn(this)) {
++            AngelStart(
++                this,
++                { webView.loadUrl(it) },
++                {
++                    webView.url?.takeIf { it.startsWith("http") }?.let { (webView.title ?: it) to it }
++                },
++            ).let {
++                start = it
++                it.visibility = View.GONE
++                constraintLayout.addStart(it)
++                lifecycleScope.launch {
++                    favoritesViewModel.favorites.combine(historyViewModel.history, ::Pair)
++                        .collectLatest { (favorites, history) -> it.show(favorites, history) }
++                }
++            }
++        }
          shortcutId = intent.getStringExtra(IntentUtils.EXTRA_SHORTCUT_ID)
          shortcutName = intent.getStringExtra(IntentUtils.EXTRA_SHORTCUT_NAME)
          url = when (intent.getBooleanExtra(IntentUtils.EXTRA_IGNORE_DATA, false)) {
-@@ -348,7 +357,10 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
+@@ -287,14 +335,14 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
+                     showSearch()
+                 }
+ 
+-                MenuDialog.Option.FAVORITES -> startActivity(
++                MenuDialog.Option.FAVORITES -> start?.open(AngelStart.Tab.BOOKMARKS) ?: startActivity(
+                     Intent(
+                         this,
+                         FavoriteActivity::class.java
+                     )
+                 )
+ 
+-                MenuDialog.Option.HISTORY -> startActivity(
++                MenuDialog.Option.HISTORY -> start?.open(AngelStart.Tab.HISTORY) ?: startActivity(
+                     Intent(
+                         this,
+                         HistoryActivity::class.java
+@@ -348,7 +396,10 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
          }
          urlBarLayout.onMoreButtonClickCallback = {
              UiUtils.hideKeyboard(window, urlBarLayout)
 -            menuDialog.showAsDropdownMenu(urlBarLayout, sharedPreferencesExt.reachModeEnabled)
-+            menuDialog.showAsDropdownMenu(
++            if (AngelSafari.isOn(this)) angelWindows() else menuDialog.showAsDropdownMenu(
 +                urlBarLayout,
 +                sharedPreferencesExt.reachModeEnabled || AngelSafari.isOn(this),
 +            )
          }
  
          CookieManager.getInstance()
-@@ -866,7 +878,7 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
+@@ -365,6 +416,8 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
+         onBackPressedDispatcher.addCallback(object : OnBackPressedCallback(true) {
+             override fun handleOnBackPressed() {
+                 when {
++                    AngelWindows.close(this@MainActivity) -> {}
++
+                     urlBarLayout.currentMode == UrlBarLayout.UrlBarMode.SEARCH -> {
+                         urlBarLayout.currentMode = UrlBarLayout.UrlBarMode.URL
+                     }
+@@ -373,10 +426,15 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
+                         onHideCustomView()
+                     }
+ 
++                    // Opened over a page, it closes to leave it as it was.
++                    start?.isVisible == true && webView.url != null && !angelNew -> start?.close()
++
+                     webView.canGoBack() -> {
+                         webView.goBack()
+                     }
+ 
++                    angelStart() -> {}
++
+                     else -> {
+                         isEnabled = false
+                         onBackPressedDispatcher.onBackPressed()
+@@ -416,7 +474,22 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
+         if (backgroundShortcutResultFinished) prepareWebView()
+     }
+ 
++    /** All the tabs, over this one. */
++    private fun angelWindows() = AngelWindows.open(
++        this, webView, webView.title.takeUnless { angelEmpty }, webView.url.takeUnless { angelEmpty },
++        incognito,
++    ) { pages ->
++        for ((title, url) in pages) favoritesViewModel.insert(
++            title, url,
++            ContextCompat.getColor(this, com.google.android.material.R.color.material_dynamic_primary50)
++        )
++    }
++
++    private val angelEmpty
++        get() = angelNew && start?.isVisible == true
++
+     override fun onStop() {
++        AngelWindows.stop(this)
+         CookieManager.getInstance().flush()
+         if (backgroundShortcutServiceConnected) unbindService(serviceConnection)
+         unregisterReceiver(urlResolvedReceiver)
+@@ -425,6 +498,10 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
+     }
+ 
+     public override fun onPause() {
++        AngelWindows.keep(
++            this, webView, webView.title.takeUnless { angelEmpty },
++            webView.url.takeUnless { angelEmpty }, incognito,
++        )
+         if (backgroundShortcutId == null) webView.onPause()
+         super.onPause()
+     }
+@@ -480,6 +557,11 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
+         setUiMode()
+         if (webView.initialized) return
+         webView.init(this, urlBarLayout, desktopMode, incognito)
++        if (url == null && start != null) {
++            angelNew = true
++            start?.open(AngelStart.Tab.START)
++            return
++        }
+         if (url != null || sharedPreferencesExt.homePageAutoload) {
+             webView.loadUrl(url ?: sharedPreferencesExt.homePage)
+         }
+@@ -667,6 +749,7 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
+             if (it.isRecycled) {
+                 return
+             }
++            if (!incognito) AngelStart.keepIcon(this, webView.url, it)
+             urlIcon = it.config?.let { config ->
+                 it.copy(config, true)
+             }
+@@ -866,7 +949,7 @@ class MainActivity : WebViewExtActivity(), SharedPreferences.OnSharedPreferenceC
          // Now you don't see it
          constraintLayout.alpha = 0f
          // Magic happens
@@ -574,10 +742,10 @@ index ac52c8e..d2b0de7 100644
      }
 diff --git a/app/src/main/java/org/lineageos/jelly/ui/AngelSafari.java b/app/src/main/java/org/lineageos/jelly/ui/AngelSafari.java
 new file mode 100644
-index 0000000..d372ff9
+index 0000000..695cd91
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/jelly/ui/AngelSafari.java
-@@ -0,0 +1,318 @@
+@@ -0,0 +1,648 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -614,10 +782,18 @@ index 0000000..d372ff9
 +
 +/** The browser with its bar at the bottom, in loose pieces, while the iOS theme is worn. */
 +public final class AngelSafari {
++    /** What is left free at each side of the bar, in dp. */
++    private static final int SIDE = 35;
++
 +    private AngelSafari() {}
 +
 +    public static boolean isOn(Context context) {
 +        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
++    }
++
++    /** The same, for the page of the tabs. */
++    static boolean isNight(Context context) {
++        return isDark(context);
 +    }
 +
 +    private static boolean isDark(Context context) {
@@ -679,9 +855,42 @@ index 0000000..d372ff9
 +                : Gravity.CENTER_HORIZONTAL));
 +    }
 +
++    /** An address that is a bit too long is written smaller, down to a point. */
++    private static void fit(TextView field) {
++        final float room = field.getWidth() - field.getCompoundPaddingLeft()
++                - field.getCompoundPaddingRight();
++        if (room <= 0) return;
++        final float full = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17,
++                field.getResources().getDisplayMetrics());
++        float size = full;
++        if (!field.isFocused() && field.length() > 0) {
++            final float now = field.getPaint().measureText(field.getText(), 0, field.length());
++            final float wide = now * full / field.getTextSize();
++            if (wide > room) size = Math.max(full * 0.84f, (float) Math.floor(full * room / wide));
++        }
++        if (Math.abs(size - field.getTextSize()) > 0.5f) {
++            field.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
++        }
++    }
++
++    /** What the field asks for is lost little by little at its end, if it does not fit. */
++    private static void fade(android.widget.TextView field, boolean dark) {
++        final float room = field.getWidth() - field.getCompoundPaddingLeft()
++                - field.getCompoundPaddingRight();
++        final CharSequence hint = field.getHint();
++        final boolean cut = field.length() == 0 && !field.isFocused() && hint != null && room > 0
++                && field.getPaint().measureText(hint, 0, hint.length()) > room;
++        if (cut == (field.getPaint().getShader() != null)) return;
++        final int soft = dark ? 0x99EBEBF5 : 0x993C3C43;
++        field.getPaint().setShader(!cut ? null : new android.graphics.LinearGradient(
++                room - dp(field, 26), 0, room, 0, soft, soft & 0xFFFFFF,
++                android.graphics.Shader.TileMode.CLAMP));
++        field.invalidate();
++    }
++
 +    /** Back, address and more. */
 +    public static void dress(AppBarLayout holder, View toolbar, UrlBarLayout bar, Runnable goBack,
-+            BooleanSupplier canGoBack, Runnable reload) {
++            BooleanSupplier canGoBack, Runnable reload, Runnable pageMenu) {
 +        final Context context = bar.getContext();
 +        if (!isOn(context)) return;
 +        final boolean dark = isDark(context);
@@ -690,9 +899,12 @@ index 0000000..d372ff9
 +        holder.setBackgroundColor(ground);
 +        holder.setLiftable(false);
 +        holder.setElevation(0);
++        // Over the page of a new tab, which is over the web.
++        holder.setOutlineProvider(null);
++        holder.setTranslationZ(2);
 +        toolbar.setBackgroundColor(ground);
 +        toolbar.setPadding(0, 0, 0, 0);
-+        toolbar.getLayoutParams().height = dp(bar, 60);
++        toolbar.getLayoutParams().height = dp(bar, 64);
 +        if (toolbar instanceof androidx.appcompat.widget.Toolbar) {
 +            ((androidx.appcompat.widget.Toolbar) toolbar).setContentInsetsAbsolute(0, 0);
 +        }
@@ -701,67 +913,184 @@ index 0000000..d372ff9
 +
 +        final Sign back = new Sign(context, Sign.BACK, ink);
 +        back.setId(View.generateViewId());
-+        back.setBackground(glass(bar, dark, 24));
++        back.setBackground(glass(bar, dark, 25));
 +        back.setContentDescription(context.getString(R.string.menu_go_back));
 +        back.setOnClickListener(v -> goBack.run());
 +        final ConstraintLayout.LayoutParams left =
-+                new ConstraintLayout.LayoutParams(dp(bar, 48), dp(bar, 48));
++                new ConstraintLayout.LayoutParams(dp(bar, 50), dp(bar, 50));
 +        left.startToStart = parent;
 +        left.topToTop = parent;
 +        left.bottomToBottom = parent;
-+        left.setMarginStart(dp(bar, 18));
++        left.setMarginStart(dp(bar, SIDE));
 +        final MaterialCardView card = bar.findViewById(R.id.urlCardView);
 +        // Next to the address, whose place is measured from it.
 +        ((ViewGroup) card.getParent()).addView(back, left);
 +
 +        final ImageButton more = bar.findViewById(R.id.moreButton);
 +        more.setImageDrawable(null);
-+        more.setBackground(glass(bar, dark, 24));
-+        more.setForeground(new Mark(Sign.MORE, ink));
++        more.setBackground(glass(bar, dark, 25));
++        more.setForeground(new Mark(Sign.TABS, ink));
++        more.setContentDescription(context.getString(R.string.angel_tabs_all));
 +        final ViewGroup.MarginLayoutParams right =
 +                (ViewGroup.MarginLayoutParams) more.getLayoutParams();
-+        right.setMarginEnd(dp(bar, 18));
++        right.setMarginEnd(dp(bar, SIDE));
++        right.width = dp(bar, 50);
++        right.height = dp(bar, 50);
 +        more.setLayoutParams(right);
 +
 +        card.setBackgroundTintList(null);
 +        card.setCardBackgroundColor(dark ? 0xFF1F1F22 : Color.WHITE);
-+        card.setRadius(dp(bar, 24));
++        card.setRadius(dp(bar, 25));
 +        card.setStrokeWidth(Math.max(1, dp(bar, 0.7f)));
 +        card.setStrokeColor(dark ? 0x33FFFFFF : 0x1F000000);
 +        final ConstraintLayout.LayoutParams middle =
 +                (ConstraintLayout.LayoutParams) card.getLayoutParams();
 +        middle.startToStart = ConstraintLayout.LayoutParams.UNSET;
 +        middle.startToEnd = back.getId();
-+        middle.setMargins(0, dp(bar, 6), 0, dp(bar, 6));
-+        middle.setMarginStart(dp(bar, 10));
-+        middle.setMarginEnd(dp(bar, 10));
++        middle.setMargins(0, dp(bar, 7), 0, dp(bar, 7));
++        middle.setMarginStart(dp(bar, 8));
++        middle.setMarginEnd(dp(bar, 8));
 +        card.setLayoutParams(middle);
 +
 +        final TextView address = bar.findViewById(R.id.autoCompleteTextView);
 +        address.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
 +        address.setTextColor(ink);
++        address.setHint(R.string.angel_address);
++        address.setHintTextColor(dark ? 0x99EBEBF5 : 0x993C3C43);
 +        write(address, false);
-+        final ConstraintLayout inside = (ConstraintLayout) address.getParent();
++        // Plain places instead of constraints, which at times left the pieces without any.
++        final ViewGroup before = (ViewGroup) address.getParent();
++        final android.widget.FrameLayout inside = new android.widget.FrameLayout(context);
++        while (before.getChildCount() > 0) {
++            final View piece = before.getChildAt(0);
++            before.removeViewAt(0);
++            // The padlock and the mask are not in this bar, but its owner asks for them.
++            inside.addView(piece, new android.widget.FrameLayout.LayoutParams(0, 0));
++        }
++        card.removeView(before);
++        card.addView(inside, new ViewGroup.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 +        final Sign again = new Sign(context, Sign.RELOAD, ink);
 +        again.setId(View.generateViewId());
 +        again.setContentDescription(context.getString(R.string.menu_refresh));
 +        again.setOnClickListener(v -> reload.run());
-+        final ConstraintLayout.LayoutParams end =
-+                new ConstraintLayout.LayoutParams(dp(bar, 42), 0);
-+        end.endToEnd = parent;
-+        end.topToTop = parent;
-+        end.bottomToBottom = parent;
++        final android.widget.FrameLayout.LayoutParams end = new android.widget.FrameLayout.LayoutParams(
++                dp(bar, 42), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END);
 +        inside.addView(again, end);
-+        final ConstraintLayout.LayoutParams words =
-+                (ConstraintLayout.LayoutParams) address.getLayoutParams();
-+        words.endToEnd = ConstraintLayout.LayoutParams.UNSET;
-+        words.endToStart = again.getId();
-+        words.setMarginEnd(0);
++        final Sign find = new Sign(context, Sign.FIND, ink);
++        find.setId(View.generateViewId());
++        final android.widget.FrameLayout.LayoutParams first = new android.widget.FrameLayout.LayoutParams(
++                dp(bar, 44), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START);
++        find.setClickable(false);
++        find.setVisibility(View.GONE);
++        inside.addView(find, first);
++        // What can be done with the page.
++        final Sign lines = new Sign(context, Sign.LINES, ink);
++        lines.setId(View.generateViewId());
++        lines.setContentDescription(context.getString(R.string.angel_tabs_more));
++        lines.setOnClickListener(v -> pageMenu.run());
++        inside.addView(lines, new android.widget.FrameLayout.LayoutParams(first));
++        final Sign voice = new Sign(context, Sign.VOICE, ink);
++        voice.setId(View.generateViewId());
++        voice.setVisibility(View.GONE);
++        final android.content.Intent hear =
++                new android.content.Intent("android.speech.action.WEB_SEARCH");
++        voice.setOnClickListener(v -> {
++            if (hear.resolveActivity(context.getPackageManager()) != null) {
++                context.startActivity(hear);
++            } else {
++                // Nobody hears here, and the keyboard may have a microphone.
++                address.requestFocus();
++                context.getSystemService(android.view.inputmethod.InputMethodManager.class)
++                        .showSoftInput(address, 0);
++            }
++        });
++        inside.addView(voice, new android.widget.FrameLayout.LayoutParams(end));
++        final android.widget.FrameLayout.LayoutParams words = new android.widget.FrameLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
++        words.setMarginStart(dp(bar, 37));
++        words.setMarginEnd(dp(bar, 37));
 +        address.setLayoutParams(words);
 +
++        // While the address is written, a cross to leave it as it was and another one to empty it.
++        final Sign leave = new Sign(context, Sign.CLOSE, ink);
++        leave.setId(View.generateViewId());
++        leave.setBackground(glass(bar, dark, 25));
++        leave.setContentDescription(context.getString(android.R.string.cancel));
++        leave.setVisibility(View.GONE);
++        leave.setOnClickListener(v -> address.clearFocus());
++        final ConstraintLayout.LayoutParams corner =
++                new ConstraintLayout.LayoutParams(dp(bar, 50), dp(bar, 50));
++        corner.endToEnd = parent;
++        corner.bottomToBottom = parent;
++        corner.setMarginEnd(dp(bar, SIDE));
++        corner.bottomMargin = dp(bar, 7);
++        ((ViewGroup) card.getParent()).addView(leave, corner);
++        final Sign wipe = new Sign(context, Sign.WIPE, dark ? 0xFFEBEBF5 : 0xFF3C3C43);
++        wipe.setId(View.generateViewId());
++        wipe.setContentDescription(context.getString(R.string.url_bar_search_clear));
++        wipe.setVisibility(View.GONE);
++        wipe.setOnClickListener(v -> address.setText(""));
++        final ConstraintLayout.LayoutParams low =
++                new ConstraintLayout.LayoutParams(dp(bar, 42), dp(bar, 50));
++        low.endToEnd = card.getId();
++        low.bottomToBottom = card.getId();
++        wipe.setElevation(dp(bar, 8));
++        wipe.setOutlineProvider(null);
++        ((ViewGroup) card.getParent()).addView(wipe, low);
++        final ConstraintLayout outside = (ConstraintLayout) card.getParent();
++        outside.setOptimizationLevel(0);
++        final boolean[] writing = {false};
++
 +        bar.getViewTreeObserver().addOnPreDrawListener(() -> {
++            fit(address);
++            fade(address, dark);
++            // A new tab has its page under the bar, which there has only its pieces.
++            final boolean start = AngelStart.isShown(bar);
++            final int under = start ? Color.TRANSPARENT : ground;
++            if (((android.graphics.drawable.ColorDrawable) bar.getBackground()).getColor()
++                    != under) {
++                holder.setBackgroundColor(under);
++                toolbar.setBackgroundColor(under);
++                paint(bar, under);
++                again.setVisibility(start ? View.GONE : View.VISIBLE);
++                find.setVisibility(start ? View.VISIBLE : View.GONE);
++                voice.setVisibility(start ? View.VISIBLE : View.GONE);
++                address.setPaddingRelative(start ? dp(bar, 26) : 0, 0, 0, 0);
++                write(address, start || address.hasFocus());
++            }
++            if (writing[0] != address.hasFocus()) {
++                writing[0] = !writing[0];
++                // All of the address can be read, in up to three lines.
++                address.setMaxLines(writing[0] ? 3 : 1);
++                address.setHorizontallyScrolling(!writing[0]);
++                leave.setVisibility(writing[0] ? View.VISIBLE : View.GONE);
++                // Without the arrow the address begins where the arrow did.
++                middle.setMarginStart(dp(bar, writing[0] ? SIDE : 8));
++                card.setLayoutParams(middle);
++                // Its room is for the other one.
++                again.setVisibility(writing[0] ? View.INVISIBLE : start ? View.GONE : View.VISIBLE);
++            }
++            final boolean paged = !start && !writing[0];
++            if (paged != (lines.getVisibility() == View.VISIBLE)) {
++                lines.setVisibility(paged ? View.VISIBLE : View.GONE);
++                words.setMarginStart(dp(bar, paged ? 42 : 12));
++                address.setLayoutParams(words);
++            }
++            final int filled = writing[0] && address.length() > 0 ? View.VISIBLE : View.GONE;
++            if (wipe.getVisibility() != filled) {
++                wipe.setVisibility(filled);
++                voice.setVisibility(start && filled != View.VISIBLE ? View.VISIBLE : View.GONE);
++            }
++            final int rows = writing[0] ? Math.max(1, Math.min(3, address.getLineCount())) : 1;
++            final int tall = dp(bar, 64) + (rows - 1) * address.getLineHeight();
++            if (toolbar.getLayoutParams().height != tall) {
++                toolbar.getLayoutParams().height = tall;
++                toolbar.requestLayout();
++            }
 +            // While something is searched in the page, the bar belongs to the search.
-+            final int shown = more.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE;
++            final int shown = more.getVisibility() == View.VISIBLE && !writing[0]
++                    ? View.VISIBLE : View.GONE;
 +            if (back.getVisibility() != shown) back.setVisibility(shown);
 +            final float alpha = canGoBack.getAsBoolean() ? 1 : 0.35f;
 +            if (back.getSignAlpha() != alpha) back.setSignAlpha(alpha);
@@ -779,20 +1108,131 @@ index 0000000..d372ff9
 +        }
 +    }
 +
-+    /** Both cards of the menu, round and of one colour. */
-+    public static void menu(View menu) {
-+        if (!isOn(menu.getContext())) return;
-+        if (menu instanceof CardView) {
-+            ((CardView) menu).setCardBackgroundColor(
-+                    isDark(menu.getContext()) ? 0xFF2A2A2D : 0xFFFAFAFC);
-+            ((CardView) menu).setRadius(dp(menu, 28));
-+            return;
++    /** What the menu has, by the buttons of the usual one, and 0 where another part begins. */
++    private static final int[] ROWS = {
++        R.id.shareButton, R.id.addToFavoriteButton, R.id.addToHomeScreenButton, 0,
++        R.id.newTabButton, R.id.newPrivateTabButton, 0,
++        R.id.favoritesButton, R.id.historyButton, R.id.downloadsButton, 0,
++        R.id.findInPageButton, R.id.desktopViewSwitch, R.id.printButton, R.id.settingsButton,
++    };
++
++    /** One card with a row for each thing, that comes out of the button that opens it. */
++    public static void menu(final View menu) {
++        final Context context = menu.getContext();
++        if (!isOn(context) || !(menu instanceof android.widget.LinearLayout)) return;
++        final boolean dark = isDark(context);
++        final int ink = dark ? 0xFFFFFFFF : 0xFF000000;
++        final boolean desktop = ((android.widget.CompoundButton) menu.findViewById(
++                R.id.desktopViewSwitch)).isChecked();
++        final View past = menu.findViewWithTag("angel_menu");
++        if (past != null) ((ViewGroup) menu).removeView(past);
++        final android.widget.LinearLayout list = new android.widget.LinearLayout(context);
++        list.setOrientation(android.widget.LinearLayout.VERTICAL);
++        list.setPadding(0, dp(menu, 10), 0, dp(menu, 10));
++        for (final int id : ROWS) {
++            if (id == 0) {
++                final View line = new View(context);
++                line.setBackgroundColor(dark ? 0x26FFFFFF : 0x1F000000);
++                final android.widget.LinearLayout.LayoutParams at = new android.widget.LinearLayout.LayoutParams(
++                        ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(menu, 0.5f)));
++                at.setMargins(dp(menu, 24), dp(menu, 8), dp(menu, 24), dp(menu, 8));
++                list.addView(line, at);
++                continue;
++            }
++            final View old = menu.findViewById(id);
++            if (old == null) continue;
++            final TextView row = new TextView(context);
++            android.graphics.drawable.Drawable sign = null;
++            CharSequence words = old.getContentDescription();
++            if (old instanceof android.widget.ImageView) {
++                sign = ((android.widget.ImageView) old).getDrawable();
++            }
++            final TextView from = id == R.id.desktopViewSwitch ? (TextView) old : text(old);
++            if (from != null) {
++                words = from.getText();
++                sign = from.getCompoundDrawablesRelative()[0];
++            }
++            if (id == R.id.desktopViewSwitch) {
++                words = context.getString(desktop ? R.string.angel_mobile_site
++                        : R.string.angel_desktop_site);
++                sign = context.getDrawable(R.drawable.angel_ic_desktop);
++            }
++            final int own = id == R.id.shareButton ? R.string.angel_menu_share
++                    : id == R.id.addToFavoriteButton ? R.string.angel_menu_mark
++                    : id == R.id.addToHomeScreenButton ? R.string.angel_menu_home
++                    : id == R.id.newTabButton ? R.string.angel_menu_tab
++                    : id == R.id.newPrivateTabButton ? R.string.angel_menu_private
++                    : id == R.id.favoritesButton ? R.string.angel_menu_marks
++                    : id == R.id.findInPageButton ? R.string.angel_menu_find : 0;
++            row.setText(own == 0 ? words : context.getText(own));
++            row.setTextColor(ink);
++            row.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17);
++            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
++            row.setMinHeight(dp(menu, 42));
++            row.setPaddingRelative(dp(menu, 22), dp(menu, 6), dp(menu, 22), dp(menu, 6));
++            if (sign != null) {
++                sign = sign.getConstantState() == null ? sign
++                        : sign.getConstantState().newDrawable().mutate();
++                sign.setTint(ink);
++                sign.setBounds(0, 0, dp(menu, 21), dp(menu, 21));
++                row.setCompoundDrawablesRelative(sign, null, null, null);
++                row.setCompoundDrawablePadding(dp(menu, 13));
++            }
++            final android.graphics.drawable.StateListDrawable touch =
++                    new android.graphics.drawable.StateListDrawable();
++            touch.addState(new int[] {android.R.attr.state_pressed},
++                    new android.graphics.drawable.ColorDrawable(dark ? 0x1FFFFFFF : 0x14000000));
++            row.setBackground(touch);
++            row.setOnClickListener(it -> old.performClick());
++            list.addView(row, new android.widget.LinearLayout.LayoutParams(
++                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 +        }
-+        if (!(menu instanceof ViewGroup)) return;
-+        for (int i = 0; i < ((ViewGroup) menu).getChildCount(); i++) {
-+            menu(((ViewGroup) menu).getChildAt(i));
-+        }
++        final CardView card = new CardView(context);
++        card.setTag("angel_menu");
++        card.setRadius(dp(menu, 30));
++        card.setCardElevation(dp(menu, 10));
++        card.setCardBackgroundColor(dark ? 0xF22A2A2D : 0xF5FAFAFC);
++        final android.widget.ScrollView all = new android.widget.ScrollView(context);
++        all.setVerticalScrollBarEnabled(false);
++        all.addView(list);
++        card.addView(all);
++        final android.widget.LinearLayout box = (android.widget.LinearLayout) menu;
++        // The old ones are kept, for it is them that do each thing.
++        for (int i = 0; i < box.getChildCount(); i++) box.getChildAt(i).setVisibility(View.GONE);
++        box.setPadding(dp(menu, 16), dp(menu, 16), dp(menu, 16), dp(menu, 12));
++        box.setClipToPadding(false);
++        box.addView(card, new android.widget.LinearLayout.LayoutParams(dp(menu, 262),
++                ViewGroup.LayoutParams.WRAP_CONTENT));
++        final int free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
++        box.measure(free, free);
++        card.setAlpha(0);
++        card.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
++            @Override
++            public void onLayoutChange(final View v, final int l, final int t, final int r,
++                    final int b, final int ol, final int ot, final int or, final int ob) {
++                v.removeOnLayoutChangeListener(this);
++                v.setPivotX(dp(v, 22));
++                v.setPivotY(b - t);
++                v.setScaleX(0.2f);
++                v.setScaleY(0.2f);
++                // A spring that goes a little over its size and comes back.
++                v.animate().scaleX(1).scaleY(1).alpha(1).setDuration(520).setInterpolator(t0 ->
++                        1 - (float) (Math.exp(-8.2 * t0) * (Math.cos(6.6 * t0)
++                                + 8.2 / 6.6 * Math.sin(6.6 * t0)))).start();
++            }
++        });
 +    }
++
++    private static TextView text(final View in) {
++        if (in instanceof TextView) return (TextView) in;
++        if (!(in instanceof ViewGroup)) return null;
++        for (int i = 0; i < ((ViewGroup) in).getChildCount(); i++) {
++            final TextView one = text(((ViewGroup) in).getChildAt(i));
++            if (one != null) return one;
++        }
++        return null;
++    }
++
 +
 +    private static final class Mark extends android.graphics.drawable.Drawable {
 +        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -825,6 +1265,12 @@ index 0000000..d372ff9
 +        static final int BACK = 0;
 +        static final int MORE = 1;
 +        static final int RELOAD = 2;
++        static final int FIND = 3;
++        static final int VOICE = 9;
++        static final int TABS = 4;
++        static final int CLOSE = 5;
++        static final int WIPE = 6;
++        static final int LINES = 7;
 +
 +        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 +        private final int mSign;
@@ -857,7 +1303,7 @@ index 0000000..d372ff9
 +        @Override
 +        protected void onDraw(Canvas canvas) {
 +            draw(canvas, mSign, getWidth() / 2f, getHeight() / 2f,
-+                    (mSign == RELOAD ? 7.5f : 10) * getResources().getDisplayMetrics().density,
++                    (mSign == RELOAD ? 7.5f : mSign == FIND ? 8.5f : 10) * getResources().getDisplayMetrics().density,
 +                    mPaint);
 +        }
 +
@@ -876,11 +1322,63 @@ index 0000000..d372ff9
 +                    path.lineTo(-0.48f, 0);
 +                    path.lineTo(0.3f, 0.8f);
 +                    break;
++                case CLOSE:
++                    path.moveTo(-0.66f, -0.66f);
++                    path.lineTo(0.66f, 0.66f);
++                    path.moveTo(0.66f, -0.66f);
++                    path.lineTo(-0.66f, 0.66f);
++                    break;
++                case WIPE:
++                    paint.setStyle(Paint.Style.FILL);
++                    path.addCircle(0, 0, 0.88f, Path.Direction.CW);
++                    final Path cross = new Path();
++                    cross.addRoundRect(-0.52f, -0.09f, 0.52f, 0.09f, 0.09f, 0.09f,
++                            Path.Direction.CW);
++                    cross.addRoundRect(-0.09f, -0.52f, 0.09f, 0.52f, 0.09f, 0.09f,
++                            Path.Direction.CW);
++                    canvas.rotate(45);
++                    path.op(cross, Path.Op.DIFFERENCE);
++                    break;
 +                case MORE:
 +                    paint.setStyle(Paint.Style.FILL);
 +                    for (int i = -1; i <= 1; i++) {
 +                        path.addCircle(i * 0.66f, 0, 0.18f, Path.Direction.CW);
 +                    }
++                    break;
++                case VOICE:
++                    path.addRoundRect(-0.32f, -1, 0.32f, 0.3f, 0.32f, 0.32f, Path.Direction.CW);
++                    path.moveTo(-0.62f, -0.2f);
++                    path.lineTo(-0.62f, 0);
++                    path.cubicTo(-0.62f, 0.86f, 0.62f, 0.86f, 0.62f, 0);
++                    path.lineTo(0.62f, -0.2f);
++                    path.moveTo(0, 0.65f);
++                    path.lineTo(0, 1);
++                    path.moveTo(-0.34f, 1);
++                    path.lineTo(0.34f, 1);
++                    break;
++                case FIND:
++                    path.addCircle(-0.18f, -0.18f, 0.72f, Path.Direction.CW);
++                    path.moveTo(0.36f, 0.36f);
++                    path.lineTo(0.94f, 0.94f);
++                    break;
++                case LINES:
++                    path.moveTo(-0.72f, -0.52f);
++                    path.lineTo(0.72f, -0.52f);
++                    path.moveTo(-0.72f, 0);
++                    path.lineTo(0.72f, 0);
++                    path.moveTo(-0.72f, 0.52f);
++                    path.lineTo(0.1f, 0.52f);
++                    break;
++                case TABS:
++                    paint.setStrokeWidth(0.19f);
++                    path.addRoundRect(-0.52f, -0.52f, 1.05f, 1.05f, 0.34f, 0.34f,
++                            Path.Direction.CW);
++                    path.moveTo(-0.62f, 0.5f);
++                    path.quadTo(-1.05f, 0.5f, -1.05f, 0.12f);
++                    path.lineTo(-1.05f, -0.72f);
++                    path.quadTo(-1.05f, -1.05f, -0.72f, -1.05f);
++                    path.lineTo(0.12f, -1.05f);
++                    path.quadTo(0.5f, -1.05f, 0.5f, -0.62f);
 +                    break;
 +                case RELOAD:
 +                    path.addArc(-0.85f, -0.8f, 0.85f, 0.9f, -45, -300);
@@ -896,18 +1394,1185 @@ index 0000000..d372ff9
 +        }
 +    }
 +}
+diff --git a/app/src/main/java/org/lineageos/jelly/ui/AngelStart.kt b/app/src/main/java/org/lineageos/jelly/ui/AngelStart.kt
+new file mode 100644
+index 0000000..8557468
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/jelly/ui/AngelStart.kt
+@@ -0,0 +1,396 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.jelly.ui
++
++import android.content.Context
++import android.content.res.Configuration
++import android.graphics.Bitmap
++import android.graphics.BitmapFactory
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.RectF
++import android.graphics.Typeface
++import android.graphics.drawable.GradientDrawable
++import android.net.Uri
++import android.text.TextUtils
++import android.view.Gravity
++import android.view.View
++import android.view.ViewGroup
++import android.view.animation.PathInterpolator
++import android.widget.FrameLayout
++import android.widget.ImageView
++import android.widget.LinearLayout
++import android.widget.ScrollView
++import android.widget.TextView
++import org.json.JSONArray
++import org.json.JSONObject
++import org.lineageos.jelly.R
++import org.lineageos.jelly.model.Favorite
++import org.lineageos.jelly.model.History
++import java.io.File
++import kotlin.math.roundToInt
++
++/** What a new tab shows while the iOS theme is worn: the sites of the user, in four pages. */
++class AngelStart(
++    context: Context,
++    private val load: (String) -> Unit,
++    private val page: () -> Pair<String, String>?,
++) : FrameLayout(context) {
++    enum class Tab { START, BOOKMARKS, READING, HISTORY }
++
++    private val density = resources.displayMetrics.density
++    private val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
++        Configuration.UI_MODE_NIGHT_YES
++    private val ink = if (dark) Color.WHITE else Color.BLACK
++    private val soft = if (dark) 0x99EBEBF5.toInt() else 0x993C3C43.toInt()
++    private val paper = if (dark) 0xFF1C1C1E.toInt() else Color.WHITE
++    private val list = LinearLayout(context)
++    private val scroll = ScrollView(context)
++    private val drop = View(context)
++    private val signs = Tab.entries.map { Sign(it) }
++    private var tab = Tab.START
++    private var favorites = listOf<Favorite>()
++    private var history = listOf<History>()
++
++    init {
++        tag = TAG
++        setBackgroundColor(if (dark) Color.BLACK else 0xFFF2F2F7.toInt())
++        isClickable = true
++        outlineProvider = null
++        translationZ = 1f
++        list.orientation = LinearLayout.VERTICAL
++        list.setPadding(dp(17f), dp(82f), dp(17f), dp(110f))
++        scroll.isVerticalScrollBarEnabled = false
++        scroll.isFillViewport = true
++        scroll.addView(list, LayoutParams(-1, -2))
++        addView(scroll, LayoutParams(-1, -1))
++
++        val plate = FrameLayout(context)
++        plate.background = GradientDrawable().apply {
++            cornerRadius = dp(22.5f).toFloat()
++            setColor(if (dark) 0xF01F1F22.toInt() else 0xF5F7F7FA.toInt())
++            setStroke(dp(0.8f).coerceAtLeast(1), if (dark) 0x33FFFFFF else 0x1A000000)
++        }
++        drop.background = GradientDrawable().apply {
++            cornerRadius = dp(18.5f).toFloat()
++            setColor(if (dark) 0xFF3A3A3E.toInt() else 0xFFDFDFE4.toInt())
++        }
++        plate.addView(drop, LayoutParams(dp(83f), dp(37f), Gravity.CENTER_VERTICAL))
++        val row = LinearLayout(context)
++        for (sign in signs) row.addView(sign, LinearLayout.LayoutParams(0, -1, 1f))
++        plate.addView(row, LayoutParams(-1, -1).apply { setMargins(dp(4f), 0, dp(4f), 0) })
++        plate.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> settle(false) }
++        addView(plate, LayoutParams(-1, dp(45f)).apply { setMargins(dp(16f), dp(4f), dp(16f), 0) })
++        fill()
++    }
++
++    private fun dp(value: Float) = (value * density).roundToInt()
++
++    fun show(data: List<Favorite>, past: List<History>) {
++        favorites = data
++        history = past
++        fill()
++    }
++
++    fun open(to: Tab) {
++        val moves = visibility == View.VISIBLE
++        visibility = View.VISIBLE
++        alpha = 1f
++        if (tab != to) {
++            tab = to
++            fill()
++            scroll.scrollTo(0, 0)
++        }
++        settle(moves)
++    }
++
++    fun close() {
++        if (visibility != View.VISIBLE) return
++        animate().alpha(0f).setDuration(200).withEndAction { visibility = View.GONE }
++    }
++
++    private fun settle(moves: Boolean) {
++        val sign = signs[tab.ordinal]
++        if (sign.width == 0) return
++        val to = dp(4f) + sign.left + (sign.width - drop.width) / 2f
++        drop.animate().cancel()
++        if (!moves) drop.translationX = to
++        else drop.animate().translationX(to).setDuration(420).interpolator =
++            PathInterpolator(0.25f, 1.15f, 0.35f, 1f)
++    }
++
++    private fun label(text: String, size: Float, weight: Int, color: Int = ink) =
++        TextView(context).apply {
++            this.text = text
++            textSize = size
++            setTextColor(color)
++            typeface = Typeface.create(Typeface.DEFAULT, weight, false)
++            includeFontPadding = false
++            maxLines = 1
++            ellipsize = TextUtils.TruncateAt.END
++        }
++
++    private fun fill() {
++        list.removeAllViews()
++        when (tab) {
++            Tab.START -> {
++                heading(R.string.angel_favorites, 0f)
++                tiles(
++                    favorites.map { Triple(it.title, it.url, it.color) }.take(8).ifEmpty { USUAL }
++                )
++                val often = history.groupBy { Uri.parse(it.url).host }
++                    .filterKeys { !it.isNullOrEmpty() }
++                    .entries.sortedByDescending { it.value.size }.take(8)
++                if (often.isNotEmpty()) {
++                    heading(R.string.angel_often, 30f)
++                    tiles(often.map { (host, all) ->
++                        Triple(name(host!!), all.first().url, 0)
++                    })
++                }
++            }
++            Tab.BOOKMARKS -> {
++                heading(R.string.angel_bookmarks, 0f, 34f)
++                rows(favorites.map { it.title to it.url }, R.string.angel_no_bookmarks)
++            }
++            Tab.READING -> {
++                heading(R.string.angel_reading, 0f, 34f)
++                val now = page()
++                val kept = reading(context)
++                if (now != null && kept.none { it.second == now.second }) {
++                    val add = label(context.getString(R.string.angel_reading_add), 17f, 500, BLUE)
++                    add.gravity = Gravity.CENTER
++                    add.background = GradientDrawable().apply {
++                        cornerRadius = dp(26f).toFloat()
++                        setColor(paper)
++                    }
++                    add.setOnClickListener {
++                        keep(context, listOf(now) + kept)
++                        fill()
++                    }
++                    list.addView(add, LinearLayout.LayoutParams(-1, dp(52f)).apply { bottomMargin = dp(20f) })
++                }
++                rows(kept, R.string.angel_no_reading) { url -> keep(context, kept.filter { it.second != url }) }
++            }
++            Tab.HISTORY -> {
++                heading(R.string.angel_history, 0f, 34f)
++                rows(history.take(200).map { it.title to it.url }, R.string.angel_no_history)
++            }
++        }
++    }
++
++    private fun heading(name: Int, above: Float, size: Float = 20f) =
++        list.addView(label(context.getString(name), size, 700), LinearLayout.LayoutParams(-2, -2).apply {
++            topMargin = dp(above)
++            bottomMargin = dp(16f)
++        })
++
++    private fun name(host: String) = host.removePrefix("www.").removePrefix("m.")
++        .substringBeforeLast('.').substringAfterLast('.').replaceFirstChar { it.titlecase() }
++
++    /** Four in each row, each with the icon of the site or with its letter. */
++    private fun tiles(all: List<Triple<String, String, Int>>) {
++        for (four in all.chunked(4)) {
++            val row = LinearLayout(context)
++            for (n in 0 until 4) {
++                val cell = LinearLayout(context)
++                cell.orientation = LinearLayout.VERTICAL
++                cell.gravity = Gravity.CENTER_HORIZONTAL
++                four.getOrNull(n)?.let { (title, url, color) ->
++                    val tile = FrameLayout(context)
++                    val icon = icon(context, url)
++                    tile.background = GradientDrawable().apply {
++                        cornerRadius = dp(17f).toFloat()
++                        setColor(if (icon != null || color == 0) paper else color)
++                    }
++                    if (icon != null) {
++                        tile.addView(ImageView(context).apply { setImageBitmap(icon) },
++                            LayoutParams(dp(44f), dp(44f), Gravity.CENTER))
++                    } else {
++                        tile.addView(
++                            label(title.take(1).uppercase(), 34f, 600, if (color == 0) soft else Color.WHITE),
++                            LayoutParams(-2, -2, Gravity.CENTER)
++                        )
++                    }
++                    cell.addView(tile, LinearLayout.LayoutParams(dp(73f), dp(73f)))
++                    cell.addView(label(title, 13f, 600).apply { gravity = Gravity.CENTER },
++                        LinearLayout.LayoutParams(dp(82f), -2).apply { topMargin = dp(11f) })
++                    cell.contentDescription = title
++                    cell.setOnClickListener { load(url) }
++                }
++                row.addView(cell, LinearLayout.LayoutParams(dp(73f), -2))
++                if (n < 3) row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
++            }
++            row.clipChildren = false
++            list.clipChildren = false
++            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20f) })
++        }
++    }
++
++    private fun rows(all: List<Pair<String, String>>, none: Int, remove: ((String) -> Unit)? = null) {
++        if (all.isEmpty()) {
++            list.addView(label(context.getString(none), 17f, 400, soft).apply { gravity = Gravity.CENTER },
++                LinearLayout.LayoutParams(-1, dp(160f)))
++            return
++        }
++        val card = LinearLayout(context)
++        card.orientation = LinearLayout.VERTICAL
++        card.background = GradientDrawable().apply {
++            cornerRadius = dp(26f).toFloat()
++            setColor(paper)
++        }
++        all.forEachIndexed { n, (title, url) ->
++            if (n > 0) {
++                card.addView(View(context).apply { setBackgroundColor(if (dark) 0x33FFFFFF else 0x1F000000) },
++                    LinearLayout.LayoutParams(-1, 1).apply { marginStart = dp(18f); marginEnd = dp(18f) })
++            }
++            val row = LinearLayout(context)
++            row.orientation = LinearLayout.VERTICAL
++            row.gravity = Gravity.CENTER_VERTICAL
++            row.setPadding(dp(18f), 0, dp(18f), 0)
++            row.addView(label(title.ifEmpty { url }, 17f, 400))
++            row.addView(label(url, 13f, 400, soft), LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4f) })
++            row.setOnClickListener { load(url) }
++            if (remove != null) row.setOnLongClickListener {
++                remove(url)
++                fill()
++                true
++            }
++            card.addView(row, LinearLayout.LayoutParams(-1, dp(62f)))
++        }
++        list.addView(card, LinearLayout.LayoutParams(-1, -2))
++    }
++
++    /** The four signs of the plate, drawn on a square of 24. */
++    private inner class Sign(private val what: Tab) : View(context) {
++        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++        private val path = Path()
++        private val box = RectF()
++
++        init {
++            contentDescription = context.getString(
++                when (what) {
++                    Tab.START -> R.string.angel_start
++                    Tab.BOOKMARKS -> R.string.angel_bookmarks
++                    Tab.READING -> R.string.angel_reading
++                    Tab.HISTORY -> R.string.angel_history
++                }
++            )
++            setOnClickListener { open(what) }
++        }
++
++        override fun onDraw(canvas: Canvas) {
++            canvas.translate(width / 2f, height / 2f)
++            canvas.scale(density, density)
++            paint.color = ink
++            paint.strokeWidth = 1.9f
++            paint.strokeCap = Paint.Cap.ROUND
++            paint.strokeJoin = Paint.Join.ROUND
++            path.reset()
++            when (what) {
++                Tab.START -> {
++                    paint.style = Paint.Style.FILL
++                    for (n in 0 until 9) {
++                        val x = (n % 3 - 1) * 6.5f
++                        val y = (n / 3 - 1) * 6.5f
++                        box.set(x - 2.7f, y - 2.7f, x + 2.7f, y + 2.7f)
++                        canvas.drawRoundRect(box, 1.4f, 1.4f, paint)
++                    }
++                }
++                Tab.BOOKMARKS -> {
++                    paint.style = Paint.Style.STROKE
++                    for (side in intArrayOf(-1, 1)) {
++                        path.moveTo(0f, -5.4f)
++                        path.cubicTo(side * 2.6f, -8f, side * 6.4f, -8f, side * 9f, -6.6f)
++                        path.lineTo(side * 9f, 6.4f)
++                        path.cubicTo(side * 6.4f, 5f, side * 2.6f, 5.2f, 0f, 7.6f)
++                    }
++                    path.moveTo(0f, -5.4f)
++                    path.lineTo(0f, 7.4f)
++                    canvas.drawPath(path, paint)
++                }
++                Tab.READING -> {
++                    paint.style = Paint.Style.STROKE
++                    canvas.drawCircle(-7f, 0f, 4.7f, paint)
++                    canvas.drawCircle(7f, 0f, 4.7f, paint)
++                    path.moveTo(-2.4f, -0.4f)
++                    path.quadTo(0f, -2f, 2.4f, -0.4f)
++                    path.moveTo(-13.4f, -0.8f)
++                    path.lineTo(-11.7f, -0.8f)
++                    path.moveTo(13.4f, -0.8f)
++                    path.lineTo(11.7f, -0.8f)
++                    canvas.drawPath(path, paint)
++                }
++                Tab.HISTORY -> {
++                    paint.style = Paint.Style.STROKE
++                    canvas.drawCircle(0f, 0f, 8.2f, paint)
++                    path.moveTo(0f, -4.6f)
++                    path.lineTo(0f, 0.6f)
++                    path.lineTo(-4f, 0.6f)
++                    canvas.drawPath(path, paint)
++                }
++            }
++        }
++    }
++
++    companion object {
++        private const val TAG = "angel-start"
++        private const val BLUE = 0xFF0088FF.toInt()
++
++        /** Those there are before the user has any. */
++        private val USUAL = listOf(
++            Triple("Bing", "https://www.bing.com", 0xFF1A8FE3.toInt()),
++            Triple("DuckDuckGo", "https://duckduckgo.com", 0xFFDE5833.toInt()),
++            Triple("Google", "https://www.google.com", 0xFF4285F4.toInt()),
++            Triple("Wikipedia", "https://www.wikipedia.org", 0xFF55585E.toInt()),
++        )
++
++        /** The one over the page of [view], if there is one. */
++        @JvmStatic
++        fun of(view: View): AngelStart? = view.rootView.findViewWithTag(TAG)
++
++        @JvmStatic
++        fun isShown(view: View) = of(view)?.visibility == View.VISIBLE
++
++        private fun file(context: Context, url: String): File? {
++            val host = Uri.parse(url).host?.removePrefix("www.") ?: return null
++            return File(context.filesDir, "angel-icons/${host.replace(Regex("[^A-Za-z0-9.-]"), "_")}.png")
++        }
++
++        internal fun icon(context: Context, url: String): Bitmap? =
++            file(context, url)?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
++
++        /** Keeps the icon of a site for its tile. The private tabs do not call this. */
++        @JvmStatic
++        fun keepIcon(context: Context, url: String?, icon: Bitmap) {
++            if (url == null || !AngelSafari.isOn(context)) return
++            val file = file(context, url) ?: return
++            if (file.exists() && file.lastModified() > System.currentTimeMillis() - 604_800_000) return
++            try {
++                file.parentFile?.mkdirs()
++                file.outputStream().use { icon.compress(Bitmap.CompressFormat.PNG, 100, it) }
++            } catch (_: java.io.IOException) {
++                // It is seen with its letter.
++            }
++        }
++
++        private fun prefs(context: Context) = context.getSharedPreferences("angel_reading", 0)
++
++        private fun reading(context: Context): List<Pair<String, String>> {
++            val all = JSONArray(prefs(context).getString("all", "[]"))
++            return List(all.length()) { all.getJSONObject(it) }.map { it.optString("t") to it.optString("u") }
++        }
++
++        private fun keep(context: Context, all: List<Pair<String, String>>) {
++            val text = JSONArray()
++            for ((title, url) in all) text.put(JSONObject().put("t", title).put("u", url))
++            prefs(context).edit().putString("all", text.toString()).apply()
++        }
++    }
++}
++
++/** The page that holds it, under the bar. */
++fun ViewGroup.addStart(start: AngelStart) = addView(start, 0, ViewGroup.LayoutParams(-1, -1))
+diff --git a/app/src/main/java/org/lineageos/jelly/ui/AngelWindows.kt b/app/src/main/java/org/lineageos/jelly/ui/AngelWindows.kt
+new file mode 100644
+index 0000000..1993763
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/jelly/ui/AngelWindows.kt
+@@ -0,0 +1,753 @@
++/*
++ * SPDX-FileCopyrightText: The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.jelly.ui
++
++import android.animation.ValueAnimator
++import android.app.Activity
++import android.app.ActivityManager
++import android.app.ActivityOptions
++import android.content.ClipData
++import android.content.ClipboardManager
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.BitmapFactory
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.Matrix
++import android.graphics.Outline
++import android.graphics.Paint
++import android.graphics.Rect
++import android.graphics.RectF
++import android.graphics.Typeface
++import android.graphics.drawable.ColorDrawable
++import android.graphics.drawable.GradientDrawable
++import android.net.Uri
++import android.os.Handler
++import android.os.Looper
++import android.text.TextUtils
++import android.view.Gravity
++import android.view.HapticFeedbackConstants
++import android.view.MotionEvent
++import android.view.PixelCopy
++import android.view.View
++import android.view.ViewConfiguration
++import android.view.ViewGroup
++import android.view.ViewOutlineProvider
++import android.view.animation.PathInterpolator
++import android.view.inputmethod.InputMethodManager
++import android.widget.EditText
++import android.widget.FrameLayout
++import android.widget.ImageView
++import android.widget.LinearLayout
++import android.widget.PopupWindow
++import android.widget.ScrollView
++import android.widget.TextView
++import androidx.core.graphics.PathParser
++import androidx.core.view.ViewCompat
++import androidx.core.view.WindowInsetsCompat
++import androidx.core.widget.doAfterTextChanged
++import org.lineageos.jelly.MainActivity
++import org.lineageos.jelly.R
++import org.lineageos.jelly.utils.TabUtils
++import java.io.File
++import java.util.concurrent.Executors
++import kotlin.math.abs
++import kotlin.math.max
++import kotlin.math.roundToInt
++
++/** All the tabs at once. Each one is a task of its own, and this is seen over the one that opens it. */
++class AngelWindows private constructor(
++    private val activity: Activity,
++    private val page: View,
++    private val mark: (List<Pair<String, String>>) -> Unit,
++) : FrameLayout(activity) {
++    /** What is known of a tab. Those that are private are never written. */
++    private class Tab(
++        val id: Int,
++        var title: String = "",
++        var url: String = "",
++        var hidden: Boolean = false,
++        var shot: Bitmap? = null,
++    )
++
++    private class Row(val name: String, val sign: String? = null, val count: Int = 0, val goes: Boolean = false, val checked: Boolean = false, val run: () -> Unit)
++
++    private enum class Order { NONE, TITLE, SITE }
++
++    private val unit = resources.displayMetrics.density
++    private val dark = AngelSafari.isNight(activity)
++    private val ink = if (dark) Color.WHITE else Color.BLACK
++    private val grey = if (dark) 0x99EBEBF5.toInt() else 0x993C3C43.toInt()
++    private val scroll = ScrollView(activity)
++    private val board = FrameLayout(activity)
++    private val empty = LinearLayout(activity)
++    private val field = EditText(activity)
++    private val plate = FrameLayout(activity)
++    private val drop = View(activity)
++    private val names = listOf(word(text(R.string.angel_tabs_private), 16f, 500), word("", 16f, 500))
++    private val find = Button(FIND)
++    private val sift = Button(LINES)
++    private val more = Button(MORE)
++    private val cross = Button(CROSS)
++    private val add = Button(PLUS)
++    private val done = Button(TICK, Color.WHITE, BLUE)
++    private val cover = ImageView(activity)
++    private val tiles = mutableMapOf<Int, View>()
++    private val gone = mutableSetOf<Int>()
++    private var hidden = false
++    private var site: String? = null
++    private var order = Order.NONE
++    private var bars = Rect()
++    private var leaving = false
++
++    private fun dp(value: Float) = (value * unit).roundToInt()
++
++    private fun text(id: Int, vararg of: Any) = context.getString(id, *of)
++
++    private fun word(text: String, size: Float, weight: Int = 400, color: Int = ink) = TextView(context).apply {
++        this.text = text
++        textSize = size
++        setTextColor(color)
++        typeface = Typeface.create(Typeface.DEFAULT, weight, false)
++        includeFontPadding = false
++        isSingleLine = true
++        ellipsize = TextUtils.TruncateAt.END
++        gravity = Gravity.CENTER
++    }
++
++    private fun glass(radius: Float, color: Int = if (dark) 0xE61F1F22.toInt() else 0xEBFAFAFC.toInt()) = GradientDrawable().apply {
++        setColor(color)
++        cornerRadius = radius * unit
++        setStroke(max(1, dp(0.6f)), if (dark) 0x33FFFFFF else 0x1A000000)
++    }
++
++    /** A drawing on a square of 24. */
++    private open inner class Sign(path: String, private val size: Float, private val color: Int = ink) : View(context) {
++        private val line = PathParser.createPathFromPathData(path)
++        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++            style = Paint.Style.STROKE
++            strokeWidth = 1.8f
++            strokeCap = Paint.Cap.ROUND
++            strokeJoin = Paint.Join.ROUND
++        }
++
++        override fun onDraw(canvas: Canvas) {
++            canvas.translate((width - size * unit) / 2, (height - size * unit) / 2)
++            canvas.scale(size * unit / 24, size * unit / 24)
++            paint.color = color
++            canvas.drawPath(line, paint)
++        }
++    }
++
++    private inner class Button(path: String, color: Int = ink, ground: Int? = null) : Sign(path, 23f, color) {
++        init {
++            background = if (ground == null) glass(22f) else GradientDrawable().apply {
++                shape = GradientDrawable.OVAL
++                setColor(ground)
++            }
++            isClickable = true
++        }
++
++        override fun drawableStateChanged() {
++            super.drawableStateChanged()
++            animate().scaleX(if (isPressed) 1.12f else 1f).scaleY(if (isPressed) 1.12f else 1f)
++                .setDuration(if (isPressed) 120 else 320)
++        }
++    }
++
++    init {
++        tag = TAG
++        translationZ = 40 * unit
++        outlineProvider = null
++        isClickable = true
++        setBackgroundColor(if (dark) 0xFF111113.toInt() else 0xFFE9E9F1.toInt())
++        scroll.isVerticalScrollBarEnabled = false
++        scroll.clipToPadding = false
++        scroll.addView(board, LayoutParams(-1, -2))
++        addView(scroll, LayoutParams(-1, -1))
++
++        empty.orientation = LinearLayout.VERTICAL
++        empty.gravity = Gravity.CENTER
++        empty.addView(word(text(R.string.angel_tabs_private_title), 22f, 700))
++        empty.addView(word(text(R.string.angel_tabs_private_text), 15f, 400, grey).apply {
++            isSingleLine = false
++            setLineSpacing(0f, 1.15f)
++        }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10f) })
++        empty.visibility = GONE
++        addView(empty, LayoutParams(dp(300f), -2, Gravity.CENTER))
++
++        val top = Gravity.TOP or Gravity.START
++        addView(find, LayoutParams(dp(44f), dp(44f), top))
++        addView(sift, LayoutParams(dp(44f), dp(44f), top))
++        addView(more, LayoutParams(dp(44f), dp(44f), Gravity.TOP or Gravity.END))
++        addView(cross, LayoutParams(dp(44f), dp(44f), Gravity.TOP or Gravity.END))
++        field.apply {
++            background = glass(22f)
++            hint = text(R.string.angel_tabs_search)
++            setHintTextColor(grey)
++            setTextColor(ink)
++            textSize = 17f
++            isSingleLine = true
++            setPadding(dp(18f), 0, dp(18f), 0)
++            visibility = GONE
++            doAfterTextChanged { fill() }
++        }
++        addView(field, LayoutParams(-1, dp(44f), Gravity.TOP))
++        cross.visibility = GONE
++
++        val low = Gravity.BOTTOM or Gravity.START
++        addView(add, LayoutParams(dp(44f), dp(44f), low))
++        addView(done, LayoutParams(dp(44f), dp(44f), Gravity.BOTTOM or Gravity.END))
++        plate.background = glass(22f, if (dark) 0xE6262629.toInt() else 0xE6DCDCE6.toInt())
++        drop.background = GradientDrawable().apply {
++            setColor(if (dark) 0xFF4A4A4E.toInt() else 0xFFF6F6FA.toInt())
++            cornerRadius = 19 * unit
++        }
++        plate.addView(drop, LayoutParams(0, -1).apply { setMargins(0, dp(3f), 0, dp(3f)) })
++        val both = LinearLayout(context)
++        names.forEachIndexed { i, one ->
++            one.setPadding(dp(15f), 0, dp(15f), 0)
++            both.addView(one, LinearLayout.LayoutParams(-2, -1))
++            one.setOnClickListener { turn(i == 0) }
++        }
++        plate.addView(both, LayoutParams(-2, -1).apply { setMargins(dp(3f), 0, dp(3f), 0) })
++        addView(plate, LayoutParams(-2, dp(44f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
++        cover.visibility = GONE
++        addView(cover, LayoutParams(0, 0))
++
++        find.contentDescription = text(R.string.angel_tabs_search)
++        sift.contentDescription = text(R.string.angel_tabs_filter)
++        more.contentDescription = text(R.string.angel_tabs_more)
++        cross.contentDescription = text(android.R.string.cancel)
++        add.contentDescription = text(R.string.angel_menu_tab)
++        done.contentDescription = text(R.string.angel_tabs_done)
++        find.setOnClickListener { search(true) }
++        cross.setOnClickListener { search(false) }
++        sift.setOnClickListener { filter() }
++        more.setOnClickListener { others() }
++        add.setOnClickListener {
++            TabUtils.openInNewTab(activity, null, hidden)
++            leave()
++        }
++        done.setOnClickListener {
++            val all = shown()
++            if (all.isEmpty() && !hidden) add.performClick()
++            else if (all.isNotEmpty()) go(all.firstOrNull { it.id == activity.taskId } ?: all.last())
++        }
++        done.setOnLongClickListener {
++            it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
++            val all = shown()
++            list(done, null, listOf(Row(text(R.string.angel_tabs_close, all.size), CROSS) { all.forEach { one -> toss(one.id) } }), true)
++            true
++        }
++        ViewCompat.setOnApplyWindowInsetsListener(this) { _, all ->
++            val edges = all.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
++            bars = Rect(edges.left, edges.top, edges.right, edges.bottom)
++            settle()
++            all
++        }
++    }
++
++    /** Everything goes where the bars of the system leave it. */
++    private fun settle() {
++        fun put(view: View, start: Float, end: Float, top: Float, bottom: Float) {
++            view.layoutParams = (view.layoutParams as LayoutParams).apply {
++                setMargins(dp(start), if (top < 0) 0 else bars.top + dp(top), dp(end), if (bottom < 0) 0 else dp(bottom))
++            }
++        }
++        put(find, 22f, 0f, 6f, -1f)
++        put(sift, 74f, 0f, 6f, -1f)
++        put(more, 0f, 22f, 6f, -1f)
++        put(cross, 0f, 22f, 6f, -1f)
++        put(field, 22f, 74f, 6f, -1f)
++        put(add, 28f, 0f, -1f, 28f)
++        put(done, 0f, 28f, -1f, 28f)
++        put(plate, 0f, 0f, -1f, 28f)
++        scroll.setPadding(0, bars.top + dp(66f), 0, dp(100f))
++    }
++
++    // What there is.
++
++    private fun all(): List<Tab> {
++        val from = activity.getSystemService(ActivityManager::class.java)
++        return from.appTasks.mapNotNull { task ->
++            val info = try { task.taskInfo } catch (_: RuntimeException) { return@mapNotNull null }
++            if (info.baseIntent.component?.className != MainActivity::class.java.name || info.taskId in gone) return@mapNotNull null
++            tab(context, info.taskId).also {
++                if (it.title.isEmpty()) it.title = info.taskDescription?.label.orEmpty()
++            }
++        }.sortedBy { it.id }
++    }
++
++    private fun name(of: Tab) = of.title.ifEmpty { of.url.ifEmpty { text(R.string.angel_start) } }
++
++    private fun host(of: Tab) = Uri.parse(of.url).host?.removePrefix("www.").orEmpty()
++
++    private fun shown(): List<Tab> {
++        val said = field.text.toString().trim()
++        return all().filter { it.hidden == hidden && (site == null || host(it) == site) }
++            .filter { said.isEmpty() || name(it).contains(said, true) || it.url.contains(said, true) }
++            .let { found ->
++                when (order) {
++                    Order.NONE -> found
++                    Order.TITLE -> found.sortedBy { name(it).lowercase() }
++                    Order.SITE -> found.sortedBy { host(it) }
++                }
++            }
++    }
++
++    private fun wide() = (resources.displayMetrics.widthPixels - dp(24f) * 2 - dp(16f)) / 2
++
++    private fun tall() = (wide() * 1.385f).roundToInt()
++
++    private fun place(i: Int) = dp(24f) + i % 2 * (wide() + dp(16f)) to i / 2 * (tall() + dp(48f))
++
++    /** Those that stay go to their new place, and the rest come and go. */
++    private fun fill(moves: Boolean = true) {
++        val now = shown()
++        val many = all().count { !it.hidden }
++        names[1].text = resources.getQuantityString(R.plurals.angel_tabs_count, many, many)
++        names[1].post { slide(false) }
++        for (id in tiles.keys - now.map { it.id }.toSet()) tiles.remove(id)?.let { old ->
++            old.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(if (moves) 200 else 0).withEndAction { board.removeView(old) }
++        }
++        now.forEachIndexed { i, one ->
++            val (x, y) = place(i)
++            val known = tiles[one.id]
++            val tile = known ?: tile(one).also {
++                tiles[one.id] = it
++                board.addView(it, LayoutParams(wide(), tall() + dp(40f)))
++            }
++            if (known != null && moves) {
++                tile.animate().translationX(x.toFloat()).translationY(y.toFloat()).alpha(1f).setDuration(420).interpolator = SPRING
++            } else {
++                tile.translationX = x.toFloat()
++                tile.translationY = y.toFloat()
++            }
++        }
++        board.minimumHeight = (now.size + 1) / 2 * (tall() + dp(48f))
++        empty.visibility = if (now.isEmpty() && hidden) VISIBLE else GONE
++        done.alpha = if (now.isEmpty() && hidden) 0.4f else 1f
++    }
++
++    private fun tile(of: Tab): View {
++        val all = FrameLayout(context)
++        val shot = ImageView(context).apply {
++            scaleType = ImageView.ScaleType.MATRIX
++            setBackgroundColor(if (dark) 0xFF1C1C1E.toInt() else Color.WHITE)
++            of.shot?.let {
++                setImageBitmap(it)
++                imageMatrix = Matrix().apply { setScale(wide() / it.width.toFloat(), wide() / it.width.toFloat()) }
++            }
++            clipToOutline = true
++            outlineProvider = round(14f)
++        }
++        all.addView(shot, LayoutParams(-1, tall()))
++        all.addView(LinearLayout(context).apply {
++            gravity = Gravity.CENTER
++            AngelStart.icon(context, of.url)?.let {
++                addView(ImageView(context).apply {
++                    setImageBitmap(it)
++                    clipToOutline = true
++                    outlineProvider = round(3f)
++                }, LinearLayout.LayoutParams(dp(14f), dp(14f)).apply { marginEnd = dp(6f) })
++            }
++            if (of.url.isEmpty()) addView(Sign("M3,3h3v3h-3zM10,3h3v3h-3zM18,3h3v3h-3zM3,10h3v3h-3zM10,10h3v3h-3zM18,10h3v3h-3zM3,18h3v3h-3zM10,18h3v3h-3zM18,18h3v3h-3z", 13f), LinearLayout.LayoutParams(dp(14f), dp(14f)).apply { marginEnd = dp(5f) })
++            addView(word(name(of), 13f, 500), LinearLayout.LayoutParams(-2, -2))
++        }, LayoutParams(-1, dp(16f), Gravity.TOP).apply { topMargin = tall() + dp(8f) })
++        val close = Sign("M6.5,6.5L17.5,17.5M17.5,6.5L6.5,17.5", 14f)
++        close.background = GradientDrawable().apply {
++            shape = GradientDrawable.OVAL
++            setColor(if (dark) 0xCC48484C.toInt() else 0xD9EDEDF2.toInt())
++        }
++        close.contentDescription = text(R.string.angel_tabs_close_one)
++        val room = FrameLayout(context)
++        room.addView(close, LayoutParams(dp(22f), dp(22f), Gravity.CENTER))
++        room.setOnClickListener { toss(of.id) }
++        all.addView(room, LayoutParams(dp(40f), dp(40f), Gravity.TOP or Gravity.END))
++        all.contentDescription = name(of)
++        all.setOnClickListener { go(of) }
++        all.setOnTouchListener(Away(of.id))
++        return all
++    }
++
++    /** To the left a tile is thrown away. */
++    private inner class Away(private val id: Int) : OnTouchListener {
++        private val slop = ViewConfiguration.get(context).scaledTouchSlop
++        private var x = 0f
++        private var from = 0f
++        private var moves = false
++
++        @android.annotation.SuppressLint("ClickableViewAccessibility")
++        override fun onTouch(view: View, event: MotionEvent): Boolean {
++            when (event.actionMasked) {
++                MotionEvent.ACTION_DOWN -> {
++                    x = event.rawX
++                    from = view.translationX
++                    moves = false
++                }
++                MotionEvent.ACTION_MOVE -> {
++                    val by = event.rawX - x
++                    if (!moves && by < -slop) {
++                        moves = true
++                        scroll.requestDisallowInterceptTouchEvent(true)
++                        view.isPressed = false
++                        view.cancelLongPress()
++                    }
++                    if (moves) {
++                        view.translationX = from + if (by < 0) by else by / 4
++                        view.alpha = 1 - (abs(by) / view.width / 1.6f).coerceIn(0f, 0.7f)
++                    }
++                }
++                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (moves) {
++                    if (event.actionMasked == MotionEvent.ACTION_UP && x - event.rawX > view.width * 0.4f) {
++                        tiles.remove(id)
++                        view.animate().translationX(-view.width.toFloat()).alpha(0f).setDuration(180)
++                            .withEndAction { board.removeView(view) }
++                        toss(id)
++                    } else {
++                        view.animate().translationX(from).alpha(1f).setDuration(380).interpolator = SPRING
++                    }
++                }
++            }
++            return moves
++        }
++    }
++
++    private fun round(radius: Float) = object : ViewOutlineProvider() {
++        override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, radius * unit)
++    }
++
++    // What is done with them.
++
++    /** The one below cannot go until there is another one to see. */
++    private fun toss(id: Int) {
++        gone += id
++        if (id != activity.taskId) finish(id)
++        forget(context, id)
++        fill()
++        if (!hidden && all().none { !it.hidden }) names[1].postDelayed({ if (isAttachedToWindow && !hidden && shown().isEmpty()) add.performClick() }, 260)
++    }
++
++    private fun finish(id: Int) = activity.getSystemService(ActivityManager::class.java).appTasks
++        .firstOrNull { try { it.taskInfo.taskId == id } catch (_: RuntimeException) { false } }?.finishAndRemoveTask()
++
++    private fun turn(toHidden: Boolean) {
++        if (hidden == toHidden) return
++        hidden = toHidden
++        site = null
++        slide(true)
++        board.animate().alpha(0f).setDuration(110).withEndAction {
++            tiles.clear()
++            board.removeAllViews()
++            fill(false)
++            board.animate().alpha(1f).setDuration(160)
++        }
++    }
++
++    private fun slide(moves: Boolean) {
++        val to = names[if (hidden) 0 else 1]
++        if (to.width == 0) return
++        drop.layoutParams = drop.layoutParams.apply { width = to.width }
++        val x = to.left + dp(3f).toFloat()
++        if (moves) drop.animate().translationX(x).setDuration(420).interpolator = SPRING else drop.translationX = x
++        names.forEach { it.setTextColor(if (it === to) ink else grey) }
++    }
++
++    private fun search(on: Boolean) {
++        field.visibility = if (on) VISIBLE else GONE
++        cross.visibility = field.visibility
++        for (one in listOf(find, sift, more, add, plate, done)) one.visibility = if (on) GONE else VISIBLE
++        val keys = context.getSystemService(InputMethodManager::class.java)
++        if (on) {
++            field.requestFocus()
++            keys.showSoftInput(field, 0)
++        } else {
++            keys.hideSoftInputFromWindow(windowToken, 0)
++            field.setText("")
++            field.clearFocus()
++        }
++    }
++
++    private fun filter() {
++        val sites = all().filter { it.hidden == hidden }.map { host(it) }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount()
++        list(sift, text(R.string.angel_tabs_filter), sites.entries.sortedByDescending { it.value }.take(8).map { (name, many) ->
++            Row(name, count = many, checked = site == name) {
++                site = if (site == name) null else name
++                fill()
++            }
++        })
++    }
++
++    private fun others() {
++        val all = shown()
++        val pages = all.filter { it.url.startsWith("http") }
++        list(more, null, listOf(
++            Row(text(R.string.angel_tabs_order), ORDER, goes = true) {
++                list(more, text(R.string.angel_tabs_order), listOf(Order.TITLE to R.string.angel_tabs_title, Order.SITE to R.string.angel_tabs_site).map { (one, name) ->
++                    Row(text(name), checked = order == one) {
++                        order = if (order == one) Order.NONE else one
++                        fill()
++                    }
++                })
++            },
++            Row(resources.getQuantityString(R.plurals.angel_tabs_copy, pages.size, pages.size), LINK) {
++                context.getSystemService(ClipboardManager::class.java)
++                    .setPrimaryClip(ClipData.newPlainText(null, pages.joinToString("\n") { it.url }))
++            },
++            Row(resources.getQuantityString(R.plurals.angel_tabs_mark, pages.size, pages.size), BOOK) { mark(pages.map { name(it) to it.url }) },
++        ))
++    }
++
++    /** A list that comes out of a button. */
++    private fun list(from: View, title: String?, rows: List<Row>, up: Boolean = false) {
++        val column = LinearLayout(context).apply {
++            orientation = LinearLayout.VERTICAL
++            setPadding(0, dp(10f), 0, dp(10f))
++            background = glass(30f, if (dark) 0xF52A2A2D.toInt() else 0xF5FAFAFC.toInt())
++        }
++        val window = PopupWindow(column, dp(262f), ViewGroup.LayoutParams.WRAP_CONTENT, true)
++        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
++        window.elevation = 12 * unit
++        if (title != null) column.addView(word(title, 13f, 500, grey).apply {
++            gravity = Gravity.CENTER_VERTICAL
++            setPadding(dp(22f), 0, dp(22f), 0)
++        }, LinearLayout.LayoutParams(-1, dp(32f)))
++        val checks = rows.any { it.checked }
++        for (one in rows) column.addView(LinearLayout(context).apply {
++            gravity = Gravity.CENTER_VERTICAL
++            setPadding(dp(20f), 0, dp(20f), 0)
++            if (checks) addView(if (one.checked) Sign(TICK, 18f) else View(context), LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { marginEnd = dp(9f) })
++            if (one.sign != null) addView(Sign(one.sign, 22f), LinearLayout.LayoutParams(dp(24f), dp(24f)).apply { marginEnd = dp(12f) })
++            addView(word(one.name, 17f).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f))
++            if (one.count > 0) addView(word("${one.count}", 17f, 400, grey))
++            if (one.goes) addView(Sign("M9.5,6L15.5,12L9.5,18", 17f), LinearLayout.LayoutParams(dp(17f), dp(17f)))
++            setOnClickListener {
++                window.dismiss()
++                one.run()
++            }
++        }, LinearLayout.LayoutParams(-1, dp(44f)))
++        val at = IntArray(2)
++        from.getLocationInWindow(at)
++        val high = dp(20f + rows.size * 44 + if (title != null) 32 else 0)
++        val left = at[0].coerceIn(dp(10f), width - dp(272f))
++        window.showAtLocation(this, Gravity.TOP or Gravity.START, left, if (up) at[1] - high - dp(8f) else at[1])
++        column.pivotX = (at[0] + from.width / 2f - left)
++        column.pivotY = if (up) high.toFloat() else dp(20f).toFloat()
++        column.scaleX = 0.25f
++        column.scaleY = 0.25f
++        column.alpha = 0f
++        column.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(430).interpolator = SPRING
++    }
++
++    // How it comes and goes.
++
++    /** The page goes to its tile. */
++    private fun arrive(shot: Bitmap?) {
++        fill(false)
++        val i = shown().indexOfFirst { it.id == activity.taskId }
++        scroll.post {
++            val (_, y) = place(max(i, 0))
++            scroll.scrollTo(0, max(0, y - (scroll.height - tall()) / 2))
++            fly(tiles[activity.taskId], shot, false) {}
++        }
++    }
++
++    private fun fly(tile: View?, shot: Bitmap?, opens: Boolean, then: () -> Unit) {
++        if (tile == null || shot == null) {
++            if (opens) then() else {
++                alpha = 0f
++                animate().alpha(1f).setDuration(200)
++            }
++            return
++        }
++        val at = IntArray(2)
++        val own = IntArray(2)
++        getLocationInWindow(own)
++        tile.getLocationInWindow(at)
++        val small = RectF((at[0] - own[0]).toFloat(), (at[1] - own[1]).toFloat(), (at[0] - own[0] + wide()).toFloat(), (at[1] - own[1] + tall()).toFloat())
++        page.getLocationInWindow(at)
++        val big = RectF((at[0] - own[0]).toFloat(), (at[1] - own[1]).toFloat(), (at[0] - own[0] + page.width).toFloat(), (at[1] - own[1] + page.height).toFloat())
++        val pieces = listOf(scroll, find, sift, more, add, plate, done)
++        val shape = Rect()
++        var radius = 0f
++        cover.setImageBitmap(shot)
++        cover.scaleType = ImageView.ScaleType.MATRIX
++        cover.visibility = VISIBLE
++        cover.layoutParams = LayoutParams(big.width().roundToInt(), big.height().roundToInt())
++        cover.pivotX = 0f
++        cover.pivotY = 0f
++        cover.imageMatrix = Matrix().apply { setScale(big.width() / shot.width, big.width() / shot.width) }
++        cover.clipToOutline = true
++        cover.outlineProvider = object : ViewOutlineProvider() {
++            override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(shape, radius)
++        }
++        tile.visibility = INVISIBLE
++        fun step(run: Float) {
++            // 0 is the page, and 1 the tile.
++            val wide = big.width() + (small.width() - big.width()) * run
++            val tall = big.height() + (small.height() - big.height()) * run
++            val scale = wide / big.width()
++            cover.scaleX = scale
++            cover.scaleY = scale
++            cover.translationX = big.left + (small.left - big.left) * run
++            cover.translationY = big.top + (small.top - big.top) * run
++            shape.set(0, 0, big.width().roundToInt(), (tall / scale).roundToInt())
++            radius = 14 * unit * run.coerceIn(0f, 1f) / scale
++            cover.invalidateOutline()
++            for (one in pieces) one.alpha = run.coerceIn(0f, 1f)
++        }
++        step(if (opens) 1f else 0f)
++        ValueAnimator.ofFloat(0f, 1f).apply {
++            duration = 460
++            interpolator = null
++            addUpdateListener {
++                val t = it.animatedFraction
++                // It arrives without going over.
++                val run = 1 - (1 + 9 * t) * kotlin.math.exp(-9 * t)
++                step(if (opens) 1 - run else run)
++            }
++            addListener(object : android.animation.AnimatorListenerAdapter() {
++                override fun onAnimationEnd(animation: android.animation.Animator) {
++                    if (!opens) {
++                        cover.visibility = GONE
++                        tile.visibility = VISIBLE
++                    }
++                    then()
++                }
++            })
++            start()
++        }
++    }
++
++    /** The tile grows until it is the page. */
++    private fun go(to: Tab) {
++        if (leaving) return
++        leaving = true
++        fly(tiles[to.id], to.shot, true) {
++            if (to.id != activity.taskId) {
++                try {
++                    val from = activity.getSystemService(ActivityManager::class.java)
++                    val task = from.appTasks.firstOrNull { it.taskInfo.taskId == to.id }
++                    // One that was let go of has to be made again, and only the task itself does it.
++                    if (task != null && !task.taskInfo.isRunning) task.moveToFront()
++                    else from.moveTaskToFront(to.id, 0, ActivityOptions.makeCustomAnimation(activity, 0, 0).toBundle())
++                } catch (_: RuntimeException) {
++                    leaving = false
++                }
++                leave()
++            } else {
++                (parent as? ViewGroup)?.removeView(this)
++            }
++        }
++    }
++
++    /** It stays until what comes has covered it. */
++    private fun leave() {
++        postDelayed({ end() }, 500)
++    }
++
++    private fun end() {
++        (parent as? ViewGroup)?.removeView(this)
++        if (activity.taskId in gone) activity.finishAndRemoveTask()
++    }
++
++    companion object {
++        private const val TAG = "angel_windows"
++        private const val BLUE = 0xFF0A84FF.toInt()
++        private const val FIND = "M10.5,4A6.5,6.5 0,1 1,10.5 17A6.5,6.5 0,1 1,10.5 4ZM15.3,15.3L20,20"
++        private const val LINES = "M4,7H20M6.8,12H17.2M9.6,17H14.4"
++        private const val MORE = "M5.5,11.9V12.1M12,11.9V12.1M18.5,11.9V12.1"
++        private const val CROSS = "M6,6L18,18M18,6L6,18"
++        private const val PLUS = "M12,4.5V19.5M4.5,12H19.5"
++        private const val TICK = "M4.8,12.8L9.8,17.8L19.4,6.4"
++        private const val ORDER = "M8,19V5M4.5,8.5L8,5L11.5,8.5M16,5V19M12.5,15.5L16,19L19.5,15.5"
++        private const val LINK = "M10,14A4,4 0,0 0,15.7 14L18.8,10.9A4,4 0,0 0,13.1 5.2L11.6,6.7M14,10A4,4 0,0 0,8.3 10L5.2,13.1A4,4 0,0 0,10.9 18.8L12.4,17.3"
++        private const val BOOK = "M12,6.5C10,5 7,4.6 3.8,5V18.4C7,18 10,18.4 12,20C14,18.4 17,18 20.2,18.4V5C17,4.6 14,5 12,6.5ZM12,6.5V20"
++        private val SPRING = PathInterpolator(0.25f, 1.15f, 0.35f, 1f)
++        private val known = mutableMapOf<Int, Tab>()
++        private val worker by lazy { Executors.newSingleThreadExecutor() }
++
++        private fun prefs(context: Context) = context.getSharedPreferences("angel_windows", 0)
++
++        private fun file(context: Context, id: Int) = File(context.cacheDir, "angel_windows/$id.webp")
++
++        private fun tab(context: Context, id: Int) = known.getOrPut(id) {
++            Tab(id).apply {
++                prefs(context).getString("$id", null)?.split("\n", limit = 2)?.let {
++                    url = it[0]
++                    title = it.getOrElse(1) { "" }
++                    shot = file(context, id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
++                }
++            }
++        }
++
++        private fun forget(context: Context, id: Int) {
++            known.remove(id)
++            prefs(context).edit().remove("$id").apply()
++            val old = file(context.applicationContext, id)
++            worker.execute { old.delete() }
++        }
++
++        /** Takes a picture of the page, and tells it when it is ready. */
++        fun keep(activity: Activity, page: View, title: String?, url: String?, hidden: Boolean, then: (Bitmap?) -> Unit = {}) {
++            if (!AngelSafari.isOn(activity) || of(activity) != null || activity.isFinishing || page.width == 0 || !page.isAttachedToWindow) return then(null)
++            val one = tab(activity, activity.taskId)
++            one.title = title.orEmpty()
++            one.url = url.orEmpty()
++            one.hidden = hidden
++            val app = activity.applicationContext
++            if (!hidden) prefs(app).edit().putString("${one.id}", "${one.url}\n${one.title}").apply()
++            val at = IntArray(2)
++            page.getLocationInWindow(at)
++            val shot = Bitmap.createBitmap(page.width / 2, page.height / 2, Bitmap.Config.ARGB_8888)
++            try {
++                PixelCopy.request(activity.window, Rect(at[0], at[1], at[0] + page.width, at[1] + page.height), shot, { how ->
++                    if (how != PixelCopy.SUCCESS) return@request then(null)
++                    one.shot = shot
++                    then(shot)
++                    if (!hidden) worker.execute {
++                        try {
++                            val file = file(app, one.id)
++                            file.parentFile?.mkdirs()
++                            file.outputStream().use { shot.compress(Bitmap.CompressFormat.WEBP_LOSSY, 80, it) }
++                        } catch (_: java.io.IOException) {
++                            // It is seen without its picture.
++                        }
++                    }
++                }, Handler(Looper.getMainLooper()))
++            } catch (_: IllegalArgumentException) {
++                then(null)
++            }
++        }
++
++        fun of(activity: Activity): AngelWindows? = activity.window.decorView.findViewWithTag(TAG)
++
++        fun open(activity: Activity, page: View, title: String?, url: String?, hidden: Boolean, mark: (List<Pair<String, String>>) -> Unit) {
++            if (of(activity) != null) return
++            keep(activity, page, title, url, hidden) { shot ->
++                if (of(activity) != null || activity.isFinishing) return@keep
++                val all = AngelWindows(activity, page, mark)
++                all.hidden = hidden
++                (activity.window.decorView as ViewGroup).addView(all, LayoutParams(-1, -1))
++                ViewCompat.requestApplyInsets(all)
++                all.arrive(shot)
++            }
++        }
++
++        /** Whether there was something to close. */
++        fun close(activity: Activity): Boolean {
++            val all = of(activity) ?: return false
++            if (all.field.visibility == VISIBLE) all.search(false) else all.done.performClick()
++            return true
++        }
++
++        /** Out of sight, nothing is left half done. */
++        fun stop(activity: Activity) {
++            of(activity)?.takeIf { activity.taskId in it.gone }?.end()
++        }
++    }
++}
 diff --git a/app/src/main/java/org/lineageos/jelly/ui/MenuDialog.kt b/app/src/main/java/org/lineageos/jelly/ui/MenuDialog.kt
-index 9b9aa36..5f38d9f 100644
+index 9b9aa36..fa26a75 100644
 --- a/app/src/main/java/org/lineageos/jelly/ui/MenuDialog.kt
 +++ b/app/src/main/java/org/lineageos/jelly/ui/MenuDialog.kt
-@@ -91,6 +91,7 @@ class MenuDialog(
+@@ -117,7 +117,12 @@ class MenuDialog(
      }
  
-     init {
+     fun showAsDropdownMenu(anchor: View, isReachMode: Boolean = false) {
+-        val xOffset = anchor.width - view.measuredWidth
 +        AngelSafari.menu(view)
-         backButton.setOnClickListener { triggerOption(Option.BACK) }
-         forwardButton.setOnClickListener { triggerOption(Option.FORWARD) }
-         refreshButton.setOnClickListener { triggerOption(Option.REFRESH) }
++        val xOffset = if (AngelSafari.isOn(view.context)) {
++            (77 * view.resources.displayMetrics.density).toInt()
++        } else {
++            anchor.width - view.measuredWidth
++        }
+         val yOffset = if (isReachMode) {
+             -(anchor.height + view.measuredHeight)
+         } else {
 diff --git a/app/src/main/java/org/lineageos/jelly/ui/UrlBarLayout.kt b/app/src/main/java/org/lineageos/jelly/ui/UrlBarLayout.kt
 index 9cc8982..a571ecb 100644
 --- a/app/src/main/java/org/lineageos/jelly/ui/UrlBarLayout.kt
@@ -936,18 +2601,19 @@ index 9cc8982..a571ecb 100644
              UiUtils.showKeyboard(requireActivity().window, view)
          } else {
 diff --git a/app/src/main/java/org/lineageos/jelly/webview/WebClient.kt b/app/src/main/java/org/lineageos/jelly/webview/WebClient.kt
-index 21dc229..32c7238 100644
+index 21dc229..9b0f712 100644
 --- a/app/src/main/java/org/lineageos/jelly/webview/WebClient.kt
 +++ b/app/src/main/java/org/lineageos/jelly/webview/WebClient.kt
-@@ -35,6 +35,7 @@ import org.lineageos.jelly.js.JsManifest
+@@ -35,6 +35,8 @@ import org.lineageos.jelly.js.JsManifest
  import org.lineageos.jelly.js.JsMediaSession
  import org.lineageos.jelly.js.JsShare
  import org.lineageos.jelly.js.JsSyncUrl
 +import org.lineageos.jelly.ui.AngelSafari
++import org.lineageos.jelly.ui.AngelStart
  import org.lineageos.jelly.ui.UrlBarLayout
  import org.lineageos.jelly.utils.AssetLoader
  import org.lineageos.jelly.utils.IntentUtils
-@@ -57,6 +58,22 @@ internal class WebClient(
+@@ -57,7 +59,24 @@ internal class WebClient(
          }
      }
  
@@ -968,9 +2634,11 @@ index 21dc229..32c7238 100644
 +    }
 +
      override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
++        AngelStart.of(view)?.close()
          super.onPageStarted(view, url, favicon)
          urlBarLayout.onPageLoadStarted(url)
-@@ -68,6 +85,8 @@ internal class WebClient(
+         if (view.settings.javaScriptEnabled) {
+@@ -68,6 +87,8 @@ internal class WebClient(
      override fun onPageFinished(view: WebView, url: String) {
          super.onPageFinished(view, url)
          urlBarLayout.onPageLoadFinished(view.certificate)
@@ -979,12 +2647,35 @@ index 21dc229..32c7238 100644
          if (view.settings.javaScriptEnabled) {
              view.evaluateJavascript(JsSyncUrl.SCRIPT, null)
              view.evaluateJavascript(JsManifest.SCRIPT, null)
+diff --git a/app/src/main/res/drawable/angel_ic_desktop.xml b/app/src/main/res/drawable/angel_ic_desktop.xml
+new file mode 100644
+index 0000000..2d9ef3b
+--- /dev/null
++++ b/app/src/main/res/drawable/angel_ic_desktop.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:strokeWidth="1.7"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round"
++        android:pathData="M4.5,4.5h15a2,2 0,0 1,2 2v8a2,2 0,0 1,-2 2h-15a2,2 0,0 1,-2 -2v-8a2,2 0,0 1,2 -2zM10,16.5v3.3M14,16.5v3.3M8,20h8" />
++</vector>
 diff --git a/app/src/main/res/values-es/angel_strings.xml b/app/src/main/res/values-es/angel_strings.xml
 new file mode 100644
-index 0000000..d57aa65
+index 0000000..47570e7
 --- /dev/null
 +++ b/app/src/main/res/values-es/angel_strings.xml
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,59 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: 2026 The Angel OS Project
@@ -995,13 +2686,61 @@ index 0000000..d57aa65
 +    <string name="angel_failed_offline">El navegador no puede abrir la página porque el teléfono no está conectado a internet.</string>
 +    <string name="angel_failed_quiet">El navegador no puede abrir la página porque el servidor ha dejado de responder.</string>
 +    <string name="angel_failed_other">El navegador no puede abrir la página.</string>
++    <string name="angel_tabs_all">Pestañas</string>
++    <string name="angel_tabs_private">Privado</string>
++    <string name="angel_tabs_private_title">Navegación privada</string>
++    <string name="angel_tabs_private_text">El navegador no recordará las páginas que visites ni tu historial de búsqueda cuando cierres una pestaña en Navegación privada.</string>
++    <string name="angel_tabs_search">Buscar pestañas</string>
++    <string name="angel_tabs_filter">Filtrar por</string>
++    <string name="angel_tabs_more">Más</string>
++    <string name="angel_tabs_done">OK</string>
++    <string name="angel_tabs_close">Cerrar las %1$d pestañas</string>
++    <string name="angel_tabs_close_one">Cerrar pestaña</string>
++    <string name="angel_tabs_order">Ordenar pestañas por</string>
++    <string name="angel_tabs_title">Título</string>
++    <string name="angel_tabs_site">Sitio web</string>
++    <string name="angel_menu_share">Compartir</string>
++    <string name="angel_menu_mark">Añadir marcador</string>
++    <string name="angel_menu_home">Añadir a pantalla de inicio</string>
++    <string name="angel_menu_tab">Nueva pestaña</string>
++    <string name="angel_menu_private">Nueva pestaña privada</string>
++    <string name="angel_menu_marks">Marcadores</string>
++    <string name="angel_menu_find">Buscar en la página</string>
++    <string name="angel_desktop_site">Solicitar versión de escritorio</string>
++    <string name="angel_mobile_site">Solicitar versión móvil</string>
++    <string name="angel_address">Buscar o introducir sitio</string>
++    <string name="angel_start">Página de inicio</string>
++    <string name="angel_favorites">Favoritos</string>
++    <string name="angel_often">Visitados frecuentemente</string>
++    <string name="angel_bookmarks">Marcadores</string>
++    <string name="angel_reading">Lista de lectura</string>
++    <string name="angel_history">Historial</string>
++    <string name="angel_reading_add">Añadir esta página</string>
++    <string name="angel_no_bookmarks">Sin marcadores</string>
++    <string name="angel_no_reading">La lista está vacía</string>
++    <string name="angel_no_history">Sin historial</string>
++    <plurals name="angel_tabs_count">
++        <item quantity="one">%d pestaña</item>
++        <item quantity="many">%d pestañas</item>
++        <item quantity="other">%d pestañas</item>
++    </plurals>
++    <plurals name="angel_tabs_copy">
++        <item quantity="one">Copiar enlace</item>
++        <item quantity="many">Copiar %d enlaces</item>
++        <item quantity="other">Copiar %d enlaces</item>
++    </plurals>
++    <plurals name="angel_tabs_mark">
++        <item quantity="one">Añadir marcador</item>
++        <item quantity="many">Añadir marcadores de %d pestañas</item>
++        <item quantity="other">Añadir marcadores de %d pestañas</item>
++    </plurals>
 +</resources>
 diff --git a/app/src/main/res/values/angel_strings.xml b/app/src/main/res/values/angel_strings.xml
 new file mode 100644
-index 0000000..becad42
+index 0000000..3987858
 --- /dev/null
 +++ b/app/src/main/res/values/angel_strings.xml
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,56 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: 2026 The Angel OS Project
@@ -1012,4 +2751,49 @@ index 0000000..becad42
 +    <string name="angel_failed_offline">The browser can’t open the page because your phone isn’t connected to the internet.</string>
 +    <string name="angel_failed_quiet">The browser can’t open the page because the server stopped responding.</string>
 +    <string name="angel_failed_other">The browser can’t open the page.</string>
++    <string name="angel_tabs_all">Tabs</string>
++    <string name="angel_tabs_private">Private</string>
++    <string name="angel_tabs_private_title">Private Browsing</string>
++    <string name="angel_tabs_private_text">The browser won’t remember the pages you visit or your search history after you close a tab in Private Browsing.</string>
++    <string name="angel_tabs_search">Search Tabs</string>
++    <string name="angel_tabs_filter">Filter By</string>
++    <string name="angel_tabs_more">More</string>
++    <string name="angel_tabs_done">Done</string>
++    <string name="angel_tabs_close">Close All %1$d Tabs</string>
++    <string name="angel_tabs_close_one">Close Tab</string>
++    <string name="angel_tabs_order">Arrange Tabs By</string>
++    <string name="angel_tabs_title">Title</string>
++    <string name="angel_tabs_site">Website</string>
++    <string name="angel_menu_share">Share</string>
++    <string name="angel_menu_mark">Add Bookmark</string>
++    <string name="angel_menu_home">Add to Home Screen</string>
++    <string name="angel_menu_tab">New Tab</string>
++    <string name="angel_menu_private">New Private Tab</string>
++    <string name="angel_menu_marks">Bookmarks</string>
++    <string name="angel_menu_find">Find on Page</string>
++    <string name="angel_desktop_site">Request Desktop Website</string>
++    <string name="angel_mobile_site">Request Mobile Website</string>
++    <string name="angel_address">Search or enter website</string>
++    <string name="angel_start">Start Page</string>
++    <string name="angel_favorites">Favorites</string>
++    <string name="angel_often">Frequently Visited</string>
++    <string name="angel_bookmarks">Bookmarks</string>
++    <string name="angel_reading">Reading List</string>
++    <string name="angel_history">History</string>
++    <string name="angel_reading_add">Add This Page</string>
++    <string name="angel_no_bookmarks">No Bookmarks</string>
++    <string name="angel_no_reading">No Reading List Items</string>
++    <string name="angel_no_history">No History</string>
++    <plurals name="angel_tabs_count">
++        <item quantity="one">%d Tab</item>
++        <item quantity="other">%d Tabs</item>
++    </plurals>
++    <plurals name="angel_tabs_copy">
++        <item quantity="one">Copy Link</item>
++        <item quantity="other">Copy %d Links</item>
++    </plurals>
++    <plurals name="angel_tabs_mark">
++        <item quantity="one">Add Bookmark</item>
++        <item quantity="other">Add Bookmarks for %d Tabs</item>
++    </plurals>
 +</resources>

@@ -675,7 +675,7 @@ index 3fda3ef..4181b01 100644
          appearsInAlbumsRecyclerView.adapter = appearsInAlbumsAdapter
          appearsInPlaylistsRecyclerView.adapter = appearsInPlaylistsAdapter
 diff --git a/app/src/main/java/org/lineageos/twelve/fragments/LibraryFragment.kt b/app/src/main/java/org/lineageos/twelve/fragments/LibraryFragment.kt
-index bda970e..179861b 100644
+index bda970e..e67ec36 100644
 --- a/app/src/main/java/org/lineageos/twelve/fragments/LibraryFragment.kt
 +++ b/app/src/main/java/org/lineageos/twelve/fragments/LibraryFragment.kt
 @@ -7,6 +7,7 @@ package org.lineageos.twelve.fragments
@@ -686,15 +686,40 @@ index bda970e..179861b 100644
  import androidx.annotation.StringRes
  import androidx.fragment.app.Fragment
  import androidx.viewpager2.adapter.FragmentStateAdapter
-@@ -15,6 +16,7 @@ import com.google.android.material.tabs.TabLayout
+@@ -15,6 +16,10 @@ import com.google.android.material.tabs.TabLayout
  import com.google.android.material.tabs.TabLayoutMediator
  import org.lineageos.twelve.R
  import org.lineageos.twelve.ext.getViewProperty
 +import org.lineageos.twelve.ui.AngelPlayer
++import org.lineageos.twelve.ui.AngelRecent
++import org.lineageos.twelve.ui.AngelSongs
++import org.lineageos.twelve.ui.AngelTabs
  
  /**
   * Music library.
-@@ -64,6 +66,14 @@ class LibraryFragment : Fragment(R.layout.fragment_library) {
+@@ -45,6 +50,10 @@ class LibraryFragment : Fragment(R.layout.fragment_library) {
+             R.string.library_fragment_menu_playlists,
+             { PlaylistsFragment() },
+         ),
++        SONGS(
++            R.string.angel_songs,
++            { AngelSongs() },
++        ),
+     }
+ 
+     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+@@ -53,7 +62,9 @@ class LibraryFragment : Fragment(R.layout.fragment_library) {
+         viewPager2.adapter = object : FragmentStateAdapter(
+             childFragmentManager, viewLifecycleOwner.lifecycle
+         ) {
+-            override fun getItemCount() = Menus.entries.size
++            // The songs are only a page of the iOS theme.
++            override fun getItemCount() =
++                if (AngelTabs.isOn(view.context)) Menus.entries.size else Menus.entries.size - 1
+             override fun createFragment(position: Int) = Menus.entries[position].fragment()
+         }
+         viewPager2.offscreenPageLimit = Menus.entries.size
+@@ -64,6 +75,14 @@ class LibraryFragment : Fragment(R.layout.fragment_library) {
              tab.setText(menu.titleStringResId)
              tab.setContentDescription(menu.titleStringResId)
          }.attach()
@@ -705,12 +730,12 @@ index bda970e..179861b 100644
 +            view as LinearLayout,
 +            tabLayout,
 +            viewPager2,
-+        )
++        )?.let { AngelRecent.fill(this, it) }
      }
  
      override fun onDestroyView() {
 diff --git a/app/src/main/java/org/lineageos/twelve/fragments/MainFragment.kt b/app/src/main/java/org/lineageos/twelve/fragments/MainFragment.kt
-index b84f5ef..3afdc35 100644
+index b84f5ef..582b0cf 100644
 --- a/app/src/main/java/org/lineageos/twelve/fragments/MainFragment.kt
 +++ b/app/src/main/java/org/lineageos/twelve/fragments/MainFragment.kt
 @@ -57,6 +57,9 @@ import org.lineageos.twelve.models.Playlist
@@ -723,12 +748,13 @@ index b84f5ef..3afdc35 100644
  import org.lineageos.twelve.ui.recyclerview.SimpleListAdapter
  import org.lineageos.twelve.ui.views.ListItem
  import org.lineageos.twelve.viewmodels.MainViewModel
-@@ -318,6 +321,27 @@ class MainFragment : Fragment(R.layout.fragment_main) {
+@@ -318,6 +321,28 @@ class MainFragment : Fragment(R.layout.fragment_main) {
              startActivity(intent)
          }
  
 +        if (AngelTabs.isOn(requireContext())) {
 +            navigationBarView.menu.findItem(R.id.activityFragment).setTitle(R.string.angel_home)
++            AngelShelf.search(navigationBarView, R.id.searchFragment) { searchView.show() }
 +            providerMaterialButton.isVisible = false
 +            playRandomSongsButton.isVisible = false
 +            // The source of the music is one long press away.
@@ -751,7 +777,7 @@ index b84f5ef..3afdc35 100644
          playRandomSongsButton.setOnClickListener {
              viewLifecycleOwner.lifecycleScope.launch {
                  viewModel.playAllAudios().onError {
-@@ -356,6 +380,7 @@ class MainFragment : Fragment(R.layout.fragment_main) {
+@@ -356,6 +381,7 @@ class MainFragment : Fragment(R.layout.fragment_main) {
  
          // Search
          searchRecyclerView.adapter = searchAdapter
@@ -826,10 +852,10 @@ index 05727b1..e1da598 100644
              when (it.itemId) {
 diff --git a/app/src/main/java/org/lineageos/twelve/ui/AngelPlayer.java b/app/src/main/java/org/lineageos/twelve/ui/AngelPlayer.java
 new file mode 100644
-index 0000000..742acbb
+index 0000000..3880017
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/twelve/ui/AngelPlayer.java
-@@ -0,0 +1,1171 @@
+@@ -0,0 +1,1247 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1019,10 +1045,10 @@ index 0000000..742acbb
 +    // Library
 +
 +    /** A list that leads to each page, instead of tabs in a row. */
-+    public static void library(Activity activity, LifecycleOwner owner, LinearLayout page,
++    public static LinearLayout library(Activity activity, LifecycleOwner owner, LinearLayout page,
 +            TabLayout tabs, ViewPager2 pager) {
 +        final Context context = page.getContext();
-+        if (!AngelTabs.isOn(context)) return;
++        if (!AngelTabs.isOn(context)) return null;
 +        final boolean dark = AngelTabs.isDark(context);
 +        tabs.setVisibility(View.GONE);
 +        pager.setUserInputEnabled(false);
@@ -1032,7 +1058,17 @@ index 0000000..742acbb
 +        final LinearLayout list = new LinearLayout(context);
 +        list.setOrientation(LinearLayout.VERTICAL);
 +        room.addView(pager, new FrameLayout.LayoutParams(-1, -1));
-+        room.addView(list, new FrameLayout.LayoutParams(-1, -1));
++        final androidx.core.widget.NestedScrollView board =
++                new androidx.core.widget.NestedScrollView(context);
++        board.setClipToPadding(false);
++        board.setVerticalScrollBarEnabled(false);
++        board.addView(list, new FrameLayout.LayoutParams(-1, -2));
++        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(board, (view, insets) -> {
++            view.setPadding(0, 0, 0, insets.getInsets(
++                    androidx.core.view.WindowInsetsCompat.Type.systemBars()).bottom + dp(view, 8));
++            return insets;
++        });
++        room.addView(board, new FrameLayout.LayoutParams(-1, -1));
 +        pager.setVisibility(View.INVISIBLE);
 +
 +        final OnBackPressedCallback back = new OnBackPressedCallback(false) {
@@ -1040,8 +1076,8 @@ index 0000000..742acbb
 +            public void handleOnBackPressed() {
 +                setEnabled(false);
 +                AngelShelf.inner(null, null);
-+                list.setVisibility(View.VISIBLE);
-+                list.animate().translationX(0).alpha(1).setDuration(420)
++                board.setVisibility(View.VISIBLE);
++                board.animate().translationX(0).alpha(1).setDuration(420)
 +                        .setInterpolator(GLIDE).withEndAction(null);
 +                pager.animate().translationX(room.getWidth()).setDuration(420)
 +                        .setInterpolator(GLIDE)
@@ -1051,8 +1087,8 @@ index 0000000..742acbb
 +        ((ComponentActivity) activity).getOnBackPressedDispatcher().addCallback(owner, back);
 +        AngelShelf.inner(null, null);
 +
-+        final int[] order = {3, 1, 0, 2};
-+        final int[] signs = {Sign.LIST, Sign.MIC, Sign.ALBUM, Sign.GUITAR};
++        final int[] order = {3, 1, 0, 4, 2};
++        final int[] signs = {Sign.LIST, Sign.MIC, Sign.ALBUM, Sign.NOTE, Sign.GUITAR};
 +        for (int i = 0; i < order.length; i++) {
 +            final int which = order[i];
 +            final TabLayout.Tab tab = tabs.getTabAt(which);
@@ -1067,13 +1103,70 @@ index 0000000..742acbb
 +                pager.setVisibility(View.VISIBLE);
 +                pager.animate().translationX(0).setDuration(480)
 +                        .setInterpolator(GLIDE).withEndAction(null);
-+                list.animate().translationX(-room.getWidth() * 0.3f).alpha(0).setDuration(480)
++                board.animate().translationX(-room.getWidth() * 0.3f).alpha(0).setDuration(480)
 +                        .setInterpolator(GLIDE)
-+                        .withEndAction(() -> list.setVisibility(View.GONE));
++                        .withEndAction(() -> board.setVisibility(View.GONE));
 +                AngelShelf.inner(name, back::handleOnBackPressed);
 +            });
 +            list.addView(row, new LinearLayout.LayoutParams(-1, dp(page, 53)));
 +        }
++        return list;
++    }
++
++    /** Plays a list, or mixes it. */
++    public static View button(Context context, boolean mixed, Runnable go) {
++        final Capsule button = new Capsule(context, mixed ? Sign.MIX : Sign.PLAY,
++                mixed ? R.string.angel_shuffle : R.string.angel_play, AngelTabs.isDark(context));
++        button.setOnClickListener(v -> go.run());
++        return button;
++    }
++
++    /** What is seen where there is no cover. */
++    public static android.graphics.drawable.Drawable blank(Context context) {
++        final boolean dark = AngelTabs.isDark(context);
++        return new android.graphics.drawable.GradientDrawable(
++                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
++                dark ? new int[] {0xFF4A4A4F, 0xFF333337} : new int[] {0xFFB9BCC6, 0xFF8E919C});
++    }
++
++    /** The names that the rows of the first page have. */
++    public static CharSequence name(Context context, String id, CharSequence name) {
++        if (!AngelTabs.isOn(context)) return name;
++        final int own;
++        switch (id) {
++            case "most_played_albums": own = R.string.angel_top; break;
++            case "most_played_artists": own = R.string.angel_loved; break;
++            case "random_albums": own = R.string.angel_more; break;
++            case "random_artists": own = R.string.angel_explore; break;
++            default: return name;
++        }
++        return context.getString(own);
++    }
++
++    /** Those who sing are round, and what has no cover is grey. */
++    public static void look(MaterialCardView item, boolean person) {
++        if (!AngelTabs.isOn(item.getContext())) return;
++        final ImageView blank = item.findViewById(R.id.placeholderImageView);
++        final androidx.cardview.widget.CardView cover =
++                (androidx.cardview.widget.CardView) blank.getParent();
++        blank.setBackground(blank(item.getContext()));
++        blank.setImageTintList(android.content.res.ColorStateList.valueOf(0xE6FFFFFF));
++        if (person) blank.setImageResource(R.drawable.angel_bust);
++        cover.post(() -> {
++            final int wide = cover.getWidth();
++            if (wide == 0) return;
++            cover.setRadius(person ? wide / 2f : dp(cover, 8));
++            final int air = person ? 0 : Math.round(wide * 0.26f);
++            blank.setPadding(air, air, air, air);
++        });
++        final int soft = AngelTabs.isDark(item.getContext()) ? 0x99EBEBF5 : 0x993C3C43;
++        final TextView name = item.findViewById(R.id.headlineTextView);
++        letter(name, 14, 400, ink(item));
++        name.setGravity(person ? android.view.Gravity.CENTER_HORIZONTAL
++                : android.view.Gravity.START);
++        letter(item.findViewById(R.id.subheadTextView), 14, 400, soft);
++        // The year is told inside the album.
++        item.findViewById(R.id.supportingTextView).setVisibility(View.GONE);
 +    }
 +
 +    /** One line of the library. */
@@ -1795,6 +1888,7 @@ index 0000000..742acbb
 +        static final int ALBUM = 14;
 +        static final int GUITAR = 15;
 +        static final int MIX = 16;
++        static final int NOTE = 17;
 +
 +        private final int mSign;
 +        private final int mSize;
@@ -1982,6 +2076,14 @@ index 0000000..742acbb
 +                    }
 +                    canvas.drawPath(path, paint);
 +                    break;
++                case NOTE:
++                    paint.setStyle(Paint.Style.STROKE);
++                    canvas.drawCircle(-0.3f, 0.6f, 0.3f, paint);
++                    canvas.drawLine(0, 0.6f, 0, -0.85f, paint);
++                    canvas.drawLine(0, -0.85f, 0.6f, -0.62f, paint);
++                    canvas.drawLine(0.6f, -0.62f, 0.6f, -0.2f, paint);
++                    canvas.drawLine(0.6f, -0.2f, 0, -0.42f, paint);
++                    break;
 +                case GUITAR:
 +                    paint.setStyle(Paint.Style.STROKE);
 +                    canvas.drawCircle(-0.38f, 0.4f, 0.46f, paint);
@@ -2003,10 +2105,10 @@ index 0000000..742acbb
 +}
 diff --git a/app/src/main/java/org/lineageos/twelve/ui/AngelShelf.java b/app/src/main/java/org/lineageos/twelve/ui/AngelShelf.java
 new file mode 100644
-index 0000000..9a0c3f0
+index 0000000..81d1058
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/twelve/ui/AngelShelf.java
-@@ -0,0 +1,199 @@
+@@ -0,0 +1,231 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -2088,6 +2190,38 @@ index 0000000..9a0c3f0
 +                    DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_YEAR);
 +        }
 +        return null;
++    }
++
++    /** Takes the search out of the tabs, to a round button of its own beside them. */
++    public static void search(NavigationBarView tabs, int item, Runnable open) {
++        final Context context = tabs.getContext();
++        if (!AngelTabs.isOn(context) || tabs.getResources().getConfiguration().orientation
++                != android.content.res.Configuration.ORIENTATION_PORTRAIT) {
++            return;
++        }
++        final float density = tabs.getResources().getDisplayMetrics().density;
++        final android.view.MenuItem search = tabs.getMenu().findItem(item);
++        final android.widget.ImageView disc = new android.widget.ImageView(context);
++        disc.setImageDrawable(search.getIcon().mutate());
++        disc.setImageTintList(ColorStateList.valueOf(
++                AngelTabs.isDark(context) ? Color.WHITE : Color.BLACK));
++        disc.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
++        final int size = Math.round(AngelTabs.HEIGHT * density);
++        final int air = Math.round(18 * density);
++        disc.setPadding(air, air, air, air);
++        disc.setBackground(AngelTabs.round(disc));
++        disc.setContentDescription(search.getTitle());
++        disc.setTranslationY(3.5f * density);
++        disc.setOnClickListener(v -> open.run());
++        search.setVisible(false);
++        AngelTabs.setBeside(AngelTabs.HEIGHT + 8);
++        final ConstraintLayout.LayoutParams at = new ConstraintLayout.LayoutParams(size, size);
++        at.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
++        at.topToTop = tabs.getId();
++        at.bottomToBottom = tabs.getId();
++        at.setMarginEnd(Math.round(21 * density));
++        final ViewGroup room = (ViewGroup) tabs.getParent();
++        room.addView(disc, room.indexOfChild(tabs) + 1, at);
 +    }
 +
 +    /** Dresses the page, with {@code tint} on the tab that is chosen. */
@@ -2206,12 +2340,282 @@ index 0000000..9a0c3f0
 +        });
 +    }
 +}
+diff --git a/app/src/main/java/org/lineageos/twelve/ui/AngelSongs.kt b/app/src/main/java/org/lineageos/twelve/ui/AngelSongs.kt
+new file mode 100644
+index 0000000..7dc45e0
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/twelve/ui/AngelSongs.kt
+@@ -0,0 +1,264 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.twelve.ui
++
++import android.app.Application
++import android.content.Context
++import android.graphics.Color
++import android.graphics.Outline
++import android.graphics.Typeface
++import android.graphics.drawable.GradientDrawable
++import android.os.Bundle
++import android.text.TextUtils
++import android.view.Gravity
++import android.view.LayoutInflater
++import android.view.View
++import android.view.ViewGroup
++import android.view.ViewOutlineProvider
++import android.widget.ImageView
++import android.widget.LinearLayout
++import android.widget.TextView
++import androidx.core.view.ViewCompat
++import androidx.core.view.WindowInsetsCompat
++import androidx.fragment.app.Fragment
++import androidx.fragment.app.viewModels
++import androidx.lifecycle.Lifecycle
++import androidx.lifecycle.lifecycleScope
++import androidx.lifecycle.repeatOnLifecycle
++import androidx.lifecycle.viewModelScope
++import androidx.navigation.fragment.findNavController
++import androidx.recyclerview.widget.ConcatAdapter
++import androidx.recyclerview.widget.LinearLayoutManager
++import androidx.recyclerview.widget.RecyclerView
++import coil3.load
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.flow.SharingStarted
++import kotlinx.coroutines.flow.collectLatest
++import kotlinx.coroutines.flow.flowOn
++import kotlinx.coroutines.flow.stateIn
++import kotlinx.coroutines.launch
++import org.lineageos.twelve.R
++import org.lineageos.twelve.ext.navigateSafe
++import org.lineageos.twelve.fragments.AlbumFragment
++import org.lineageos.twelve.fragments.MediaItemBottomSheetDialogFragment
++import org.lineageos.twelve.models.Album
++import org.lineageos.twelve.models.Audio
++import org.lineageos.twelve.models.FlowResult
++import org.lineageos.twelve.models.FlowResult.Companion.asFlowResult
++import org.lineageos.twelve.models.SortingRule
++import org.lineageos.twelve.models.SortingStrategy
++import org.lineageos.twelve.ui.recyclerview.SimpleListAdapter
++import org.lineageos.twelve.ui.recyclerview.UniqueItemDiffCallback
++import org.lineageos.twelve.ui.views.MediaItemGridItem
++import org.lineageos.twelve.utils.PermissionsChecker
++import org.lineageos.twelve.utils.PermissionsUtils
++import org.lineageos.twelve.viewmodels.TwelveViewModel
++
++/** All the songs, and the albums as they came. */
++class AngelMusic(application: Application) : TwelveViewModel(application) {
++    val songs = mediaRepository.audios(SortingRule(SortingStrategy.NAME))
++        .asFlowResult()
++        .flowOn(Dispatchers.IO)
++        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), FlowResult.Loading)
++
++    val albums = mediaRepository.albums(SortingRule(SortingStrategy.NAME))
++        .asFlowResult()
++        .flowOn(Dispatchers.IO)
++        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), FlowResult.Loading)
++
++    /** Played as they are, or in any order. */
++    fun play(audios: List<Audio>, mixed: Boolean) {
++        if (audios.isNotEmpty()) playAudio(if (mixed) audios.shuffled() else audios, 0)
++    }
++}
++
++private fun View.dp(value: Float) = (value * resources.displayMetrics.density + 0.5f).toInt()
++
++private fun soft(context: Context) = if (AngelTabs.isDark(context)) 0x99EBEBF5.toInt() else 0x993C3C43.toInt()
++
++/** The page with all the songs. */
++class AngelSongs : Fragment() {
++    private val music by viewModels<AngelMusic>()
++    private val permissions = PermissionsChecker(this, PermissionsUtils.mainPermissions)
++
++    private val songs by lazy {
++        object : SimpleListAdapter<Audio, Line>(UniqueItemDiffCallback(), ::Line) {
++            override fun ViewHolder.onBindView(item: Audio) {
++                view.show(item)
++                view.setOnClickListener { music.playAudio(currentList, bindingAdapterPosition) }
++                view.setOnLongClickListener {
++                    findNavController().navigateSafe(
++                        R.id.action_mainFragment_to_fragment_media_item_bottom_sheet_dialog,
++                        MediaItemBottomSheetDialogFragment.createBundle(item.uri),
++                    )
++                    true
++                }
++            }
++        }
++    }
++
++    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, saved: Bundle?): View {
++        val list = RecyclerView(inflater.context)
++        list.layoutParams = ViewGroup.LayoutParams(-1, -1)
++        list.layoutManager = LinearLayoutManager(inflater.context)
++        list.clipToPadding = false
++        list.adapter = ConcatAdapter(Head(), songs)
++        ViewCompat.setOnApplyWindowInsetsListener(list) { view, insets ->
++            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
++            view.setPadding(0, 0, 0, bars.bottom + view.dp(8f))
++            insets
++        }
++        return list
++    }
++
++    override fun onViewCreated(view: View, saved: Bundle?) {
++        super.onViewCreated(view, saved)
++        viewLifecycleOwner.lifecycleScope.launch {
++            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
++                permissions.withPermissionsGranted {
++                    music.songs.collectLatest { if (it is FlowResult.Success) songs.submitList(it.data) }
++                }
++            }
++        }
++    }
++
++    /** The two buttons over the list. */
++    private inner class Head : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
++        override fun getItemCount() = 1
++
++        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) = Unit
++
++        override fun onCreateViewHolder(parent: ViewGroup, type: Int): RecyclerView.ViewHolder {
++            val row = LinearLayout(parent.context)
++            row.layoutParams = RecyclerView.LayoutParams(-1, -2)
++            row.setPadding(row.dp(20f), row.dp(8f), row.dp(20f), row.dp(14f))
++            for (mixed in listOf(false, true)) {
++                val button = AngelPlayer.button(parent.context, mixed) { music.play(songs.currentList, mixed) }
++                val at = LinearLayout.LayoutParams(0, row.dp(48f), 1f)
++                if (mixed) at.marginStart = row.dp(14f)
++                row.addView(button, at)
++            }
++            return object : RecyclerView.ViewHolder(row) {}
++        }
++    }
++
++    /** A song: its cover, its name and whose it is. */
++    private class Line(context: Context) : LinearLayout(context) {
++        private val cover = ImageView(context)
++        private val name = TextView(context)
++        private val artist = TextView(context)
++
++        init {
++            layoutParams = RecyclerView.LayoutParams(-1, dp(64f))
++            gravity = Gravity.CENTER_VERTICAL
++            setPadding(dp(20f), 0, dp(20f), 0)
++            cover.scaleType = ImageView.ScaleType.CENTER_CROP
++            cover.outlineProvider = object : ViewOutlineProvider() {
++                override fun getOutline(view: View, outline: Outline) =
++                    outline.setRoundRect(0, 0, view.width, view.height, view.dp(6f).toFloat())
++            }
++            cover.clipToOutline = true
++            cover.background = AngelPlayer.blank(context)
++            addView(cover, LayoutParams(dp(48f), dp(48f)))
++            val words = LinearLayout(context)
++            words.orientation = VERTICAL
++            for ((text, color) in listOf(
++                name to if (AngelTabs.isDark(context)) Color.WHITE else Color.BLACK,
++                artist to soft(context),
++            )) {
++                text.setTextColor(color)
++                text.typeface = Typeface.create(Typeface.DEFAULT, 400, false)
++                text.maxLines = 1
++                text.ellipsize = TextUtils.TruncateAt.END
++                words.addView(text, LayoutParams(-1, -2))
++            }
++            name.textSize = 17f
++            artist.textSize = 13f
++            addView(words, LayoutParams(0, -2, 1f).also { it.marginStart = dp(12f) })
++            foreground = GradientDrawable().apply { setColor(Color.TRANSPARENT) }
++        }
++
++        fun show(song: Audio) {
++            name.text = song.title
++            artist.text = song.artistName
++            artist.visibility = if (song.artistName == null) GONE else VISIBLE
++            cover.load(song.thumbnail)
++        }
++
++        override fun drawableStateChanged() {
++            super.drawableStateChanged()
++            setBackgroundColor(if (!isPressed) Color.TRANSPARENT else if (AngelTabs.isDark(context)) 0xFF1C1C1E.toInt() else 0xFFE5E5EA.toInt())
++        }
++    }
++}
++
++/** The albums that came last, under the rows of the library. */
++object AngelRecent {
++    private const val MANY = 40
++
++    fun fill(fragment: Fragment, list: LinearLayout) {
++        val music by fragment.viewModels<AngelMusic>()
++        val title = TextView(list.context)
++        title.setText(R.string.angel_recent)
++        title.textSize = 22f
++        title.typeface = Typeface.create(Typeface.DEFAULT, 700, false)
++        title.setTextColor(if (AngelTabs.isDark(list.context)) Color.WHITE else Color.BLACK)
++        title.setPadding(list.dp(20f), list.dp(26f), list.dp(20f), list.dp(6f))
++        title.visibility = View.GONE
++        list.addView(title, LinearLayout.LayoutParams(-1, -2))
++        val covers = LinearLayout(list.context)
++        covers.orientation = LinearLayout.VERTICAL
++        covers.setPadding(list.dp(20f), list.dp(8f), list.dp(20f), 0)
++        list.addView(covers, LinearLayout.LayoutParams(-1, -2))
++        val owner = fragment.viewLifecycleOwner
++        // It is asked for by the pages themselves, and here it is only read.
++        owner.lifecycleScope.launch {
++            owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
++                music.albums.collectLatest {
++                    if (it !is FlowResult.Success) return@collectLatest
++                    title.visibility = if (it.data.isEmpty()) View.GONE else View.VISIBLE
++                    // The one added last has the highest number.
++                    show(fragment, covers, it.data.sortedByDescending { one -> one.uri.lastPathSegment?.toLongOrNull() ?: 0 }.take(MANY))
++                }
++            }
++        }
++    }
++
++    private fun show(fragment: Fragment, covers: LinearLayout, albums: List<Album>) {
++        covers.removeAllViews()
++        for (pair in albums.chunked(2)) {
++            val row = LinearLayout(covers.context)
++            for (album in pair) {
++                val item = MediaItemGridItem(covers.context)
++                item.setItem(album)
++                item.setOnClickListener {
++                    fragment.findNavController().navigateSafe(
++                        R.id.action_mainFragment_to_fragment_album,
++                        AlbumFragment.createBundle(album.uri),
++                    )
++                }
++                item.setOnLongClickListener {
++                    fragment.findNavController().navigateSafe(
++                        R.id.action_mainFragment_to_fragment_media_item_bottom_sheet_dialog,
++                        MediaItemBottomSheetDialogFragment.createBundle(album.uri),
++                    )
++                    true
++                }
++                // Its own room is changed for that of the page.
++                (item.getChildAt(0) as? ViewGroup)?.let { inner ->
++                    inner.setPadding(0, 0, 0, 0)
++                    (inner.layoutParams as? ViewGroup.MarginLayoutParams)?.setMargins(0, 0, 0, 0)
++                }
++                row.addView(item, LinearLayout.LayoutParams(0, -2, 1f).apply {
++                    if (row.childCount == 0) marginEnd = item.dp(8f) else marginStart = item.dp(8f)
++                    bottomMargin = item.dp(18f)
++                })
++            }
++            if (pair.size == 1) row.addView(View(covers.context), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = covers.dp(8f) })
++            covers.addView(row, LinearLayout.LayoutParams(-1, -2))
++        }
++    }
++}
 diff --git a/app/src/main/java/org/lineageos/twelve/ui/AngelTabs.java b/app/src/main/java/org/lineageos/twelve/ui/AngelTabs.java
 new file mode 100644
-index 0000000..bcf1764
+index 0000000..ee6cedb
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/twelve/ui/AngelTabs.java
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,224 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -2241,7 +2645,7 @@ index 0000000..bcf1764
 + */
 +public final class AngelTabs extends Drawable {
 +    /** Height of the plate, and what is left free at its sides, in dp. */
-+    public static final int HEIGHT = 62;
++    public static final int HEIGHT = 63;
 +    private static final int SIDE = 21;
 +    private static final int GAP = 4;
 +
@@ -2259,8 +2663,12 @@ index 0000000..bcf1764
 +    private float mFrom = -1;
 +    private float mTo = -1;
 +    private float mRun = 1;
++    private float mBeside;
 +    private View mChosen;
 +    private ValueAnimator mGo;
++    private boolean mAlone;
++    private boolean mClear;
++    private boolean mFree;
 +
 +    public static boolean isOn(Context context) {
 +        return Settings.Secure.getInt(context.getContentResolver(), "angel_home_ios", 0) == 1;
@@ -2273,15 +2681,39 @@ index 0000000..bcf1764
 +
 +    /** Dresses {@code bar}, whose tabs are the children of {@code items}. */
 +    public static void dress(View bar, ViewGroup items) {
++        dress(bar, items, sBeside);
++        if (sBeside == 0) return;
++        // Nothing else takes that room.
++        bar.setPadding(bar.getPaddingLeft(), 0, bar.getPaddingLeft()
++                + Math.round(sBeside * bar.getResources().getDisplayMetrics().density), 0);
++    }
++
++    private static int sBeside;
++
++    /** Those dressed from now on leave this free, in dp. */
++    public static void setBeside(int beside) {
++        sBeside = beside;
++    }
++
++    /** Leaves {@code beside}, in dp, free at the end, for a button that is not a tab. */
++    public static void dress(View bar, ViewGroup items, int beside) {
 +        final AngelTabs tabs = new AngelTabs(bar, items);
++        tabs.mBeside = beside * tabs.mDensity;
 +        final int side = Math.round((SIDE + GAP) * tabs.mDensity);
-+        bar.setPadding(side, 0, side, 0);
++        bar.setPadding(side, 0, beside == 0 ? side : Math.round(SIDE * tabs.mDensity), 0);
++        bar.setTranslationY(3.5f * tabs.mDensity);
 +        bar.setElevation(0);
 +        bar.setBackground(tabs);
 +        bar.getViewTreeObserver().addOnPreDrawListener(() -> {
++            tabs.free();
 +            tabs.look();
 +            return true;
 +        });
++    }
++
++    /** The plate is left to whoever puts real glass under it. */
++    public static void clear(View bar) {
++        ((AngelTabs) bar.getBackground()).mClear = true;
 +    }
 +
 +    private AngelTabs(View bar, ViewGroup items) {
@@ -2291,6 +2723,33 @@ index 0000000..bcf1764
 +        mDark = isDark(bar.getContext());
 +        mRim.setStyle(Paint.Style.STROKE);
 +        mRim.setStrokeWidth(Math.max(1, 0.8f * mDensity));
++    }
++
++    /** It is a little lower than its place, and none of those that hold it may cut it. */
++    private void free() {
++        if (mFree) return;
++        mFree = true;
++        for (android.view.ViewParent it = mBar.getParent(); it instanceof ViewGroup;
++                it = it.getParent()) {
++            ((ViewGroup) it).setClipChildren(false);
++            ((ViewGroup) it).setClipToPadding(false);
++        }
++        // The ground of the home bar is over everything, and hides the edge of the plate.
++        final View under = mBar.getRootView().findViewById(android.R.id.navigationBarBackground);
++        if (under != null) under.setAlpha(0);
++        words(mItems);
++    }
++
++    /** The names are as small and as close as they are there. */
++    private static void words(ViewGroup in) {
++        for (int i = 0; i < in.getChildCount(); i++) {
++            final View one = in.getChildAt(i);
++            if (one instanceof ViewGroup) words((ViewGroup) one);
++            if (!(one instanceof android.widget.TextView)) continue;
++            final android.widget.TextView name = (android.widget.TextView) one;
++            name.setLetterSpacing(0);
++            name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10);
++        }
 +    }
 +
 +    private void look() {
@@ -2332,7 +2791,9 @@ index 0000000..bcf1764
 +
 +    @Override
 +    protected void onBoundsChange(Rect box) {
-+        mPlate.set(box.left + SIDE * mDensity, box.top, box.right - SIDE * mDensity, box.bottom);
++        if (mAlone) mPlate.set(box);
++        else mPlate.set(box.left + SIDE * mDensity, box.top, box.right - SIDE * mDensity - mBeside,
++                box.bottom);
 +        mRim.setShader(new LinearGradient(mPlate.left, mPlate.top, mPlate.right, mPlate.bottom,
 +                mDark ? new int[] {0x59FFFFFF, 0x1AFFFFFF, 0x1AFFFFFF, 0x40FFFFFF}
 +                        : new int[] {0x14000000, 0x0F000000, 0x0F000000, 0x1F000000},
@@ -2342,8 +2803,8 @@ index 0000000..bcf1764
 +    @Override
 +    public void draw(Canvas canvas) {
 +        final float round = mPlate.height() / 2;
-+        mPaint.setColor(mDark ? 0xFF1B1B1E : 0xFFFBFBFD);
-+        canvas.drawRoundRect(mPlate, round, round, mPaint);
++        mPaint.setColor(mDark ? 0xFF1A1A1C : 0xFFFBFBFC);
++        if (!mClear) canvas.drawRoundRect(mPlate, round, round, mPaint);
 +        final float half = mRim.getStrokeWidth() / 2;
 +        mDrop.set(mPlate);
 +        mDrop.inset(half, half);
@@ -2356,8 +2817,16 @@ index 0000000..bcf1764
 +        final float gap = GAP * mDensity;
 +        mDrop.set(Math.min(ahead, behind) - wide, mPlate.top + gap,
 +                Math.max(ahead, behind) + wide, mPlate.bottom - gap);
-+        mPaint.setColor(mDark ? 0xFF38383C : 0xFFE6E6EA);
++        if (mClear) mPaint.setColor(mDark ? 0x66000000 : 0x1F000000);
++        else mPaint.setColor(mDark ? 0xFF070808 : 0xFFE4E5E8);
 +        canvas.drawRoundRect(mDrop, mDrop.height() / 2, mDrop.height() / 2, mPaint);
++    }
++
++    /** A round button like the plate, to go beside it. */
++    public static Drawable round(View view) {
++        final AngelTabs plate = new AngelTabs(view, null);
++        plate.mAlone = true;
++        return plate;
 +    }
 +
 +    @Override
@@ -2372,7 +2841,7 @@ index 0000000..bcf1764
 +    }
 +}
 diff --git a/app/src/main/java/org/lineageos/twelve/ui/views/ActivityTabView.kt b/app/src/main/java/org/lineageos/twelve/ui/views/ActivityTabView.kt
-index 27b3a44..50cf390 100644
+index 27b3a44..aa9f276 100644
 --- a/app/src/main/java/org/lineageos/twelve/ui/views/ActivityTabView.kt
 +++ b/app/src/main/java/org/lineageos/twelve/ui/views/ActivityTabView.kt
 @@ -21,6 +21,7 @@ import org.lineageos.twelve.models.MediaItem
@@ -2391,6 +2860,38 @@ index 27b3a44..50cf390 100644
      }
  
      fun setOnItemClickListener(listener: ((item: MediaItem<*>) -> Unit)?) {
+@@ -72,7 +74,9 @@ class ActivityTabView(context: Context) : FrameLayout(context) {
+     }
+ 
+     fun setActivityTab(activityTab: ActivityTab) {
+-        titleTextView.text = activityTab.title.getString(resources)
++        titleTextView.text = AngelPlayer.name(
++            context, activityTab.id, activityTab.title.getString(resources)
++        )
+ 
+         adapter.submitList(activityTab.items)
+         recyclerView.isVisible = activityTab.items.isNotEmpty()
+diff --git a/app/src/main/java/org/lineageos/twelve/ui/views/BaseMediaItemView.kt b/app/src/main/java/org/lineageos/twelve/ui/views/BaseMediaItemView.kt
+index d186c9f..ef0c102 100644
+--- a/app/src/main/java/org/lineageos/twelve/ui/views/BaseMediaItemView.kt
++++ b/app/src/main/java/org/lineageos/twelve/ui/views/BaseMediaItemView.kt
+@@ -26,6 +26,7 @@ import org.lineageos.twelve.models.Genre
+ import org.lineageos.twelve.models.MediaItem
+ import org.lineageos.twelve.models.Playlist
+ import org.lineageos.twelve.models.Thumbnail
++import org.lineageos.twelve.ui.AngelPlayer
+ 
+ abstract class BaseMediaItemView @JvmOverloads constructor(
+     context: Context,
+@@ -146,6 +147,8 @@ abstract class BaseMediaItemView @JvmOverloads constructor(
+             }
+         }
+ 
++        AngelPlayer.look(this, item is Artist)
++
+         isDimmed = when (item) {
+             is Audio -> item.playbackUri == null
+             else -> false
 diff --git a/app/src/main/java/org/lineageos/twelve/ui/views/HorizontalMediaItemView.kt b/app/src/main/java/org/lineageos/twelve/ui/views/HorizontalMediaItemView.kt
 index 9a6d5fe..c5798e6 100644
 --- a/app/src/main/java/org/lineageos/twelve/ui/views/HorizontalMediaItemView.kt
@@ -2411,6 +2912,74 @@ index 9a6d5fe..c5798e6 100644
 +        AngelPlayer.item(this)
 +    }
 +}
+diff --git a/app/src/main/res/anim/nav_default_enter_anim.xml b/app/src/main/res/anim/nav_default_enter_anim.xml
+new file mode 100644
+index 0000000..417e03f
+--- /dev/null
++++ b/app/src/main/res/anim/nav_default_enter_anim.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<set xmlns:android="http://schemas.android.com/apk/res/android"
++    android:duration="420"
++    android:interpolator="@interpolator/angel_push">
++    <translate android:fromXDelta="100%" android:toXDelta="0" />
++    <alpha android:fromAlpha="1" android:toAlpha="1" />
++</set>
+diff --git a/app/src/main/res/anim/nav_default_exit_anim.xml b/app/src/main/res/anim/nav_default_exit_anim.xml
+new file mode 100644
+index 0000000..d857dfb
+--- /dev/null
++++ b/app/src/main/res/anim/nav_default_exit_anim.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<set xmlns:android="http://schemas.android.com/apk/res/android"
++    android:duration="420"
++    android:interpolator="@interpolator/angel_push">
++    <translate android:fromXDelta="0" android:toXDelta="-30%" />
++    <alpha android:fromAlpha="1" android:toAlpha="0.9" />
++</set>
+diff --git a/app/src/main/res/anim/nav_default_pop_enter_anim.xml b/app/src/main/res/anim/nav_default_pop_enter_anim.xml
+new file mode 100644
+index 0000000..4d24a43
+--- /dev/null
++++ b/app/src/main/res/anim/nav_default_pop_enter_anim.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<set xmlns:android="http://schemas.android.com/apk/res/android"
++    android:duration="420"
++    android:interpolator="@interpolator/angel_push">
++    <translate android:fromXDelta="-30%" android:toXDelta="0" />
++    <alpha android:fromAlpha="0.9" android:toAlpha="1" />
++</set>
+diff --git a/app/src/main/res/anim/nav_default_pop_exit_anim.xml b/app/src/main/res/anim/nav_default_pop_exit_anim.xml
+new file mode 100644
+index 0000000..8e4a639
+--- /dev/null
++++ b/app/src/main/res/anim/nav_default_pop_exit_anim.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<set xmlns:android="http://schemas.android.com/apk/res/android"
++    android:duration="420"
++    android:interpolator="@interpolator/angel_push">
++    <translate android:fromXDelta="0" android:toXDelta="100%" />
++    <alpha android:fromAlpha="1" android:toAlpha="1" />
++</set>
 diff --git a/app/src/main/res/drawable/angel_back.xml b/app/src/main/res/drawable/angel_back.xml
 new file mode 100644
 index 0000000..865e8e4
@@ -2435,12 +3004,48 @@ index 0000000..865e8e4
 +        android:strokeLineCap="round"
 +        android:strokeLineJoin="round" />
 +</vector>
+diff --git a/app/src/main/res/drawable/angel_bust.xml b/app/src/main/res/drawable/angel_bust.xml
+new file mode 100644
+index 0000000..7b7e8d9
+--- /dev/null
++++ b/app/src/main/res/drawable/angel_bust.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="48dp"
++    android:height="48dp"
++    android:viewportWidth="48"
++    android:viewportHeight="48">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M24,10.5C28.6,10.5 31.8,14.2 31.8,19C31.8,24.2 28.2,28.6 24,28.6C19.8,28.6 16.2,24.2 16.2,19C16.2,14.2 19.4,10.5 24,10.5ZM24,32C33.5,32 40.5,38 41.5,48L6.5,48C7.5,38 14.5,32 24,32Z" />
++</vector>
+diff --git a/app/src/main/res/interpolator/angel_push.xml b/app/src/main/res/interpolator/angel_push.xml
+new file mode 100644
+index 0000000..aaecae7
+--- /dev/null
++++ b/app/src/main/res/interpolator/angel_push.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android"
++    android:controlX1="0.3"
++    android:controlY1="0.6"
++    android:controlX2="0.1"
++    android:controlY2="1" />
 diff --git a/app/src/main/res/values-es/angel_strings.xml b/app/src/main/res/values-es/angel_strings.xml
 new file mode 100644
-index 0000000..b4bc852
+index 0000000..3e7ba47
 --- /dev/null
 +++ b/app/src/main/res/values-es/angel_strings.xml
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,17 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     Copyright (C) 2026 The Angel OS Project
@@ -2451,6 +3056,12 @@ index 0000000..b4bc852
 +    <string name="angel_next">Siguiente</string>
 +    <string name="angel_play">Reproducir</string>
 +    <string name="angel_shuffle">Aleatorio</string>
++    <string name="angel_songs">Canciones</string>
++    <string name="angel_recent">Añadido recientemente</string>
++    <string name="angel_top">Lo mejor para ti</string>
++    <string name="angel_loved">Artistas que te encantan</string>
++    <string name="angel_more">Más por descubrir</string>
++    <string name="angel_explore">Artistas por descubrir</string>
 +</resources>
 diff --git a/app/src/main/res/values-night/angel_skin.xml b/app/src/main/res/values-night/angel_skin.xml
 new file mode 100644
@@ -2532,10 +3143,10 @@ index 0000000..becb108
 +</resources>
 diff --git a/app/src/main/res/values/angel_strings.xml b/app/src/main/res/values/angel_strings.xml
 new file mode 100644
-index 0000000..7fa602e
+index 0000000..dc2577b
 --- /dev/null
 +++ b/app/src/main/res/values/angel_strings.xml
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,17 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     Copyright (C) 2026 The Angel OS Project
@@ -2546,4 +3157,10 @@ index 0000000..7fa602e
 +    <string name="angel_next">Next</string>
 +    <string name="angel_play">Play</string>
 +    <string name="angel_shuffle">Shuffle</string>
++    <string name="angel_songs">Songs</string>
++    <string name="angel_recent">Recently Added</string>
++    <string name="angel_top">Top Picks for You</string>
++    <string name="angel_loved">Artists You Love</string>
++    <string name="angel_more">More to Explore</string>
++    <string name="angel_explore">Artists to Explore</string>
 +</resources>

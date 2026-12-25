@@ -1,0 +1,157 @@
+// Copyright (C) 2026 The Angel OS Project
+// SPDX-License-Identifier: Apache-2.0
+// Written by icons/generate.py.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+runtime_resource_overlay {
+    name: "AngelIconDialer",
+    manifest: "Dialer/AndroidManifest.xml",
+    resource_dirs: ["Dialer/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconMessaging",
+    manifest: "Messaging/AndroidManifest.xml",
+    resource_dirs: ["Messaging/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconJelly",
+    manifest: "Jelly/AndroidManifest.xml",
+    resource_dirs: ["Jelly/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconSettings",
+    manifest: "Settings/AndroidManifest.xml",
+    resource_dirs: ["Settings/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconAperture",
+    manifest: "Aperture/AndroidManifest.xml",
+    resource_dirs: ["Aperture/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconGlimpse",
+    manifest: "Glimpse/AndroidManifest.xml",
+    resource_dirs: ["Glimpse/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconDocumentsUI",
+    manifest: "DocumentsUI/AndroidManifest.xml",
+    resource_dirs: ["DocumentsUI/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconContacts",
+    manifest: "Contacts/AndroidManifest.xml",
+    resource_dirs: ["Contacts/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconTwelve",
+    manifest: "Twelve/AndroidManifest.xml",
+    resource_dirs: ["Twelve/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconRecorder",
+    manifest: "Recorder/AndroidManifest.xml",
+    resource_dirs: ["Recorder/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconExactCalculator",
+    manifest: "ExactCalculator/AndroidManifest.xml",
+    resource_dirs: ["ExactCalculator/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconAudioFX",
+    manifest: "AudioFX/AndroidManifest.xml",
+    resource_dirs: ["AudioFX/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconStk",
+    manifest: "Stk/AndroidManifest.xml",
+    resource_dirs: ["Stk/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconEtar",
+    manifest: "Etar/AndroidManifest.xml",
+    resource_dirs: ["Etar/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "AngelIconDeskClock",
+    manifest: "DeskClock/AndroidManifest.xml",
+    resource_dirs: ["DeskClock/res"],
+    // What is not in the app itself, as the layers, needs numbers of its own.
+    aaptflags: ["--allow-reserved-package-id", "--package-id", "0x64"],
+    product_specific: true,
+    sdk_version: "current",
+}

@@ -534,32 +534,90 @@ index d64c48a..974e678 100644
          // Observe dynamic colors changes
          DynamicColors.applyToActivitiesIfAvailable(this)
 diff --git a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
-index 5d3c6fa..831f5f5 100644
+index 5d3c6fa..9226bd0 100644
 --- a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
 +++ b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
-@@ -121,6 +121,7 @@ import org.lineageos.aperture.models.VideoDynamicRange
+@@ -121,6 +121,9 @@ import org.lineageos.aperture.models.VideoDynamicRange
  import org.lineageos.aperture.models.VideoMirrorMode
  import org.lineageos.aperture.models.VideoStabilizationMode
  import org.lineageos.aperture.ui.dialogs.LocationPermissionsDialog
++import org.lineageos.aperture.models.IslandItem
 +import org.lineageos.aperture.ui.AngelCamera
++import org.lineageos.aperture.ui.AngelTray
  import org.lineageos.aperture.ui.dialogs.QrBottomSheetDialog
  import org.lineageos.aperture.ui.views.CameraModeSelectorLayout
  import org.lineageos.aperture.ui.views.CapturePreviewLayout
-@@ -410,6 +411,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -410,6 +413,14 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
              }
          }
  
 +        AngelCamera.dress(mainLayout)
++        if (AngelCamera.isOn(this)) {
++            AngelTray(mainLayout, viewModel) { openSettings() }.apply {
++                follow(lifecycleScope)
++                onBackPressedDispatcher.addCallback(back)
++            }
++        }
 +
          // Setup window insets
          ViewCompat.setOnApplyWindowInsetsListener(mainLayout) { _, windowInsets ->
              val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+@@ -1026,6 +1037,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                     when (timerMode) {
+                         TimerMode.OFF -> R.drawable.ic_timer_off
+                         TimerMode.ON_3S -> R.drawable.ic_timer_3_alt_1
++                        TimerMode.ON_5S -> R.drawable.ic_angel_timer
+                         TimerMode.ON_10S -> R.drawable.ic_timer_10_alt_1
+                     },
+                     0,
+@@ -1035,6 +1047,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                     when (timerMode) {
+                         TimerMode.OFF -> R.string.timer_off
+                         TimerMode.ON_3S -> R.string.timer_3
++                        TimerMode.ON_5S -> R.string.angel_timer_5
+                         TimerMode.ON_10S -> R.string.timer_10
+                     }
+                 )
+@@ -1106,7 +1119,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             viewModel.zoomState.collectLatest { zoomState ->
+                 zoomState?.takeIf { it.minZoomRatio != it.maxZoomRatio }?.let {
+                     zoomLevel.progress = it.linearZoom
+-                    zoomLevel.isVisible = true
++                    zoomLevel.isVisible = !AngelCamera.isOn(this@CameraActivity)
+ 
+                     handler.removeMessages(MSG_HIDE_ZOOM_SLIDER)
+                     handler.sendMessageDelayed(handler.obtainMessage(MSG_HIDE_ZOOM_SLIDER), 2000)
+@@ -1392,7 +1405,12 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+         launch {
+             viewModel.islandItems.collectLatest { islandItems ->
+-                islandView.setItems(islandItems)
++                islandView.setItems(
++                    islandItems.filterNot {
++                        AngelCamera.isOn(this@CameraActivity)
++                                && (it is IslandItem.PhotoJpegUltraHdr || it is IslandItem.PhotoRawEnabled)
++                    }
++                )
+             }
+         }
+     }
+diff --git a/app/src/main/java/org/lineageos/aperture/models/TimerMode.kt b/app/src/main/java/org/lineageos/aperture/models/TimerMode.kt
+index b3fad6c..3db569b 100644
+--- a/app/src/main/java/org/lineageos/aperture/models/TimerMode.kt
++++ b/app/src/main/java/org/lineageos/aperture/models/TimerMode.kt
+@@ -8,5 +8,6 @@ package org.lineageos.aperture.models
+ enum class TimerMode(val seconds: Int) {
+     OFF(0),
+     ON_3S(3),
++    ON_5S(5),
+     ON_10S(10),
+ }
 diff --git a/app/src/main/java/org/lineageos/aperture/ui/AngelCamera.java b/app/src/main/java/org/lineageos/aperture/ui/AngelCamera.java
 new file mode 100644
-index 0000000..e66f060
+index 0000000..75f7f21
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/aperture/ui/AngelCamera.java
-@@ -0,0 +1,301 @@
+@@ -0,0 +1,351 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -596,7 +654,7 @@ index 0000000..e66f060
 +public final class AngelCamera {
 +    private static final int YELLOW = 0xFFFFD60A;
 +    /** Where the picture starts, and how tall is the row at the bottom, in dp. */
-+    private static final int TOP = 104;
++    private static final int TOP = 150;
 +    private static final int ROW = 48;
 +
 +    private AngelCamera() {}
@@ -635,11 +693,9 @@ index 0000000..e66f060
 +        finder.setLayoutParams(screen);
 +        finder.setScaleType(PreviewView.ScaleType.FIT_START);
 +
-+        // Flash and the rest of the settings go over it.
-+        final ImageView flash = page.findViewById(R.id.flashButton);
-+        final ImageView more = page.findViewById(R.id.proButton);
-+        top(page, flash, true);
-+        top(page, more, false);
++        // The flash and the rest are in the tray.
++        away(page, page.findViewById(R.id.flashButton));
++        away(page, page.findViewById(R.id.proButton));
 +
 +        // The lenses, near the end of a picture of 4 by 3.
 +        final ViewGroup lenses = page.findViewById(R.id.secondaryBottomBarLayout);
@@ -659,7 +715,7 @@ index 0000000..e66f060
 +        under.bottomToTop = none;
 +        under.topToTop = parent;
 +        final int wide = page.getResources().getDisplayMetrics().widthPixels;
-+        under.topMargin = dp(page, TOP) + wide * 4 / 3 - dp(page, 62);
++        under.topMargin = dp(page, TOP) + wide * 4 / 3 - dp(page, 71);
 +        lenses.setLayoutParams(under);
 +
 +        // The row at the bottom: the last picture, the modes and the other camera.
@@ -711,27 +767,14 @@ index 0000000..e66f060
 +        }
 +    }
 +
-+    private static void top(ConstraintLayout page, ImageView button, boolean start) {
++    /** Its owner still shows it and hides it, but it is not seen. */
++    private static void away(ConstraintLayout page, View button) {
 +        ((ViewGroup) button.getParent()).removeView(button);
-+        final int parent = ConstraintLayout.LayoutParams.PARENT_ID;
-+        final ConstraintLayout.LayoutParams at =
-+                new ConstraintLayout.LayoutParams(dp(page, 40), dp(page, 40));
-+        at.topToTop = parent;
-+        at.topMargin = dp(page, 54);
-+        if (start) {
-+            at.startToStart = parent;
-+            at.setMarginStart(dp(page, 20));
-+        } else {
-+            at.endToEnd = parent;
-+            at.setMarginEnd(dp(page, 20));
-+        }
-+        button.setBackgroundTintList(null);
-+        button.setImageTintList(ColorStateList.valueOf(Color.WHITE));
-+        button.setBackground(plate(page, 0xFF1C1C1E, 20));
-+        button.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-+        final int in = dp(page, 9);
-+        button.setPadding(in, in, in, in);
-+        page.addView(button, page.indexOfChild(page.findViewById(R.id.primaryBarLayout)), at);
++        final ConstraintLayout.LayoutParams at = new ConstraintLayout.LayoutParams(1, 1);
++        at.topToTop = ConstraintLayout.LayoutParams.PARENT_ID;
++        at.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
++        button.setAlpha(0);
++        page.addView(button, 0, at);
 +    }
 +
 +    private static void corner(ConstraintLayout page, View button, View modes, boolean start) {
@@ -776,10 +819,13 @@ index 0000000..e66f060
 +            name.setPadding(0, 0, 0, 0);
 +            name.setRippleColor(ColorStateList.valueOf(Color.TRANSPARENT));
 +            name.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
-+                    dp(modes, 66), dp(modes, 40)));
++                    dp(modes, CELL), dp(modes, 40)));
 +        }
 +        final MaterialButton drop = modes.findViewById(R.id.cameraModeHighlightButton);
-+        drop.setBackgroundTintList(ColorStateList.valueOf(0xFF3A3A3C));
++        drop.setBackgroundTintList(ColorStateList.valueOf(0xFF2B2B2D));
++        drop.setStrokeColor(ColorStateList.valueOf(0x33FFFFFF));
++        drop.setStrokeWidth(Math.max(1, dp(modes, 0.7f)));
++        drop.getLayoutParams().width = dp(modes, 86);
 +        drop.setMinHeight(0);
 +        drop.setMinimumHeight(0);
 +        drop.setMinWidth(0);
@@ -789,36 +835,98 @@ index 0000000..e66f060
 +        drop.setCornerRadius(dp(modes, 20));
 +        drop.getLayoutParams().height = dp(modes, 40);
 +        final View room = (View) names.getParent();
-+        final int pad = dp(modes, 4);
-+        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-+        paint.setColor(0xFF1C1C1E);
-+        room.setBackground(new Drawable() {
-+            @Override
-+            public void draw(Canvas canvas) {
-+                if (names.getChildCount() == 0
-+                        || names.getChildAt(0).getVisibility() != View.VISIBLE) {
-+                    return;
-+                }
-+                final float left = names.getLeft() + names.getChildAt(0).getLeft() - pad;
-+                final float right = names.getLeft()
-+                        + names.getChildAt(names.getChildCount() - 1).getRight() + pad;
-+                final float top = names.getTop() - pad;
-+                final float bottom = names.getBottom() + pad;
-+                final float round = (bottom - top) / 2;
-+                canvas.drawRoundRect(left, top, right, bottom, round, round, paint);
++        room.setBackground(new Capsule(names, false));
++        room.setForeground(new Capsule(names, true));
++    }
++
++    /** The words run under the drop, which stays in the middle. */
++    public static boolean choose(View modes, View chosen) {
++        if (!isOn(modes.getContext())) return false;
++        final ViewGroup names = modes.findViewById(R.id.cameraModeButtonsLinearLayout);
++        names.post(() -> {
++            final float to = names.getWidth() / 2f - (chosen.getLeft() + chosen.getRight()) / 2f;
++            final boolean first = !Boolean.TRUE.equals(names.getTag());
++            names.setTag(true);
++            final Runnable cut = () -> {
++                // What is out of the capsule is not seen nor touched.
++                final float middle = names.getWidth() / 2f - names.getTranslationX();
++                final int half = dp(names, WIDE / 2);
++                names.setClipBounds(new android.graphics.Rect(Math.round(middle) - half,
++                        -names.getHeight(), Math.round(middle) + half, 2 * names.getHeight()));
++            };
++            names.animate().cancel();
++            if (first) {
++                names.setTranslationX(to);
++                cut.run();
++                return;
 +            }
-+
-+            @Override
-+            public void setAlpha(int alpha) {}
-+
-+            @Override
-+            public void setColorFilter(ColorFilter filter) {}
-+
-+            @Override
-+            public int getOpacity() {
-+                return PixelFormat.TRANSLUCENT;
-+            }
++            names.animate().translationX(to).setDuration(380)
++                    .setInterpolator(new android.view.animation.PathInterpolator(
++                            0.2f, 0.9f, 0.25f, 1f))
++                    .setUpdateListener(a -> cut.run()).start();
 +        });
++        return true;
++    }
++
++    private static final float CELL = 77;
++    private static final float WIDE = 210;
++
++    /** The ground of the modes or, over them, the shade that takes them at both ends. */
++    private static final class Capsule extends Drawable {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final android.graphics.Path mShape = new android.graphics.Path();
++        private final ViewGroup mNames;
++        private final boolean mOver;
++
++        Capsule(ViewGroup names, boolean over) {
++            mNames = names;
++            mOver = over;
++            mPaint.setColor(0xFF1C1C1E);
++        }
++
++        @Override
++        public void draw(Canvas canvas) {
++            if (mNames.getChildCount() == 0
++                    || mNames.getChildAt(0).getVisibility() != View.VISIBLE) {
++                return;
++            }
++            final float middle = getBounds().exactCenterX();
++            final float half = dp(mNames, WIDE / 2);
++            final float top = mNames.getTop() - dp(mNames, 4);
++            final float bottom = mNames.getBottom() + dp(mNames, 4);
++            final float round = (bottom - top) / 2;
++            if (!mOver) {
++                canvas.drawRoundRect(middle - half, top, middle + half, bottom, round, round,
++                        mPaint);
++                return;
++            }
++            final float shade = dp(mNames, 34);
++            mShape.rewind();
++            mShape.addRoundRect(middle - half, top, middle + half, bottom, round, round,
++                    android.graphics.Path.Direction.CW);
++            canvas.save();
++            canvas.clipPath(mShape);
++            for (int side = -1; side <= 1; side += 2) {
++                final float edge = middle + side * half;
++                mPaint.setShader(new android.graphics.LinearGradient(edge - side * dp(mNames, 6), 0,
++                        edge - side * shade, 0, 0xFF1C1C1E, 0x001C1C1E,
++                        android.graphics.Shader.TileMode.CLAMP));
++                canvas.drawRect(Math.min(edge, edge - side * shade), top,
++                        Math.max(edge, edge - side * shade), bottom, mPaint);
++            }
++            canvas.restore();
++        }
++
++        @Override
++        public void setAlpha(int alpha) {}
++
++        @Override
++        public void setColorFilter(ColorFilter filter) {}
++
++        @Override
++        public int getOpacity() {
++            return PixelFormat.TRANSLUCENT;
++        }
 +    }
 +
 +    /** One lens: a dark disc, bigger and yellow when it is the one in use. */
@@ -861,8 +969,837 @@ index 0000000..e66f060
 +        } : null);
 +    }
 +}
+diff --git a/app/src/main/java/org/lineageos/aperture/ui/AngelTray.kt b/app/src/main/java/org/lineageos/aperture/ui/AngelTray.kt
+new file mode 100644
+index 0000000..923ba26
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/aperture/ui/AngelTray.kt
+@@ -0,0 +1,823 @@
++/*
++ * SPDX-FileCopyrightText: The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.aperture.ui
++
++import android.animation.ValueAnimator
++import android.annotation.SuppressLint
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.ColorFilter
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.PixelFormat
++import android.graphics.PorterDuff
++import android.graphics.PorterDuffXfermode
++import android.graphics.Typeface
++import android.graphics.drawable.Drawable
++import android.graphics.drawable.GradientDrawable
++import android.util.TypedValue
++import android.view.Gravity
++import android.view.MotionEvent
++import android.view.VelocityTracker
++import android.view.View
++import android.view.ViewGroup
++import android.view.animation.PathInterpolator
++import android.widget.FrameLayout
++import android.widget.ImageView
++import android.widget.LinearLayout
++import android.widget.TextView
++import androidx.activity.OnBackPressedCallback
++import androidx.camera.core.AspectRatio
++import androidx.camera.extensions.ExtensionMode
++import androidx.camera.video.Quality
++import androidx.constraintlayout.widget.ConstraintLayout
++import androidx.core.view.isVisible
++import kotlin.math.abs
++import kotlin.math.roundToInt
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.launch
++import org.lineageos.aperture.R
++import org.lineageos.aperture.models.CameraConfiguration
++import org.lineageos.aperture.models.CameraMode
++import org.lineageos.aperture.models.CameraState
++import org.lineageos.aperture.models.FlashMode
++import org.lineageos.aperture.models.PhotoOutputFormat
++import org.lineageos.aperture.models.TimerMode
++import org.lineageos.aperture.viewmodels.CameraViewModel
++
++/** The controls of the camera of iOS: a tray that rises from the bottom, and a card for each one. */
++class AngelTray(
++    private val page: ConstraintLayout,
++    private val model: CameraViewModel,
++    private val settings: () -> Unit,
++) {
++    private val context: Context = page.context
++    private val density = context.resources.displayMetrics.density
++
++    private var now: CameraConfiguration? = null
++    private var flash = FlashMode.OFF
++    private var flashes: Collection<FlashMode> = emptyList()
++    private var timer = TimerMode.OFF
++    private var level = 0.5f
++    private var reach = 2f
++    private var idle = true
++
++    /** What is open: nothing, the tray, or the card of one control. */
++    private var open: Kind? = null
++
++    private enum class Kind { TRAY, FLASH, ASPECT, TIMER, EXPOSURE, DEPTH, NIGHT, FORMAT, MIC, SETTINGS }
++
++    private fun dp(value: Float) = (value * density).roundToInt()
++
++    private val told = LinearLayout(context).apply {
++        gravity = Gravity.CENTER
++    }
++
++    private val opener = ImageView(context).apply {
++        id = View.generateViewId()
++        scaleType = ImageView.ScaleType.CENTER
++        contentDescription = context.getString(R.string.angel_tray)
++        setOnClickListener { show(Kind.TRAY) }
++    }
++
++    /** What is touched outside closes it. */
++    private val outside = View(context).apply {
++        isVisible = false
++        setOnClickListener { close() }
++    }
++
++    private val sheet = Sheet(context).apply { isVisible = false }
++
++    private val moved: List<View> by lazy {
++        listOf<View>(page.findViewById(R.id.primaryBarLayout), page.findViewById(R.id.secondaryBottomBarLayout))
++    }
++
++    private val hidden: List<View> by lazy {
++        listOf<View>(
++            page.findViewById(R.id.cameraModeSelectorLayout),
++            page.findViewById(R.id.galleryButtonCardView),
++            page.findViewById(R.id.flipCameraButton),
++            opener,
++        )
++    }
++
++    init {
++        val parent = ConstraintLayout.LayoutParams.PARENT_ID
++        page.addView(told, ConstraintLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44f)).apply {
++            topToTop = parent
++            startToStart = parent
++            endToEnd = parent
++            topMargin = dp(77f)
++        })
++        page.addView(opener, ConstraintLayout.LayoutParams(dp(40f), dp(40f)).apply {
++            bottomToBottom = parent
++            endToEnd = parent
++            marginEnd = dp(45f)
++        })
++        page.addView(outside, ConstraintLayout.LayoutParams(0, 0).apply {
++            topToTop = parent
++            bottomToBottom = parent
++            startToStart = parent
++            endToEnd = parent
++        })
++        page.addView(sheet, ConstraintLayout.LayoutParams(0, dp(CARD)).apply {
++            bottomToBottom = parent
++            startToStart = parent
++            endToEnd = parent
++            setMargins(dp(8f), 0, dp(8f), dp(8f))
++        })
++        // The button is beside the shutter, wherever that one is.
++        val shutter = page.findViewById<View>(R.id.shutterButton)
++        val at = IntArray(2)
++        page.viewTreeObserver.addOnPreDrawListener {
++            page.getLocationInWindow(at)
++            val here = at[1]
++            shutter.getLocationInWindow(at)
++            val middle = at[1] - here - moved[0].translationY + shutter.height / 2f
++            val to = middle - opener.top - opener.height / 2f
++            if (shutter.height > 0 && abs(opener.translationY - to) > 1) opener.translationY = to
++            true
++        }
++    }
++
++    /** Lives as long as the page. */
++    fun follow(scope: CoroutineScope) {
++        scope.launch {
++            model.cameraConfiguration.collect {
++                if (now?.cameraMode != it.cameraMode) close()
++                now = it
++                refresh()
++            }
++        }
++        scope.launch { model.flashMode.collect { flash = it; refresh() } }
++        scope.launch { model.supportedFlashModes.collect { flashes = it; refresh() } }
++        scope.launch { model.timerMode.collect { timer = it; refresh() } }
++        scope.launch { model.videoMicMode.collect { refresh() } }
++        scope.launch {
++            model.exposureCompensationRangeToLevel.collect { (range, at) ->
++                level = at
++                reach = (range.endInclusive * model.angelExposureStep).takeIf { it > 0 } ?: 2f
++                refresh()
++            }
++        }
++        scope.launch {
++            model.cameraState.collect {
++                idle = it == CameraState.IDLE
++                if (!idle) close()
++                refresh()
++            }
++        }
++    }
++
++    /** Going back goes from the card to the tray and from the tray to the camera. */
++    val back = object : OnBackPressedCallback(false) {
++        override fun handleOnBackPressed() {
++            if (open == Kind.TRAY) close() else show(Kind.TRAY)
++        }
++    }
++
++    private val ev get() = (level - 0.5f) * 2 * reach
++
++    private fun evText() = if (abs(ev) < 0.05f) "0.0" else String.format(java.util.Locale.ROOT, "%+.1f", ev)
++
++    private fun isOn(kind: Kind) = when (kind) {
++        Kind.FLASH -> flash != FlashMode.OFF
++        Kind.TIMER -> timer != TimerMode.OFF
++        Kind.EXPOSURE -> abs(ev) >= 0.05f
++        Kind.DEPTH -> now?.extensionMode == ExtensionMode.BOKEH
++        Kind.NIGHT -> now?.extensionMode == ExtensionMode.NIGHT
++        else -> false
++    }
++
++    private fun sign(kind: Kind, size: Float = 26f) = Sign(kind.name, size).apply {
++        off = when (kind) {
++            Kind.FLASH, Kind.TIMER, Kind.DEPTH, Kind.NIGHT -> !isOn(kind)
++            Kind.MIC -> !model.videoMicMode.value
++            else -> false
++        }
++        auto = kind == Kind.FLASH && flash == FlashMode.AUTO
++        words = when (kind) {
++            Kind.TIMER -> timer.seconds.takeIf { it > 0 }?.toString().orEmpty()
++            Kind.ASPECT -> aspect((now as? CameraConfiguration.Photo)?.photoAspectRatio)
++            Kind.FORMAT -> format()
++            else -> ""
++        }
++        ink = if (isOn(kind)) YELLOW else Color.WHITE
++    }
++
++    private fun aspect(ratio: Int?) = if (ratio == AspectRatio.RATIO_16_9) "16:9" else "4:3"
++
++    private fun quality(one: Quality) = when (one) {
++        Quality.SD -> "SD"
++        Quality.HD -> "HD"
++        Quality.FHD -> "HD+"
++        Quality.QHD -> "2.7K"
++        Quality.UHD -> "4K"
++        else -> "–"
++    }
++
++    /** Two lines, as "4K" over "60". */
++    private fun format() = when (val here = now) {
++        is CameraConfiguration.Photo -> photo(here.photoOutputFormat)
++        is CameraConfiguration.Video ->
++            quality(here.videoQuality) + "\n" + (here.videoFrameRate?.value ?: 30)
++        else -> ""
++    }
++
++    private fun photo(one: PhotoOutputFormat) = when (one) {
++        PhotoOutputFormat.JPEG -> "JPEG"
++        PhotoOutputFormat.JPEG_ULTRA_HDR -> "JPEG\nHDR"
++        PhotoOutputFormat.RAW -> "RAW"
++        PhotoOutputFormat.RAW_JPEG -> "RAW\nJPEG"
++    }
++
++    private fun kinds(): List<Kind> {
++        val here = now ?: return emptyList()
++        val effects = here.camera.supportedExtensionModes
++        return buildList {
++            if (flashes.any { it != FlashMode.OFF }) add(Kind.FLASH)
++            if (here is CameraConfiguration.Photo) add(Kind.ASPECT)
++            add(Kind.TIMER)
++            add(Kind.EXPOSURE)
++            if (here is CameraConfiguration.Photo && ExtensionMode.BOKEH in effects) add(Kind.DEPTH)
++            if (here is CameraConfiguration.Photo && ExtensionMode.NIGHT in effects) add(Kind.NIGHT)
++            add(Kind.FORMAT)
++            if (here is CameraConfiguration.Video) add(Kind.MIC)
++            add(Kind.SETTINGS)
++        }
++    }
++
++    private fun name(kind: Kind) = context.getString(
++        when (kind) {
++            Kind.TRAY -> R.string.angel_tray
++            Kind.FLASH -> R.string.angel_tray_flash
++            Kind.ASPECT -> R.string.angel_tray_aspect
++            Kind.TIMER -> R.string.angel_tray_timer
++            Kind.EXPOSURE -> R.string.angel_tray_exposure
++            Kind.DEPTH -> R.string.angel_tray_depth
++            Kind.NIGHT -> R.string.angel_tray_night
++            Kind.FORMAT -> R.string.angel_tray_format
++            Kind.MIC -> R.string.angel_tray_mic
++            Kind.SETTINGS -> R.string.angel_tray_settings
++        }
++    )
++
++    private fun refresh() {
++        val here = now
++        val tool = here != null && here !is CameraConfiguration.Qr
++        // Over the picture only what is not as always, and the flash and the format.
++        told.removeAllViews()
++        if (tool) {
++            kinds().filter { it == Kind.FLASH || it == Kind.FORMAT || isOn(it) }.forEach { kind ->
++                told.addView(
++                    ImageView(context).apply {
++                        scaleType = ImageView.ScaleType.CENTER
++                        contentDescription = name(kind)
++                        setImageDrawable(
++                            if (kind == Kind.EXPOSURE) {
++                                Sign("WORDS", 21f).apply { words = evText() + "\nEV"; ink = YELLOW }
++                            } else sign(kind, 21f)
++                        )
++                        setOnClickListener { if (idle) show(kind) }
++                    },
++                    LinearLayout.LayoutParams(dp(39f), ViewGroup.LayoutParams.MATCH_PARENT),
++                )
++            }
++        }
++        opener.isVisible = tool && idle
++        val changed = listOf(Kind.TIMER, Kind.EXPOSURE, Kind.DEPTH, Kind.NIGHT).any(::isOn)
++        opener.setImageDrawable(Sign("TRAY", 20f).apply { ink = if (changed) YELLOW else Color.WHITE })
++        opener.background = GradientDrawable().apply {
++            shape = GradientDrawable.OVAL
++            setColor(0xFF1C1C1E.toInt())
++            if (changed) setStroke(dp(1.5f), YELLOW)
++        }
++        open?.let { fill(it) }
++    }
++
++    private fun show(kind: Kind) {
++        if (kind == Kind.SETTINGS) {
++            close()
++            settings()
++            return
++        }
++        if (kind == Kind.MIC) {
++            model.toggleVideoMicrophoneEnabled()
++            return
++        }
++        val first = open == null
++        open = kind
++        back.isEnabled = true
++        fill(kind)
++        val to = if (kind == Kind.TRAY) dp(47f + 112f * ((kinds().size + 2) / 3) + 6f) else dp(CARD)
++        outside.isVisible = true
++        if (first) {
++            sheet.layoutParams = sheet.layoutParams.apply { height = to }
++            sheet.isVisible = true
++            sheet.translationY = to + dp(16f).toFloat()
++        }
++        sheet.animate().translationY(0f).setDuration(420).setInterpolator(EASE).start()
++        val from = sheet.layoutParams.height
++        if (from != to) {
++            ValueAnimator.ofInt(from, to).apply {
++                duration = 380
++                interpolator = EASE
++                addUpdateListener { anim ->
++                    sheet.layoutParams = sheet.layoutParams.apply { height = anim.animatedValue as Int }
++                }
++            }.start()
++        }
++        // The tray goes over everything; for a card the shutter rises and can be used.
++        val tray = kind == Kind.TRAY
++        hidden.forEach { it.animate().alpha(0f).setDuration(180).start() }
++        moved.forEach {
++            it.animate().translationY(if (tray) 0f else -dp(84f).toFloat())
++                .alpha(if (tray) 0f else 1f).setDuration(380).setInterpolator(EASE).start()
++        }
++    }
++
++    fun close() {
++        if (open == null) return
++        open = null
++        back.isEnabled = false
++        outside.isVisible = false
++        sheet.animate().translationY(sheet.height + dp(16f).toFloat()).setDuration(320)
++            .setInterpolator(EASE).withEndAction { if (open == null) sheet.isVisible = false }.start()
++        hidden.forEach { it.animate().alpha(1f).setDuration(260).start() }
++        moved.forEach {
++            it.animate().translationY(0f).alpha(1f).setDuration(380).setInterpolator(EASE).start()
++        }
++    }
++
++    private fun text(words: String, size: Float, color: Int = Color.WHITE) = TextView(context).apply {
++        text = words
++        setTextColor(color)
++        setTextSize(TypedValue.COMPLEX_UNIT_DIP, size)
++        typeface = Typeface.create(Typeface.DEFAULT, 500, false)
++        gravity = Gravity.CENTER
++        includeFontPadding = false
++        maxLines = 1
++    }
++
++    /** What the ruler of the exposure shows moves by itself, and is not made again under the finger. */
++    private var ruler: Pair<Ruler, TextView>? = null
++
++    private fun fill(kind: Kind) {
++        if (kind == Kind.EXPOSURE) {
++            ruler?.takeIf { it.first.isAttachedToWindow }?.let { (scale, value) ->
++                value.text = evText()
++                scale.invalidate()
++                return
++            }
++        }
++        ruler = null
++        sheet.removeAllViews()
++        if (kind == Kind.TRAY) tray() else card(kind)
++    }
++
++    private fun tray() {
++        sheet.addView(
++            View(context).apply {
++                background = GradientDrawable().apply {
++                    setColor(0x66FFFFFF)
++                    cornerRadius = dp(2f).toFloat()
++                }
++            },
++            FrameLayout.LayoutParams(dp(36f), dp(4f), Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8f) },
++        )
++        kinds().chunked(3).forEachIndexed { at, some ->
++            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_HORIZONTAL }
++            some.forEach { kind ->
++                val cell = LinearLayout(context).apply {
++                    orientation = LinearLayout.VERTICAL
++                    gravity = Gravity.CENTER_HORIZONTAL
++                    contentDescription = name(kind)
++                    setOnClickListener { show(kind) }
++                }
++                cell.addView(ImageView(context).apply {
++                    scaleType = ImageView.ScaleType.CENTER
++                    background = GradientDrawable().apply {
++                        shape = GradientDrawable.OVAL
++                        setColor(0x8F000000.toInt())
++                    }
++                    setImageDrawable(sign(kind))
++                }, LinearLayout.LayoutParams(dp(58f), dp(58f)))
++                cell.addView(text(name(kind), 13f).apply { letterSpacing = 0.04f },
++                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(18f)).apply { topMargin = dp(9f) })
++                row.addView(cell, LinearLayout.LayoutParams(dp(116f), ViewGroup.LayoutParams.MATCH_PARENT))
++            }
++            sheet.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(112f)).apply {
++                topMargin = dp(47f + 112f * at)
++            })
++        }
++    }
++
++    private class Choice(val sign: Drawable, val name: String, val chosen: Boolean, val run: () -> Unit)
++
++    private fun words(what: String, chosen: Boolean) = Sign("WORDS", 24f).apply {
++        words = what
++        ink = if (chosen) YELLOW else Color.WHITE
++    }
++
++    private fun choices(kind: Kind): List<Choice> {
++        val here = now ?: return emptyList()
++        return when (kind) {
++            Kind.FLASH -> listOf(FlashMode.AUTO, FlashMode.ON, FlashMode.TORCH, FlashMode.SCREEN, FlashMode.OFF)
++                .filter { it in flashes }.map { one ->
++                    Choice(
++                        Sign("FLASH", 24f).apply {
++                            off = one == FlashMode.OFF
++                            auto = one == FlashMode.AUTO
++                            ink = if (one == flash) YELLOW else Color.WHITE
++                        },
++                        context.getString(
++                            when (one) {
++                                FlashMode.AUTO -> R.string.angel_tray_auto
++                                FlashMode.OFF -> R.string.angel_tray_off
++                                else -> R.string.angel_tray_on
++                            }
++                        ),
++                        one == flash,
++                    ) { model.angelFlash(one) }
++                }
++            Kind.TIMER -> TimerMode.entries.map { one ->
++                Choice(
++                    Sign("TIMER", 24f).apply {
++                        off = one == TimerMode.OFF
++                        words = if (one == TimerMode.OFF) "" else one.seconds.toString()
++                        ink = if (one == timer) YELLOW else Color.WHITE
++                    },
++                    if (one == TimerMode.OFF) context.getString(R.string.angel_tray_off) else "${one.seconds}s",
++                    one == timer,
++                ) { model.angelTimer(one) }
++            }
++            Kind.ASPECT -> listOf(AspectRatio.RATIO_4_3, AspectRatio.RATIO_16_9).map { one ->
++                val chosen = one == (here as? CameraConfiguration.Photo)?.photoAspectRatio
++                Choice(
++                    Sign("ASPECT", 26f).apply {
++                        words = aspect(one)
++                        ink = if (chosen) YELLOW else Color.WHITE
++                    }, aspect(one), chosen,
++                ) { model.angelAspect(one) }
++            }
++            Kind.DEPTH, Kind.NIGHT -> listOf(true, false).map { on ->
++                Choice(
++                    Sign(kind.name, 24f).apply {
++                        off = !on
++                        ink = if (on == isOn(kind)) YELLOW else Color.WHITE
++                    },
++                    context.getString(if (on) R.string.angel_tray_on else R.string.angel_tray_off),
++                    on == isOn(kind),
++                ) {
++                    model.angelEffect(
++                        when {
++                            !on -> ExtensionMode.NONE
++                            kind == Kind.NIGHT -> ExtensionMode.NIGHT
++                            else -> ExtensionMode.BOKEH
++                        }
++                    )
++                }
++            }
++            Kind.FORMAT -> when (here) {
++                is CameraConfiguration.Photo -> PhotoOutputFormat.entries
++                    .filter { it == PhotoOutputFormat.JPEG || it in here.camera.supportedPhotoOutputFormats }
++                    .map { one ->
++                        val chosen = one == here.photoOutputFormat
++                        Choice(words(photo(one), chosen), photo(one).replace("\n", " + "), chosen) {
++                            model.angelFormat(one)
++                        }
++                    }
++                is CameraConfiguration.Video ->
++                    listOf(Quality.HD, Quality.FHD, Quality.QHD, Quality.UHD)
++                        .filter { it in here.camera.supportedVideoQualities }.map { one ->
++                            val chosen = one == here.videoQuality
++                            Choice(words(quality(one), chosen), quality(one), chosen) { model.angelQuality(one) }
++                        }
++                else -> emptyList()
++            }
++            else -> emptyList()
++        }
++    }
++
++    private fun card(kind: Kind) {
++        sheet.addView(ImageView(context).apply {
++            scaleType = ImageView.ScaleType.CENTER
++            setImageDrawable(Sign("BACK", 18f))
++            contentDescription = context.getString(R.string.angel_tray)
++            setOnClickListener { show(Kind.TRAY) }
++        }, FrameLayout.LayoutParams(dp(48f), dp(48f)).apply {
++            leftMargin = dp(14f)
++            topMargin = dp(12f)
++        })
++        fun put(view: View, middle: Float, height: Float, width: Int = ViewGroup.LayoutParams.WRAP_CONTENT) =
++            sheet.addView(view, FrameLayout.LayoutParams(width, dp(height), Gravity.CENTER_HORIZONTAL).apply {
++                topMargin = dp(middle - height / 2)
++            })
++        put(text(name(kind), 13f).apply { letterSpacing = 0.04f }, 24f, 18f)
++        if (kind == Kind.EXPOSURE) {
++            val value = text(evText(), 22f)
++            val scale = Ruler(context, { level }, { reach }) { model.setExposureCompensationLevel(it) }
++            put(value, 63f, 28f)
++            put(scale, 107f, 48f, ViewGroup.LayoutParams.MATCH_PARENT)
++            ruler = scale to value
++            return
++        }
++        val all = choices(kind)
++        val video = (now as? CameraConfiguration.Video)?.takeIf { kind == Kind.FORMAT }
++        if (video == null) {
++            put(text(all.firstOrNull { it.chosen }?.name.orEmpty(), 22f), 63f, 28f)
++            put(line(all), 103f, 48f)
++            return
++        }
++        // What it measures and, under it, how many in a second.
++        put(line(all), 66f, 44f)
++        val rates = video.camera.supportedVideoQualities[video.videoQuality]?.supportedFrameRates.orEmpty()
++        put(line(rates.sorted().map { one ->
++            val chosen = one == video.videoFrameRate
++            Choice(words(one.value.toString(), chosen), one.value.toString(), chosen) { model.angelRate(one) }
++        }), 112f, 44f)
++    }
++
++    private fun line(all: List<Choice>) = LinearLayout(context).apply {
++        all.forEach { one ->
++            addView(ImageView(context).apply {
++                scaleType = ImageView.ScaleType.CENTER
++                setImageDrawable(one.sign)
++                contentDescription = one.name
++                setOnClickListener { one.run() }
++            }, LinearLayout.LayoutParams(dp(52f), ViewGroup.LayoutParams.MATCH_PARENT))
++        }
++    }
++
++    /** It follows the finger down, and lets go of it to close. */
++    private inner class Sheet(context: Context) : FrameLayout(context) {
++        private var from = 0f
++        private var side = 0f
++        private var speed: VelocityTracker? = null
++
++        init {
++            background = GradientDrawable().apply {
++                setColor(0xB81E1E21.toInt())
++                cornerRadius = dp(44f).toFloat()
++                setStroke(dp(0.7f).coerceAtLeast(1), 0x2EFFFFFF)
++            }
++            clipToOutline = true
++            isClickable = true
++        }
++
++        override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
++            when (event.actionMasked) {
++                MotionEvent.ACTION_DOWN -> {
++                    from = event.rawY
++                    side = event.rawX
++                }
++                MotionEvent.ACTION_MOVE ->
++                    return event.rawY - from > dp(10f) && event.rawY - from > abs(event.rawX - side)
++            }
++            return false
++        }
++
++        @SuppressLint("ClickableViewAccessibility")
++        override fun onTouchEvent(event: MotionEvent): Boolean {
++            // Measured on the glass, for the sheet itself is moving.
++            val finger = MotionEvent.obtain(event).apply { setLocation(event.rawX, event.rawY) }
++            when (event.actionMasked) {
++                MotionEvent.ACTION_DOWN -> speed = VelocityTracker.obtain()
++                MotionEvent.ACTION_MOVE -> {
++                    animate().cancel()
++                    val by = event.rawY - from
++                    translationY = if (by > 0) by else -dp(10f) * (1 - 1 / (1 - by / dp(60f)))
++                }
++                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
++                    speed?.computeCurrentVelocity(1000)
++                    val fast = speed?.yVelocity ?: 0f
++                    speed?.recycle()
++                    speed = null
++                    if (translationY > height / 3f || fast > dp(500f)) close()
++                    else animate().translationY(0f).setDuration(300).setInterpolator(EASE).start()
++                }
++            }
++            if (speed == null && event.actionMasked == MotionEvent.ACTION_MOVE) speed = VelocityTracker.obtain()
++            speed?.addMovement(finger)
++            finger.recycle()
++            return true
++        }
++    }
++
++    /** The marks run under a needle that does not move. */
++    @SuppressLint("ViewConstructor")
++    private class Ruler(
++        context: Context,
++        private val at: () -> Float,
++        private val reach: () -> Float,
++        private val set: (Float) -> Unit,
++    ) : View(context) {
++        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
++        private val unit = resources.displayMetrics.density
++        private var last = 0f
++        private var here = 0f
++
++        /** How far are two marks, which are a tenth of a step. */
++        private val gap = 9 * unit
++
++        override fun onDraw(canvas: Canvas) {
++            val most = (reach() * 10).roundToInt()
++            val value = (at() - 0.5f) * 2 * most
++            val middle = width / 2f
++            for (mark in -most..most) {
++                val x = middle + (mark - value) * gap
++                if (x < 0 || x > width) continue
++                val whole = mark % 10 == 0
++                val far = 1 - abs(x - middle) / middle
++                paint.color = Color.WHITE
++                paint.alpha = ((if (whole) 255 else 130) * far.coerceIn(0f, 1f)).roundToInt()
++                paint.strokeWidth = 1.5f * unit
++                canvas.drawLine(x, height / 2f - 7 * unit, x, height / 2f + 7 * unit, paint)
++                if (mark == 0) canvas.drawCircle(x, height / 2f - 13 * unit, 2 * unit, paint)
++            }
++            paint.color = YELLOW
++            paint.strokeWidth = 2.5f * unit
++            canvas.drawLine(middle, height / 2f - 12 * unit, middle, height / 2f + 12 * unit, paint)
++        }
++
++        @SuppressLint("ClickableViewAccessibility")
++        override fun onTouchEvent(event: MotionEvent): Boolean {
++            when (event.actionMasked) {
++                MotionEvent.ACTION_DOWN -> {
++                    parent.requestDisallowInterceptTouchEvent(true)
++                    last = event.x
++                    here = at()
++                }
++                MotionEvent.ACTION_MOVE -> {
++                    val before = here
++                    here = (here - (event.x - last) / gap / (reach() * 20)).coerceIn(0f, 1f)
++                    last = event.x
++                    // It is felt when it passes over nothing.
++                    if ((before - 0.5f) * (here - 0.5f) < 0) {
++                        performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
++                    }
++                    set(if (abs(here - 0.5f) < 0.006f) 0.5f else here)
++                }
++            }
++            return true
++        }
++    }
++
++    /** Every drawing of the camera, in a square of 24. */
++    private inner class Sign(private val kind: String, private val size: Float) : Drawable() {
++        var off = false
++        var auto = false
++        var words = ""
++        var ink = Color.WHITE
++        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++            strokeCap = Paint.Cap.ROUND
++            strokeJoin = Paint.Join.ROUND
++        }
++        private val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++            textAlign = Paint.Align.CENTER
++            typeface = Typeface.create(Typeface.DEFAULT, 700, false)
++        }
++
++        override fun getIntrinsicWidth() = dp(size)
++        override fun getIntrinsicHeight() = dp(size)
++
++        private fun line(width: Float = 1.6f) {
++            paint.style = Paint.Style.STROKE
++            paint.strokeWidth = width
++        }
++
++        private fun say(canvas: Canvas, what: String, x: Float, middle: Float, tall: Float) {
++            letters.textSize = tall
++            letters.color = ink
++            canvas.drawText(what, x, middle - (letters.ascent() + letters.descent()) / 2, letters)
++        }
++
++        override fun draw(canvas: Canvas) {
++            canvas.save()
++            canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
++            canvas.scale(bounds.width() / 24f, bounds.height() / 24f)
++            val layer = canvas.saveLayer(-4f, -4f, 28f, 28f, null)
++            paint.xfermode = null
++            paint.color = ink
++            paint.style = Paint.Style.FILL
++            when (kind) {
++                "TRAY" -> for (i in 0..5) {
++                    canvas.drawCircle(5.4f + 6.6f * (i % 3), 8.7f + 6.6f * (i / 3), 2.15f, paint)
++                }
++                "BACK" -> {
++                    line(2.4f)
++                    canvas.drawPath(Path().apply {
++                        moveTo(15f, 4f); lineTo(7.5f, 12f); lineTo(15f, 20f)
++                    }, paint)
++                }
++                "FLASH" -> canvas.drawPath(Path().apply {
++                    moveTo(13.6f, 2f); lineTo(5.6f, 13.2f); lineTo(11f, 13.2f)
++                    lineTo(9.6f, 22f); lineTo(18f, 10.2f); lineTo(12.4f, 10.2f); close()
++                }, paint)
++                "TIMER" -> {
++                    line()
++                    canvas.drawArc(3.2f, 3.2f, 20.8f, 20.8f, -90f, 312f, false, paint)
++                    canvas.drawLine(12f, 3.2f, 12f, 6.4f, paint)
++                    if (words.isNotEmpty()) say(canvas, words, 12f, 12.4f, if (words.length > 1) 8.6f else 10f)
++                    else canvas.drawLine(12f, 12f, 8.6f, 8.6f, paint)
++                }
++                "ASPECT" -> {
++                    line()
++                    for (turn in 0..3) {
++                        canvas.save()
++                        canvas.rotate(90f * turn, 12f, 12f)
++                        canvas.drawPath(Path().apply {
++                            moveTo(2.6f, 7.6f); lineTo(2.6f, 5.4f)
++                            quadTo(2.6f, 2.6f, 5.4f, 2.6f); lineTo(7.6f, 2.6f)
++                        }, paint)
++                        canvas.restore()
++                    }
++                    say(canvas, words, 12f, 12f, if (words.length > 3) 7.4f else 9f)
++                }
++                "EXPOSURE" -> {
++                    line(1.7f)
++                    canvas.drawLine(6f, 8.6f, 18f, 8.6f, paint)
++                    canvas.drawLine(12f, 2.6f, 12f, 14.6f, paint)
++                    canvas.drawLine(6f, 19.4f, 18f, 19.4f, paint)
++                }
++                "NIGHT" -> {
++                    canvas.drawPath(Path().apply {
++                        addCircle(11.6f, 12.4f, 8.8f, Path.Direction.CW)
++                        op(Path().apply { addCircle(15.8f, 8.6f, 7.2f, Path.Direction.CW) }, Path.Op.DIFFERENCE)
++                    }, paint)
++                }
++                "DEPTH" -> {
++                    line(1.8f)
++                    canvas.drawPath(Path().apply {
++                        moveTo(17.4f, 4f); cubicTo(14f, 2f, 12.8f, 4.6f, 12.2f, 8f)
++                        lineTo(10.6f, 17f); cubicTo(10f, 20.6f, 8.6f, 22f, 6f, 20.4f)
++                        moveTo(8f, 10f); lineTo(16.4f, 10f)
++                    }, paint)
++                }
++                "MIC" -> {
++                    canvas.drawRoundRect(8.8f, 2.4f, 15.2f, 14f, 3.2f, 3.2f, paint)
++                    line()
++                    canvas.drawArc(5.4f, 5f, 18.6f, 17.6f, 10f, 160f, false, paint)
++                    canvas.drawLine(12f, 17.6f, 12f, 21.4f, paint)
++                }
++                "SETTINGS" -> {
++                    line(1.7f)
++                    canvas.drawCircle(12f, 12f, 6.6f, paint)
++                    canvas.drawCircle(12f, 12f, 2.2f, paint)
++                    line(2.6f)
++                    for (i in 0..7) {
++                        canvas.save()
++                        canvas.rotate(45f * i, 12f, 12f)
++                        canvas.drawLine(12f, 2.6f, 12f, 4f, paint)
++                        canvas.restore()
++                    }
++                }
++                // FORMAT and any other are only words.
++                else -> {
++                    val rows = words.split('\n')
++                    if (rows.size == 1) say(canvas, rows[0], 12f, 12f, 10.5f)
++                    else {
++                        say(canvas, rows[0], 12f, 8f, 11f)
++                        say(canvas, rows[1], 12f, 18.4f, 7.6f)
++                    }
++                }
++            }
++            if (off) {
++                line(4.6f)
++                paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
++                canvas.drawLine(4f, 3.4f, 20.6f, 20f, paint)
++                paint.xfermode = null
++                line()
++                canvas.drawLine(4f, 3.4f, 20.6f, 20f, paint)
++            }
++            if (auto) {
++                paint.style = Paint.Style.FILL
++                paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
++                canvas.drawCircle(18f, 17.4f, 6.2f, paint)
++                paint.xfermode = null
++                canvas.drawCircle(18f, 17.4f, 5f, paint)
++                letters.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
++                say(canvas, "A", 18f, 17.4f, 7.6f)
++                letters.xfermode = null
++            }
++            canvas.restoreToCount(layer)
++            canvas.restore()
++        }
++
++        override fun setAlpha(alpha: Int) {}
++        override fun setColorFilter(filter: ColorFilter?) {}
++
++        @Deprecated("Deprecated in Java")
++        override fun getOpacity() = PixelFormat.TRANSLUCENT
++    }
++
++    private companion object {
++        const val CARD = 167f
++        const val YELLOW = 0xFFFFD60A.toInt()
++        val EASE = PathInterpolator(0.22f, 1f, 0.36f, 1f)
++    }
++}
 diff --git a/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt b/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt
-index a32f3df..1c0be3d 100644
+index a32f3df..b764884 100644
 --- a/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt
 +++ b/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt
 @@ -19,6 +19,7 @@ import org.lineageos.aperture.R
@@ -873,11 +1810,12 @@ index a32f3df..1c0be3d 100644
  import org.lineageos.aperture.utils.TimeUtils
  import kotlin.reflect.cast
  
-@@ -70,6 +71,7 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
+@@ -70,6 +71,8 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
          cameraToButton.forEach {
              it.value.isEnabled = cameraMode != it.key
          }
 +        AngelCamera.mode(this, cameraMode == CameraMode.PHOTO)
++        if (AngelCamera.choose(this, currentCameraModeButton)) return
  
          // Animate camera mode change
          doOnLayout {
@@ -901,3 +1839,235 @@ index c15c0b3..a48a489 100644
      }
  
      private fun formatZoomRatio(zoomRatio: Float): String =
+diff --git a/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt b/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
+index 01d2461..0c9b2fa 100644
+--- a/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
++++ b/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
+@@ -90,6 +90,7 @@ import org.lineageos.aperture.models.ThermalStatus
+ import org.lineageos.aperture.models.TimerMode
+ import org.lineageos.aperture.qr.QrImageAnalyzer
+ import org.lineageos.aperture.repositories.CameraRepository
++import org.lineageos.aperture.ui.AngelCamera
+ import org.lineageos.aperture.utils.CameraSoundsUtils
+ import org.lineageos.aperture.utils.StorageUtils
+ import java.io.ByteArrayOutputStream
+@@ -169,12 +170,14 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+     /**
+      * The initial camera mode.
+      */
+-    var initialCameraMode = preferencesRepository.lastCameraMode.value
++    var initialCameraMode =
++        if (AngelCamera.isOn(applicationContext)) CameraMode.PHOTO else preferencesRepository.lastCameraMode.value
+ 
+     /**
+      * The initial camera facing.
+      */
+-    var initialCameraFacing = preferencesRepository.lastCameraFacing.value
++    var initialCameraFacing =
++        if (AngelCamera.isOn(applicationContext)) CameraFacing.BACK else preferencesRepository.lastCameraFacing.value
+ 
+     /**
+      * Whether the current session is in single capture mode.
+@@ -210,7 +213,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+         .stateIn(
+             scope = viewModelScope,
+             started = SharingStarted.Eagerly,
+-            initialValue = preferencesRepository.lastCameraFacing.value,
++            initialValue = initialCameraFacing,
+         )
+ 
+     /**
+@@ -223,7 +226,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+         .stateIn(
+             scope = viewModelScope,
+             started = SharingStarted.WhileSubscribed(),
+-            initialValue = preferencesRepository.lastCameraMode.value,
++            initialValue = initialCameraMode,
+         )
+ 
+     /**
+@@ -1365,6 +1368,63 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+         preferencesRepository.forceTorchHelpShown.value = forceTorchHelpShown
+     }
+ 
++    /** How many EV is one step of the exposure compensation. */
++    val angelExposureStep: Float
++        get() = cameraController.cameraInfo?.exposureState?.exposureCompensationStep?.toFloat()
++            ?.takeIf { it > 0f } ?: (1f / 6)
++
++    fun angelFlash(flashMode: FlashMode) {
++        forceTorch.value = false
++        when (_cameraConfiguration.value?.cameraMode) {
++            CameraMode.PHOTO -> preferencesRepository.photoFlashMode.value = flashMode
++            CameraMode.VIDEO -> preferencesRepository.videoFlashMode.value = flashMode
++            else -> qrFlashMode.value = flashMode
++        }
++    }
++
++    fun angelTimer(timerMode: TimerMode) {
++        preferencesRepository.timerMode.value = timerMode
++    }
++
++    fun angelAspect(ratio: Int) = updateConfiguration<CameraConfiguration.Photo> {
++        preferencesRepository.photoAspectRatio.value = ratio
++        it.copy(photoAspectRatio = ratio)
++    }
++
++    fun angelEffect(extensionMode: Int) = updateConfiguration<CameraConfiguration.Photo> {
++        preferencesRepository.photoEffect.value = extensionMode
++        it.copy(extensionMode = extensionMode)
++    }
++
++    fun angelFormat(format: PhotoOutputFormat) = updateConfiguration<CameraConfiguration.Photo> {
++        val raw = format == PhotoOutputFormat.RAW || format == PhotoOutputFormat.RAW_JPEG
++        preferencesRepository.enableRawImageCapture.value = raw
++        preferencesRepository.disableJpegWithRaw.value = format == PhotoOutputFormat.RAW
++        if (!raw) {
++            preferencesRepository.usePhotoJpegUltraHdr.value =
++                format == PhotoOutputFormat.JPEG_ULTRA_HDR
++        }
++        it.copy(photoOutputFormat = format)
++    }
++
++    fun angelQuality(quality: Quality) = updateConfiguration<CameraConfiguration.Video> {
++        val info = it.camera.supportedVideoQualities[quality] ?: return@updateConfiguration it
++        preferencesRepository.videoQuality.value = quality
++        it.copy(
++            videoQuality = quality,
++            videoFrameRate = it.videoFrameRate.takeIf { rate -> rate in info.supportedFrameRates }
++                ?: info.supportedFrameRates.firstOrNull(),
++            videoDynamicRange = it.videoDynamicRange.takeIf { range ->
++                range in info.supportedDynamicRanges
++            } ?: info.supportedDynamicRanges.first(),
++        )
++    }
++
++    fun angelRate(rate: org.lineageos.aperture.models.FrameRate) = updateConfiguration<CameraConfiguration.Video> {
++        preferencesRepository.videoFrameRate.value = rate
++        it.copy(videoFrameRate = rate)
++    }
++
+     /**
+      * Cycle to the next grid mode.
+      */
+diff --git a/app/src/main/res/drawable/ic_angel_timer.xml b/app/src/main/res/drawable/ic_angel_timer.xml
+new file mode 100644
+index 0000000..661cdfe
+--- /dev/null
++++ b/app/src/main/res/drawable/ic_angel_timer.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:tint="?attr/colorControlNormal"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M9.5,2.5H14.5M12,9V13.5M12,21A7.5,7.5 0,1 0,12 6A7.5,7.5 0,1 0,12 21Z"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="1.8"
++        android:strokeLineCap="round" />
++</vector>
+diff --git a/app/src/main/res/values-es/angel_strings.xml b/app/src/main/res/values-es/angel_strings.xml
+new file mode 100644
+index 0000000..ec608cd
+--- /dev/null
++++ b/app/src/main/res/values-es/angel_strings.xml
+@@ -0,0 +1,30 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="angel_timer_5">TIMER 5S</string>
++    <string name="angel_tray">Controles de cámara</string>
++    <string name="angel_tray_flash">FLASH</string>
++    <string name="angel_tray_aspect">ASPECTO</string>
++    <string name="angel_tray_timer">TEMPORIZADOR</string>
++    <string name="angel_tray_exposure">EXPOSICIÓN</string>
++    <string name="angel_tray_depth">PROFUNDIDAD</string>
++    <string name="angel_tray_night">MODO NOCHE</string>
++    <string name="angel_tray_format">FORMATO</string>
++    <string name="angel_tray_mic">MICRÓFONO</string>
++    <string name="angel_tray_settings">AJUSTES</string>
++    <string name="angel_tray_auto">Automático</string>
++    <string name="angel_tray_on">Activado</string>
++    <string name="angel_tray_off">Desactivado</string>
++    <string name="angel_grid">Cuadrícula</string>
++    <string name="angel_grid_off">No</string>
++    <string name="angel_grid_golden">Proporción áurea</string>
++    <string-array name="angel_grids">
++        <item>@string/angel_grid_off</item>
++        <item>3 × 3</item>
++        <item>4 × 4</item>
++        <item>@string/angel_grid_golden</item>
++    </string-array>
++</resources>
+diff --git a/app/src/main/res/values/angel_strings.xml b/app/src/main/res/values/angel_strings.xml
+new file mode 100644
+index 0000000..c14b542
+--- /dev/null
++++ b/app/src/main/res/values/angel_strings.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The Angel OS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="angel_timer_5">TIMER 5S</string>
++    <string name="angel_tray">Camera Controls</string>
++    <string name="angel_tray_flash">FLASH</string>
++    <string name="angel_tray_aspect">ASPECT</string>
++    <string name="angel_tray_timer">TIMER</string>
++    <string name="angel_tray_exposure">EXPOSURE</string>
++    <string name="angel_tray_depth">DEPTH</string>
++    <string name="angel_tray_night">NIGHT MODE</string>
++    <string name="angel_tray_format">FORMAT</string>
++    <string name="angel_tray_mic">MICROPHONE</string>
++    <string name="angel_tray_settings">SETTINGS</string>
++    <string name="angel_tray_auto">Auto</string>
++    <string name="angel_tray_on">On</string>
++    <string name="angel_tray_off">Off</string>
++    <string name="angel_grid">Grid</string>
++    <string name="angel_grid_off">Off</string>
++    <string name="angel_grid_golden">Golden Ratio</string>
++    <string-array name="angel_grids">
++        <item>@string/angel_grid_off</item>
++        <item>3 × 3</item>
++        <item>4 × 4</item>
++        <item>@string/angel_grid_golden</item>
++    </string-array>
++    <string-array name="angel_grid_values" translatable="false">
++        <item>off</item>
++        <item>on_3</item>
++        <item>on_4</item>
++        <item>on_goldenratio</item>
++    </string-array>
++</resources>
+diff --git a/app/src/main/res/xml/root_preferences.xml b/app/src/main/res/xml/root_preferences.xml
+index e3f847b..d9ce016 100644
+--- a/app/src/main/res/xml/root_preferences.xml
++++ b/app/src/main/res/xml/root_preferences.xml
+@@ -37,6 +37,15 @@
+             app:summary="@string/leveler_summary"
+             app:title="@string/leveler_title" />
+ 
++        <ListPreference
++            app:defaultValue="off"
++            app:entries="@array/angel_grids"
++            app:entryValues="@array/angel_grid_values"
++            app:iconSpaceReserved="false"
++            app:key="last_grid_mode"
++            app:title="@string/angel_grid"
++            app:useSimpleSummaryProvider="true" />
++
+         <Preference
+             app:fragment="org.lineageos.aperture.SettingsActivity$GesturesSettingsFragment"
+             app:iconSpaceReserved="false"

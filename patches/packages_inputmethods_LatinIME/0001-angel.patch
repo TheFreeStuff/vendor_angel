@@ -1,3 +1,27 @@
+diff --git a/java/AndroidManifest.xml b/java/AndroidManifest.xml
+index 992748c76..9d2d88738 100644
+--- a/java/AndroidManifest.xml
++++ b/java/AndroidManifest.xml
+@@ -65,6 +65,7 @@
+          android:icon="@mipmap/ic_launcher"
+          android:supportsRtl="true"
+          android:allowBackup="true"
++         android:usesNonSdkApi="true"
+          android:defaultToDeviceProtectedStorage="true"
+          android:directBootAware="true">
+ 
+@@ -205,6 +206,11 @@
+         </receiver>
+ 
+         <!-- Content providers -->
++        <!-- The page of the keyboards in the settings of the system -->
++        <provider android:name=".settings.AngelKeysProvider"
++             android:authorities="org.theangelos.keyboard"
++             android:exported="true"
++             android:permission="android.permission.WRITE_SECURE_SETTINGS" />
+         <provider android:name="com.android.inputmethod.dictionarypack.DictionaryProvider"
+              android:grantUriPermissions="true"
+              android:exported="false"
 diff --git a/java/res/drawable/angel_pad_mic.xml b/java/res/drawable/angel_pad_mic.xml
 new file mode 100644
 index 000000000..4dda89c7f
@@ -378,7 +402,7 @@ index 000000000..441605e83
 +</selector>
 diff --git a/java/res/drawable/keyboard_key_feedback_background_ios_dark.xml b/java/res/drawable/keyboard_key_feedback_background_ios_dark.xml
 new file mode 100644
-index 000000000..1756151c9
+index 000000000..2e1cdfae7
 --- /dev/null
 +++ b/java/res/drawable/keyboard_key_feedback_background_ios_dark.xml
 @@ -0,0 +1,12 @@
@@ -388,7 +412,7 @@ index 000000000..1756151c9
 +    SPDX-License-Identifier: Apache-2.0
 +-->
 +<shape xmlns:android="http://schemas.android.com/apk/res/android">
-+    <solid android:color="@color/key_background_ios_dark"/>
++    <solid android:color="#3F3F42"/>
 +    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
 +    <size
 +        android:width="40dp"
@@ -396,7 +420,7 @@ index 000000000..1756151c9
 +</shape>
 diff --git a/java/res/drawable/keyboard_key_feedback_background_ios_light.xml b/java/res/drawable/keyboard_key_feedback_background_ios_light.xml
 new file mode 100644
-index 000000000..6788c8d31
+index 000000000..f594a5b0b
 --- /dev/null
 +++ b/java/res/drawable/keyboard_key_feedback_background_ios_light.xml
 @@ -0,0 +1,12 @@
@@ -406,7 +430,7 @@ index 000000000..6788c8d31
 +    SPDX-License-Identifier: Apache-2.0
 +-->
 +<shape xmlns:android="http://schemas.android.com/apk/res/android">
-+    <solid android:color="@color/key_background_ios_light"/>
++    <solid android:color="#FFFFFF"/>
 +    <corners android:radius="@dimen/keyboard_key_corner_radius_ios" />
 +    <size
 +        android:width="40dp"
@@ -637,7 +661,7 @@ index 000000000..e4d96084b
 +</vector>
 diff --git a/java/res/values/angel.xml b/java/res/values/angel.xml
 new file mode 100644
-index 000000000..6045181fd
+index 000000000..0d8c45ce1
 --- /dev/null
 +++ b/java/res/values/angel.xml
 @@ -0,0 +1,49 @@
@@ -653,9 +677,9 @@ index 000000000..6045181fd
 +    <color name="icon_color_ios_light">#000000</color>
 +    <color name="key_action_background_ios_light">#007AFF</color>
 +    <color name="key_action_background_pressed_ios_light">#0062CC</color>
-+    <color name="key_background_ios_light">#FFFFFF</color>
++    <color name="key_background_ios_light">#E6FFFFFF</color>
 +    <color name="key_background_pressed_ios_light">#C9CAD1</color>
-+    <color name="key_functional_background_ios_light">#FFFFFF</color>
++    <color name="key_functional_background_ios_light">#E6FFFFFF</color>
 +    <color name="key_functional_background_pressed_ios_light">#C9CAD1</color>
 +    <color name="key_functional_text_color_ios_light">#000000</color>
 +    <color name="key_hint_letter_color_ios_light">#00000000</color>
@@ -675,10 +699,10 @@ index 000000000..6045181fd
 +    <color name="icon_color_ios_dark">#FFFFFF</color>
 +    <color name="key_action_background_ios_dark">#0A84FF</color>
 +    <color name="key_action_background_pressed_ios_dark">#0869CC</color>
-+    <color name="key_background_ios_dark">#363638</color>
-+    <color name="key_background_pressed_ios_dark">#5C5C60</color>
-+    <color name="key_functional_background_ios_dark">#363638</color>
-+    <color name="key_functional_background_pressed_ios_dark">#5C5C60</color>
++    <color name="key_background_ios_dark">#38FFFFFF</color>
++    <color name="key_background_pressed_ios_dark">#66FFFFFF</color>
++    <color name="key_functional_background_ios_dark">#38FFFFFF</color>
++    <color name="key_functional_background_pressed_ios_dark">#66FFFFFF</color>
 +    <color name="key_functional_text_color_ios_dark">#FFFFFF</color>
 +    <color name="key_hint_letter_color_ios_dark">#00FFFFFF</color>
 +    <color name="key_text_color_ios_dark">#FFFFFF</color>
@@ -2028,10 +2052,10 @@ index 448f1b4b1..f3ebf1a18 100644
          mParams.setGeometry(keyPreviewView);
 diff --git a/java/src/com/android/inputmethod/latin/AngelPad.java b/java/src/com/android/inputmethod/latin/AngelPad.java
 new file mode 100644
-index 000000000..8fce6c40a
+index 000000000..d43ade10d
 --- /dev/null
 +++ b/java/src/com/android/inputmethod/latin/AngelPad.java
-@@ -0,0 +1,363 @@
+@@ -0,0 +1,410 @@
 +/*
 + * Copyright (C) 2026 The Angel OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -2113,19 +2137,58 @@ index 000000000..8fce6c40a
 +    /** What goes behind the keys, also for the floating panel. */
 +    public static Drawable ground(final View keyboard) {
 +        if (!sOn) return keyboard.getBackground();
-+        return new ColorDrawable(groundColor(keyboard.getContext()));
++        // The frame under it has the glass.
++        return new ColorDrawable(0);
++    }
++
++    private static final int CLEAR_LIGHT = 0xA6D9DBE2;
++    private static final int CLEAR_DARK = 0x99101012;
++
++    /** What is behind the keyboard, out of focus. Null if this phone does not do it now. */
++    private static Drawable blur(final View view, final float radius) {
++        final android.view.WindowManager windows =
++                view.getContext().getSystemService(android.view.WindowManager.class);
++        final View root = view.getRootView();
++        if (windows == null || !windows.isCrossWindowBlurEnabled()) return null;
++        try {
++            final Object window = View.class.getMethod("getViewRootImpl").invoke(root);
++            if (window == null) return null;
++            final Drawable blur = (Drawable) window.getClass()
++                    .getMethod("createBackgroundBlurDrawable").invoke(window);
++            blur.getClass().getMethod("setBlurRadius", int.class)
++                    .invoke(blur, dp(view.getResources(), 30f));
++            blur.getClass().getMethod("setCornerRadius", float.class, float.class, float.class,
++                    float.class).invoke(blur, radius, radius, 0f, 0f);
++            return blur;
++        } catch (final ReflectiveOperationException e) {
++            android.util.Log.w("AngelPad", "No blur behind the keyboard", e);
++            return null;
++        }
++    }
++
++    /** The glass of the keyboard, with round corners above or, under the keys, without them. */
++    private static void lay(final View view, final View frame, final boolean above) {
++        final Context context = view.getContext();
++        final float r = above && !isWide(context.getResources())
++                ? dp(context.getResources(), 30f) : 0f;
++        final Drawable blur = blur(frame, r);
++        final int color = blur == null ? groundColor(context)
++                : isDark(context) ? CLEAR_DARK : CLEAR_LIGHT;
++        final Drawable tint = above ? panel(context, color) : new ColorDrawable(color);
++        view.setBackground(blur == null ? tint
++                : new android.graphics.drawable.LayerDrawable(new Drawable[] {blur, tint}));
 +    }
 +
 +    private static int groundColor(final Context context) {
 +        return context.getColor(isDark(context) ? GROUND_DARK : GROUND_LIGHT);
 +    }
 +
-+    private static Drawable panel(final Context context) {
++    private static Drawable panel(final Context context, final int color) {
 +        final Resources res = context.getResources();
 +        final int line = Math.max(1, dp(res, 0.6f));
 +        final float r = dp(res, isWide(res) ? 0f : 30f);
 +        final GradientDrawable shape = new GradientDrawable();
-+        shape.setColor(groundColor(context));
++        shape.setColor(color);
 +        shape.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
 +        shape.setStroke(line, isDark(context) ? 0x2EFFFFFF : 0x80FFFFFF);
 +        return new InsetDrawable(shape, -line, 0, -line, -line);
@@ -2148,13 +2211,21 @@ index 000000000..8fce6c40a
 +            if (old != null) decor.removeView(old);
 +            return;
 +        }
-+        window.setNavigationBarColor(groundColor(input.getContext()));
++        window.setNavigationBarColor(0);
++        window.setNavigationBarContrastEnforced(false);
 +        final View frame = input.findViewById(R.id.main_keyboard_frame);
 +        final View emoji = input.findViewById(R.id.emoji_palettes_view);
 +        final View keys = input.findViewById(R.id.keyboard_view);
 +        final View strip = input.findViewById(R.id.suggestion_strip_view);
-+        frame.setBackground(panel(input.getContext()));
-+        emoji.setBackground(panel(input.getContext()));
++        // Only once its window is there can it see what is behind.
++        final Runnable glass = () -> {
++            lay(frame, frame, true);
++            lay(emoji, frame, true);
++            final View pad = decor.findViewWithTag("angel_pad");
++            if (pad != null) lay(pad, frame, false);
++        };
++        glass.run();
++        input.post(glass);
 +        final int stripHeight = dp(res, isWide(res) ? 36f : 45f);
 +        if (strip.getLayoutParams().height != stripHeight) {
 +            strip.getLayoutParams().height = stripHeight;
@@ -2196,7 +2267,7 @@ index 000000000..8fce6c40a
 +            if (!pad.isAttachedToWindow()) return;
 +            final int wanted = keys.isShown() ? View.VISIBLE : View.GONE;
 +            if (pad.getVisibility() != wanted) pad.setVisibility(wanted);
-+            if (frame.getBackground() == null) frame.setBackground(panel(input.getContext()));
++            if (frame.getBackground() == null) lay(frame, frame, true);
 +        });
 +    }
 +
@@ -2420,6 +2491,96 @@ index dd13879ed..e30342f80 100644
          }
      }
  }
+diff --git a/java/src/com/android/inputmethod/latin/settings/AngelKeysProvider.java b/java/src/com/android/inputmethod/latin/settings/AngelKeysProvider.java
+new file mode 100644
+index 000000000..816e93372
+--- /dev/null
++++ b/java/src/com/android/inputmethod/latin/settings/AngelKeysProvider.java
+@@ -0,0 +1,84 @@
++/*
++ * Copyright (C) 2026 The Angel OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.inputmethod.latin.settings;
++
++import android.content.ContentProvider;
++import android.content.ContentValues;
++import android.content.SharedPreferences;
++import android.database.Cursor;
++import android.net.Uri;
++import android.os.Bundle;
++import android.preference.PreferenceManager;
++
++import com.android.inputmethod.latin.R;
++
++/** Lets the settings of the system show and change the ones of the keyboard. */
++public final class AngelKeysProvider extends ContentProvider {
++    private static final String[] KEYS = {
++        Settings.PREF_AUTO_CAP, Settings.PREF_AUTO_CORRECTION, Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD,
++        Settings.PREF_VOICE_INPUT_KEY, Settings.PREF_SHOW_SUGGESTIONS, Settings.PREF_BIGRAM_PREDICTIONS,
++        Settings.PREF_POPUP_ON, Settings.PREF_SOUND_ON, Settings.PREF_VIBRATE_ON,
++    };
++
++    @Override
++    public boolean onCreate() {
++        return true;
++    }
++
++    @Override
++    public Bundle call(final String method, final String key, final Bundle extras) {
++        final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(getContext());
++        final Bundle now = new Bundle();
++        for (final String one : KEYS) {
++            if ("put".equals(method) && one.equals(key) && extras != null) {
++                prefs.edit().putBoolean(one, extras.getBoolean("on")).apply();
++            }
++            now.putBoolean(one, prefs.getBoolean(one, usual(one)));
++        }
++        return now;
++    }
++
++    private boolean usual(final String key) {
++        switch (key) {
++            case Settings.PREF_POPUP_ON:
++                return getContext().getResources().getBoolean(R.bool.config_default_key_preview_popup);
++            case Settings.PREF_SOUND_ON:
++                return getContext().getResources().getBoolean(R.bool.config_default_sound_enabled);
++            case Settings.PREF_VIBRATE_ON:
++                return getContext().getResources()
++                        .getBoolean(R.bool.config_default_vibration_enabled);
++            default:
++                return true;
++        }
++    }
++
++    @Override
++    public Cursor query(final Uri uri, final String[] columns, final String where,
++            final String[] with, final String order) {
++        return null;
++    }
++
++    @Override
++    public String getType(final Uri uri) {
++        return null;
++    }
++
++    @Override
++    public Uri insert(final Uri uri, final ContentValues values) {
++        return null;
++    }
++
++    @Override
++    public int delete(final Uri uri, final String where, final String[] with) {
++        return 0;
++    }
++
++    @Override
++    public int update(final Uri uri, final ContentValues values, final String where,
++            final String[] with) {
++        return 0;
++    }
++}
 diff --git a/java/src/com/android/inputmethod/latin/suggestions/SuggestionStripLayoutHelper.java b/java/src/com/android/inputmethod/latin/suggestions/SuggestionStripLayoutHelper.java
 index 9577d0913..81cd96d5a 100644
 --- a/java/src/com/android/inputmethod/latin/suggestions/SuggestionStripLayoutHelper.java
